@@ -1,0 +1,114 @@
+app:
+  name: "Hopper"
+
+nav:
+  pool: "需求池"
+  board: "看板"
+  team: "人员"
+  reports: "报告"
+  settings: "设置"
+
+common:
+  today: "今天"
+  save: "保存"
+  cancel: "取消"
+  close: "返回"
+  days: "%{days} 天"
+
+storage:
+  error: "无法读取本地需求"
+  hint: "请检查本地存储和应用版本，原数据已保留。"
+  writeError: "本地保存失败，请检查存储空间后重试"
+
+period:
+  monthName: "%{month} 月"
+  dayRange: "%{first} – %{last} 日"
+  week: "周"
+  month: "月"
+  year: "年"
+  currentWeek: "本周"
+  nextWeek: "下周"
+  weekOf: "%{date} 所在周"
+  cell: "%{count} 项 · %{days} 天"
+
+pool:
+  empty: "暂无待分派需求"
+  captureHint: "把聊天原文粘贴到新建需求中，项目和排期可以稍后补充。"
+  queue: "%{count} 条待分派"
+  details: "需求详情"
+  assign: "编辑与分派"
+  sameWeek: "同周人员安排"
+
+task:
+  pending: "待分派"
+  active: "进行中"
+  finished: "已完成"
+  other: "未分类"
+  unscheduled: "未排期"
+  doneDate: "%{date} 完成"
+
+editor:
+  new: "新建需求"
+  edit: "编辑需求"
+  requirement: "需求原文"
+  sourceHint: "粘贴消息，第一行作为标题"
+  project: "项目"
+  projectHint: "项目名称"
+  module: "模块"
+  moduleHint: "所属模块"
+  owner: "负责人"
+  ownerHint: "留空放入需求池"
+  planDate: "计划日期"
+  noDate: "暂不排期"
+  effort: "工时（天）"
+  estimate: "如 0.5"
+  waiting: "未排期的任务会保留在看板中。"
+  saveNew: "保存需求"
+  complete: "标记完成"
+  reopen: "重新打开"
+  emptyText: "请填写需求原文"
+  needOwner: "请先填写负责人，再标记完成"
+  invalidDate: "计划日期请使用 YYYY-MM-DD 格式"
+  invalidDays: "工时请填写 0 到 365 之间的天数"
+  missing: "找不到这条需求，请返回需求池重试"
+
+board:
+  title: "任务看板"
+  scheduled: "%{count} 项已排期"
+  unplanned: "另有 %{count} 项未排期，显示在各列末尾"
+  emptyLane: "这个状态下暂无任务"
+  noTasks: "暂无任务"
+
+team:
+  workload: "人员安排"
+  workDays: "每人 %{days} 个工作日，按周一至周五计算"
+  noPlans: "当期暂无排期"
+  needsOwner: "已排期待分派"
+  needsPlan: "已有负责人 · 未排期"
+  goPool: "去需求池分派"
+  available: "可分配 %{days} 天"
+  over: "超出 %{days} 天"
+
+# Reports
+report:
+  weekly: "周报"
+  monthly: "月报"
+  annual: "年报"
+  summary: "按完成日期汇总 · %{count} 项完成 · %{days} 人天"
+  copy: "复制报告"
+  copyError: "复制报告失败"
+  copied: "已复制到剪贴板"
+  empty: "这段时间没有已完成的任务。"
+
+settings:
+  chinese: "简体中文"
+  english: "English"
+  appearance: "外观"
+  teal: "青绿"
+  indigo: "靛蓝"
+  mode: "明暗模式"
+  light: "浅色"
+  dark: "深色"
+  language: "语言"
+  automatic: "跟随系统"
+  error: "偏好设置保存失败"

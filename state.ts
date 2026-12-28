@@ -1,0 +1,91 @@
+import { colorScheme, setColorScheme, signal, windowSize, computed, keymap } from "nsgo";
+import { setLocale } from "nsgo/i18n";
+import { Workspace, type preferences } from "hopper/native";
+
+export function createState() {
+  const go = new Workspace();
+  const prefs = signal(go.preferences());
+  const tab = signal(0),
+    span = signal(0),
+    anchor = signal(""),
+    lane = signal(0);
+  const page = signal("home"),
+    selected = signal(0),
+    notice = signal("");
+  const phone = computed(() => windowSize().width < 820);
+  const revision = signal(0);
+  const data = computed(() => {
+    revision();
+    return go.view(tab(), span(), anchor());
+  });
+  const colors = computed(() => {
+    const dark = colorScheme() === "dark",
+      indigo = prefs().theme === "indigo";
+    return {
+      canvas: dark ? "#11151C" : "#F4F6F9",
+      surface: dark ? "#1C222C" : "#FFFFFF",
+      text: dark ? "#F1F5FA" : "#192434",
+      muted: dark ? "#ADB9CA" : "#607084",
+      line: dark ? "#323D4B" : "#DFE5EB",
+      warn: dark ? "#FFAF92" : "#B64728",
+      accent: indigo ? (dark ? "#B1ACFF" : "#5049C5") : dark ? "#60D4BF" : "#087666",
+      fill: indigo ? "#554CCC" : "#087666",
+      tint: indigo ? (dark ? "#313050" : "#EAE9FF") : dark ? "#173B39" : "#DDF3ED",
+    };
+  });
+  function apply(p: preferences) {
+    setLocale(p.language || null);
+    setColorScheme(p.mode === "dark" || p.mode === "light" ? p.mode : "system");
+  }
+  apply(prefs());
+  function configure(change: preferences) {
+    const next = { ...prefs(), ...change };
+    if (!go.configure(next)) {
+      notice.set("settings.error");
+      return;
+    }
+    prefs.set(next);
+    apply(next);
+    notice.set("");
+  }
+  function navigate(index: number) {
+    notice.set("");
+    tab.set(index);
+    page.set("home");
+  }
+  function edit(id: number) {
+    selected.set(id);
+    notice.set("");
+    page.set("edit");
+  }
+  function period(unit: number, start: string) {
+    notice.set("");
+    span.set(unit);
+    anchor.set(start);
+  }
+  keymap.bind("mod+n", () => {
+    if (page() === "home" && !data().failed) edit(0);
+  });
+  return {
+    go,
+    prefs,
+    configure,
+    tab,
+    span,
+    anchor,
+    lane,
+    page,
+    selected,
+    notice,
+    phone,
+    revision,
+    data,
+    colors,
+    navigate,
+    edit,
+    period,
+  };
+}
+export type State = ReturnType<typeof createState>;
+export const tabs = ["nav.pool", "nav.board", "nav.team", "nav.reports"];
+export const stages = ["task.pending", "task.active", "task.finished"];
