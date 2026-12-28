@@ -52,6 +52,8 @@ task:
   doneDate: "%{date} 完成"
 
 editor:
+  sourceApp: "来源软件"
+  appHint: "例如钉钉、企业微信"
   new: "新建需求"
   edit: "编辑需求"
   requirement: "需求原文"
@@ -116,3 +118,20 @@ settings:
   language: "语言"
   automatic: "跟随系统"
   error: "偏好设置保存失败"
+
+capture:
+  title: "快速采集"
+  paste: "粘贴"
+  ready: "在订单或聊天中选中文字，按 Ctrl+Alt+H 带入原文和来源软件。留空负责人即可先存入需求池。"
+  manual: "复制原文，在新建需求中点粘贴，再填写来源软件。"
+  taken: "Ctrl+Alt+H 已被占用，可在新建需求中粘贴原文。"
+  pending: "正在注册 Ctrl+Alt+H…"
+  off: "全局快捷键 Ctrl+Alt+H 已关闭。"
+  selected: "已带入选中文字，请核对来源后保存。"
+  missing: "没有读到选中文字，请复制后点粘贴，或直接输入。"
+  empty: "剪贴板中没有文字。"
+  denied: "无法读取剪贴板，请在输入框中手动粘贴。"
+  later: "下下周"
+  from: "来源 · %{app}"
+  browser: "网页采集会记录浏览器名称，可手动改成订单系统名。"
+  verify: "请核对来源软件后保存。"

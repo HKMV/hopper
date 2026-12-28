@@ -1,4 +1,16 @@
-import { token, colorScheme, setColorScheme, signal, windowSize, computed, keymap, platform } from "nsgo";
+import {
+  batch,
+  effect,
+  untracked,
+  token,
+  colorScheme,
+  setColorScheme,
+  signal,
+  windowSize,
+  computed,
+  keymap,
+  platform,
+} from "nsgo";
 import { setLocale } from "nsgo/i18n";
 import { Workspace, type preferences } from "hopper/native";
 
@@ -53,11 +65,28 @@ export function createState() {
     tab.set(index);
     page.set("home");
   }
-  function edit(id: number) {
+  const capture = signal<{ text?: string; source?: string } | null>(null);
+  const shortcut = computed(() => {
+    prefs();
+    return go.shortcut();
+  });
+  function edit(id: number, incoming: ReturnType<typeof capture> = null) {
+    go.editing(true);
+    capture.set(incoming);
     selected.set(id);
     notice.set("");
     page.set("edit");
   }
+  effect(() => {
+    const request = go.captureRequest();
+    if (!request.active) return;
+    untracked(() =>
+      batch(() => {
+        if (page() === "edit" || data().failed) go.editing(page() === "edit");
+        else edit(0, { text: request.text || "", source: request.source || "" });
+      }),
+    );
+  });
   function period(unit: number, start: string) {
     notice.set("");
     span.set(unit);
@@ -73,6 +102,8 @@ export function createState() {
     go,
     prefs,
     configure,
+    shortcut,
+    capture,
     tab,
     span,
     anchor,

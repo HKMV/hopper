@@ -40,10 +40,15 @@ export function People({ s }: { s: State }) {
       </If>
       <Each of={s.data().groups || []} key={(g) => g.name}>
         {(g) => (
-          <View class="gap-2">
+          <View class="gap-3" style={{ flexDirection: s.phone() ? "column" : "row" }}>
             <View
-              class="rounded-lg gap-3 p-4"
-              style={{ backgroundColor: c().surface, borderWidth: 1, borderColor: c().line }}
+              class="rounded-xl gap-3 p-4 self-start"
+              style={{
+                width: s.phone() ? "100%" : "34%",
+                backgroundColor: c().surface,
+                borderWidth: 1,
+                borderColor: c().line,
+              }}
             >
               <View class="flex-row items-center gap-3">
                 <View class="flex-1">
@@ -60,7 +65,9 @@ export function People({ s }: { s: State }) {
                 </Text>
               </If>
             </View>
-            <Cards s={s} list={g().items || []} prefix={report() ? "report-" : "item-"} />
+            <View class="gap-2" style={{ flexGrow: 1, flexBasis: s.phone() ? "auto" : 0 }}>
+              <Cards s={s} list={g().items || []} prefix={report() ? "report-" : "item-"} />
+            </View>
           </View>
         )}
       </Each>

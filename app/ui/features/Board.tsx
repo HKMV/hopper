@@ -37,9 +37,12 @@ export function Board({ s }: { s: State }) {
         <Each of={stages}>
           {(stage, i) => (
             <If when={!s.phone() || i() === s.lane()}>
-              <View class="flex-1 min-w-0 gap-3">
+              <View
+                class="flex-1 min-w-0 gap-3 rounded-xl"
+                style={{ backgroundColor: s.phone() ? undefined : c().canvas, padding: s.phone() ? 0 : 10 }}
+              >
                 <If when={!s.phone()}>
-                  <View class="flex-row items-center gap-2 py-2">
+                  <View class="flex-row items-center gap-2 px-1 py-1">
                     <View
                       class="rounded-full"
                       style={{
@@ -49,7 +52,10 @@ export function Board({ s }: { s: State }) {
                       }}
                     />
                     <Text style={{ fontSize: 15, fontWeight: 600, color: c().text }}>{t(stage())}</Text>
-                    <Note s={s} text={String(items(i()).length)} />
+                    <View class="flex-1" />
+                    <View class="rounded-full px-2 py-1" style={{ backgroundColor: c().surface }}>
+                      <Note s={s} text={String(items(i()).length)} />
+                    </View>
                   </View>
                 </If>
                 <Cards s={s} list={items(i())} />

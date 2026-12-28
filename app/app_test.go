@@ -39,18 +39,27 @@ func TestWorkflow(t *testing.T) {
 				t.Fatal("empty text saved")
 			}
 			a.Type("id:text", "补齐扫码记录")
+			a.Type("id:source", "DingTalk")
 			a.Type("id:project", "制造")
 			a.Type("id:module", "追溯")
+			a.Press("id:later-week")
+			a.Press("id:clear-week")
 			a.Press("id:save")
 			a.Press("id:item-1")
 			if width >= 820 {
 				a.Press("id:assign")
 			}
+			a.WaitFor("text:DingTalk", time.Second)
+			a.Screenshot("assign-" + fmt.Sprint(width))
 			a.Type("id:owner", "林川")
 			a.Type("id:days", "0.5")
 			a.Press("id:this-week")
 			a.Press("id:save")
 			a.WaitFor("id:item-1", time.Second)
+			saved, ok := a.Storage().GetItem("hopper.tasks")
+			if !ok || !strings.Contains(saved, "DingTalk") {
+				t.Fatal("lost source when assigning task")
+			}
 			a.Screenshot("board-" + fmt.Sprint(width))
 			if width < 820 {
 				a.Press("id:lane-0")
@@ -166,8 +175,11 @@ func TestWindowShell(t *testing.T) {
 	a.WaitUntil(2*time.Second, func() bool { return a.Find("id:content-header").Bounds().Size.Width < 980 })
 	selectSection(a, 1)
 	a.Resize(780, 680)
-	a.WaitFor("id:nav-2", time.Second)
+	// Navigation IDs occur in both shells. Wait for the compact entry point before sending pointer input.
+	a.WaitUntil(2*time.Second, func() bool { return !a.Exists("id:shell") && a.Exists("id:nav-2") })
+	a.Advance(100 * time.Millisecond)
 	a.Press("id:new")
+	a.WaitFor("id:text", time.Second)
 	a.Type("id:text", "跟踪库存变动")
 	a.Resize(1180, 780)
 	a.WaitFor("id:save", time.Second)

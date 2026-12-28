@@ -26,10 +26,10 @@ var (
 )
 
 type Task struct {
-	ID                           int
-	Text, Project, Module, Owner string
-	Days                         float64
-	Created, Plan, Done          time.Time
+	ID                                   int
+	Text, Project, Module, Owner, Source string
+	Days                                 float64
+	Created, Plan, Done                  time.Time
 }
 
 func (t Task) Status() Stage {
@@ -67,6 +67,7 @@ func Effort(list []Task) float64 {
 // Keep the previous snapshot intact until storage accepts the entire update.
 func SaveTask(all []Task, t Task) ([]Task, error) {
 	t.Text = strings.TrimSpace(t.Text)
+	t.Source = strings.TrimSpace(t.Source)
 	t.Project = strings.TrimSpace(t.Project)
 	t.Module = strings.TrimSpace(t.Module)
 	t.Owner = strings.TrimSpace(t.Owner)

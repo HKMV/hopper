@@ -52,6 +52,8 @@ task:
   doneDate: "Done %{date}"
 
 editor:
+  sourceApp: "Source app"
+  appHint: "e.g. DingTalk or Slack"
   new: "New task"
   edit: "Edit task"
   requirement: "Requirement"
@@ -116,3 +118,20 @@ settings:
   language: "Language"
   automatic: "System"
   error: "Could not save preferences"
+
+capture:
+  title: "Quick capture"
+  paste: "Paste"
+  ready: "Select text in an order or chat and press Ctrl+Alt+H to import the text and app name. Leave the assignee blank to save it in the inbox."
+  manual: "Copy the text, tap Paste in a new task and enter the source app."
+  taken: "Ctrl+Alt+H is in use. Paste the text into a new task."
+  pending: "Registering Ctrl+Alt+H…"
+  off: "Global shortcut Ctrl+Alt+H is off."
+  selected: "Selected text imported. Check the source before saving."
+  missing: "No selection available. Copy and tap Paste, or type the request."
+  empty: "No text on the clipboard."
+  denied: "Clipboard unavailable. Paste directly into the text field."
+  later: "In 2 weeks"
+  from: "From %{app}"
+  browser: "Web selections use the browser name. You can change it to the order system name."
+  verify: "Check the source app before saving."

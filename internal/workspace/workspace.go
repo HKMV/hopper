@@ -7,12 +7,16 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
-type preferences struct{ Theme, Language, Mode string }
+type preferences struct {
+	Theme, Language, Mode string
+	NoShortcut            bool
+}
 
 // Workspace owns the persisted task list and display preferences for one app scope.
 type Workspace struct {
-	tasks *core.Persisted[[]planner.Task]
-	prefs *core.Persisted[preferences]
+	capture *capture
+	tasks   *core.Persisted[[]planner.Task]
+	prefs   *core.Persisted[preferences]
 }
 
 func init() {
@@ -21,14 +25,21 @@ func init() {
 
 func openWorkspace(cx *core.Scope) *Workspace {
 	opt := core.PersistOptions{Version: 1}
-	return &Workspace{
-		tasks: core.NewPersisted(cx, "hopper.tasks", []planner.Task{}, opt),
-		prefs: core.NewPersisted(cx, "hopper.preferences", preferences{}, opt),
+	w := &Workspace{
+		capture: newCapture(cx),
+		tasks:   core.NewPersisted(cx, "hopper.tasks", []planner.Task{}, opt),
+		prefs:   core.NewPersisted(cx, "hopper.preferences", preferences{}, opt),
 	}
+	w.capture.enable(!w.Preferences().NoShortcut)
+	return w
 }
 
 func (w *Workspace) Preferences() preferences { return w.prefs.GetUntracked() }
 
 func (w *Workspace) Configure(p preferences) bool {
-	return w.prefs.Err() == nil && w.prefs.Set(p) == nil
+	if w.prefs.Err() != nil || w.prefs.Set(p) != nil {
+		return false
+	}
+	w.capture.enable(!p.NoShortcut)
+	return true
 }

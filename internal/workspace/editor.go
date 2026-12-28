@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -10,9 +11,9 @@ import (
 )
 
 type draft struct {
-	ID                                       int
-	Text, Project, Module, Owner, Days, Plan string
-	Finished                                 bool
+	ID                                               int
+	Text, Project, Module, Owner, Days, Plan, Source string
+	Finished                                         bool
 }
 
 type result struct {
@@ -38,7 +39,7 @@ func (w *Workspace) Edit(id int) draft {
 		if t.ID != id {
 			continue
 		}
-		d := draft{ID: id, Text: t.Text, Project: t.Project, Module: t.Module, Owner: t.Owner, Plan: date(t.Plan), Finished: !t.Done.IsZero()}
+		d := draft{ID: id, Text: t.Text, Source: t.Source, Project: t.Project, Module: t.Module, Owner: t.Owner, Plan: date(t.Plan), Finished: !t.Done.IsZero()}
 		if t.Days != 0 {
 			d.Days = planner.Days(t.Days)
 		}
@@ -73,7 +74,7 @@ func (w *Workspace) Save(d draft, tab int) result {
 	if w.tasks.Err() != nil {
 		return result{Error: "storage.error"}
 	}
-	t := planner.Task{ID: d.ID, Text: d.Text, Project: d.Project, Module: d.Module, Owner: d.Owner, Plan: parseDate(d.Plan), Created: time.Now()}
+	t := planner.Task{ID: d.ID, Text: d.Text, Source: d.Source, Project: d.Project, Module: d.Module, Owner: d.Owner, Plan: parseDate(d.Plan), Created: time.Now()}
 	for _, prev := range all {
 		if prev.ID == d.ID {
 			t.Created = prev.Created
@@ -115,4 +116,25 @@ func (w *Workspace) Save(d draft, tab int) result {
 		anchor = t.Done
 	}
 	return result{Tab: tab, Lane: int(t.Status()), Anchor: date(anchor)}
+}
+
+// Suggestions keeps module names scoped to the chosen project.
+func (w *Workspace) Suggestions(project string) []string {
+	tasks := w.tasks.GetUntracked()
+	values := make([]string, 0, 4)
+	project = strings.TrimSpace(project)
+	for i := len(tasks) - 1; i >= 0 && len(values) < 4; i-- {
+		task := tasks[i]
+		name := task.Project
+		if project != "" {
+			if task.Project != project {
+				continue
+			}
+			name = task.Module
+		}
+		if name != "" && !slices.Contains(values, name) {
+			values = append(values, name)
+		}
+	}
+	return values
 }

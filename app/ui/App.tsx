@@ -1,5 +1,5 @@
-import { mount, platform, safeAreaInsets, Text, View } from "nsgo";
-import { TitleBar } from "nsgo/base";
+import { mount, platform, windowSize, safeAreaInsets, Text, View } from "nsgo";
+import { Dialog, TitleBar } from "nsgo/base";
 import { setAdapt } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { createState } from "./state";
@@ -15,7 +15,8 @@ function App() {
   const s = createState(),
     c = s.colors,
     inset = safeAreaInsets();
-  const home = () => s.page() === "home" && !s.data().failed;
+  const popup = () => s.page() === "edit" && s.capture() !== null;
+  const home = () => (s.page() === "home" || popup()) && !s.data().failed;
   return (
     <View
       class="flex-1"
@@ -38,7 +39,7 @@ function App() {
       <If when={s.data().preferenceError}>
         <Note s={s} text={t("settings.error")} />
       </If>
-      <If when={s.notice() && s.notice() !== "report.copied"}>
+      <If when={!popup() && s.notice() && s.notice() !== "report.copied"}>
         <Text class="px-4 py-2" style={{ color: c().warn }}>
           {t(s.notice())}
         </Text>
@@ -64,6 +65,28 @@ function App() {
         <If when={s.phone()} else={<Desktop s={s} />}>
           <Compact s={s} />
         </If>
+      </If>
+      <If when={popup()}>
+        <Dialog
+          open
+          animation="none"
+          testID="capture-dialog"
+          accessibilityLabel={t("capture.title")}
+          style={{
+            width: Math.min(windowSize().width - 24, 760),
+            height: Math.min(windowSize().height - 48, 796),
+            backgroundColor: c().canvas,
+            borderRadius: 18,
+            padding: s.phone() ? 12 : 18,
+          }}
+        >
+          <If when={s.notice()}>
+            <Text class="pb-2" style={{ color: c().warn }}>
+              {t(s.notice())}
+            </Text>
+          </If>
+          <Editor s={s} />
+        </Dialog>
       </If>
     </View>
   );

@@ -24,7 +24,7 @@ export function Pool({ s }: { s: State }) {
         else={
           <View
             class="items-center justify-center gap-3 self-center"
-            style={{ maxWidth: 420, paddingHorizontal: 12, paddingVertical: s.phone() ? 74 : 136 }}
+            style={{ maxWidth: 420, paddingHorizontal: 12, paddingVertical: s.phone() ? 48 : 100 }}
           >
             <View
               class="items-center justify-center rounded-2xl mb-1"
@@ -34,7 +34,13 @@ export function Pool({ s }: { s: State }) {
             </View>
             <Heading s={s} title={t("pool.empty")} />
             <Text style={{ color: c().muted, textAlign: "center", fontSize: 14, lineHeight: 21 }}>
-              {t("pool.captureHint")}
+              {t(
+                s.shortcut() === "ready"
+                  ? "capture.ready"
+                  : s.shortcut() === "taken"
+                    ? "capture.taken"
+                    : "pool.captureHint",
+              )}
             </Text>
             <Button
               testID="capture"
@@ -47,7 +53,7 @@ export function Pool({ s }: { s: State }) {
         }
       >
         <View class="flex-row gap-4 items-start">
-          <View class="flex-1 gap-3">
+          <View class="gap-3" style={{ width: s.phone() ? "100%" : "40%" }}>
             <Cards s={s} select={!s.phone()} list={list()} />
           </View>
           <If when={!s.phone()}>
@@ -55,8 +61,11 @@ export function Pool({ s }: { s: State }) {
               class="flex-1 gap-4 rounded-lg p-5"
               style={{ backgroundColor: c().surface, borderWidth: 1, borderColor: c().line }}
             >
-              <Heading s={s} title={t("pool.details")} />
-              <Text style={{ fontSize: 16, color: c().text }}>{detail().text}</Text>
+              <Note s={s} text={t("pool.details")} />
+              <Text style={{ fontSize: 17, lineHeight: 25, color: c().text }}>{detail().text}</Text>
+              <If when={detail().source}>
+                <Note s={s} text={t("capture.from", { app: detail().source })} />
+              </If>
               <Note
                 s={s}
                 text={

@@ -12,13 +12,18 @@ function Home({ s }: { s: State }) {
   return (
     <Scroll class="flex-1">
       <View
-        class="gap-5 pb-6"
-        style={{ paddingTop: s.phone() ? 10 : 16, paddingHorizontal: s.phone() ? 14 : 24 }}
+        class="gap-4 pb-6 self-center"
+        style={{
+          width: "100%",
+          maxWidth: 1440,
+          paddingTop: s.phone() ? 10 : 16,
+          paddingHorizontal: s.phone() ? 12 : 22,
+        }}
       >
         <If
           when={s.tab() === 0}
           else={
-            <View class="gap-5">
+            <View class="gap-4">
               <Timeline s={s} />
               <If when={s.tab() === 1} else={<People s={s} />}>
                 <Board s={s} />

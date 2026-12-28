@@ -8,12 +8,12 @@ import (
 )
 
 type card struct {
-	ID                                           int
-	Title, Category, Owner, Schedule, Days, Done string
+	ID                                                   int
+	Title, Category, Owner, Schedule, Days, Done, Source string
 }
 
 func taskCard(t planner.Task) card {
-	return card{ID: t.ID, Title: t.Title(), Category: t.Category(), Owner: t.Owner, Schedule: t.Schedule(), Days: planner.Days(t.Days), Done: date(t.Done)}
+	return card{ID: t.ID, Title: t.Title(), Source: t.Source, Category: t.Category(), Owner: t.Owner, Schedule: t.Schedule(), Days: planner.Days(t.Days), Done: date(t.Done)}
 }
 
 func cards(tasks []planner.Task) []card {

@@ -4,11 +4,10 @@ This file provides guidance to coding agents when working with code in this repo
 
 ## 项目
 
-Hopper 是个人用的跨端需求收集与任务分配工具。用户在需求池录入需求，分派负责人、安排日期和人天，再通过看板、人员负荷和周报、月报、年报跟踪进度。当前支持手工录入和复制报告。
+Hopper 是个人用的跨端需求收集与任务分配工具。用户在需求池录入需求，分派负责人、安排日期和人天，再通过看板、人员负荷和周报、月报、年报跟踪进度。Windows 原生端支持通过 Ctrl+Alt+H 采集选区和来源软件。各端都可手动粘贴、分派、排期和复制报告。
 
 ## 后续需求
 
-- 采集方案尚待确定。原设想由 `Feeder` 将不同来源的消息转换成需求候选，`Item` 表示待分派条目，当前实现使用 `planner.Task` 表示任务。
 - 手工流程的历史产物在 `D:\dev\project\comp\report`（每周一个 md、每月一个 xlsx、`zt_fill.js` 回填禅道），导出格式要对齐它。
 
 ## 启动与验证
@@ -37,6 +36,7 @@ go tool nsgo build -target windows_x64,android_arm64 ./app
 - `app/ui/shell/Workspace.tsx` 负责桌面无边框窗口的侧栏和紧凑布局的底部导航。手机和窄窗口共用紧凑布局，切换规则见 `state.ts`。
 - `app/ui/features/` 按需求池、看板、人员和报告、编辑器、设置拆分页面。`app/ui/shared/` 放任务卡片、时间轴和文字样式等跨页面组件。
 - `app/ui/locales/` 存放按功能分组的 `en.yml` 和 `zh-Hans.yml`。新增界面文案用 `nsgo/i18n` 的 `t()`，两种语言同步补键并保持占位符一致。nsgo-tsx 从 `App.tsx` 同级的 `locales/` 加载翻译，移动入口时同步检查 `i18n.dir` 和 `go:embed`。
+- `internal/selection/` 按平台封装前台选区和应用名称。`internal/workspace/capture.go` 管理全局快捷键、超时和采集请求。只在触发时读取选区，保留密码框检查和草稿保护。
 - `internal/workspace/` 通过 `hopper/native` 向 TSX 注册 `Workspace`，处理本地持久化、编辑保存、负荷预览和视图数据组装。已有存储键为 `hopper.tasks` 和 `hopper.preferences`，调整数据结构时需兼容旧数据。
 - `internal/planner/` 放任务校验、周期运算、排期、人员负荷与报表计算。业务规则写在 Go，TSX 负责展示与交互，通用控件优先复用 `nsgo/ui` 和 `nsgo/base`。
 - `app/app_test.go` 覆盖业务流程、手机布局和桌面窗口。`internal/planner/planner_test.go` 验证排期和报告规则。
