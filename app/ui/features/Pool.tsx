@@ -16,9 +16,21 @@ export function Pool({ s }: { s: State }) {
   }
   return (
     <View class="gap-4">
-      <If when={list().length}>
-        <Note s={s} text={t("pool.queue", { count: list().length })} />
-      </If>
+      <View class="flex-row items-center gap-2">
+        <View class="flex-1 min-w-0">
+          <If when={list().length}>
+            <Note s={s} text={t("pool.queue", { count: list().length })} />
+          </If>
+        </View>
+        <Button
+          testID="manage-projects"
+          icon="inbox"
+          text={t("directory.projects")}
+          variant="tinted"
+          size={s.phone() ? "default" : "small"}
+          onPress={() => s.page.set("project")}
+        />
+      </View>
       <If
         when={list().length}
         else={

@@ -1,13 +1,18 @@
 import { Clipboard, cleanup, keymap, computed, keyboardFrame, signal, Scroll, Text, View } from "nsgo";
-import { Button, DatePicker, Input } from "nsgo/ui";
+import { Button, DatePicker, Icon, Input } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { type State } from "../state";
-import { Heading, Note } from "../shared/Typography";
+import { PanelHeader } from "../shared/PanelHeader";
 
 export function Editor({ s }: { s: State }) {
   const c = s.colors,
     draft = signal({ ...s.go.edit(s.selected()), ...s.capture() });
   const projects = s.go.suggestions("") || [];
+  function matches(names: string[], query = "") {
+    const term = query.trim().toLowerCase();
+    return names.filter((name) => name.toLowerCase().includes(term)).slice(0, 6);
+  }
+  const owners = computed(() => matches(s.data().people || [], draft().owner));
   const modules = computed(() =>
     draft().project?.trim() ? s.go.suggestions(draft().project || "") || [] : [],
   );
@@ -18,8 +23,7 @@ export function Editor({ s }: { s: State }) {
     s.capture.set(null);
   });
   function cancel() {
-    s.notice.set("");
-    s.page.set("home");
+    s.navigate(s.tab());
   }
   keymap.bind("mod+enter", () => save(!!draft().finished));
   keymap.bind("escape", cancel);
@@ -45,10 +49,8 @@ export function Editor({ s }: { s: State }) {
   ) {
     return (
       <View class="gap-2">
-        <View class="flex-row items-center">
-          <View class="flex-1">
-            <Note s={s} text={t("editor." + name)} />
-          </View>
+        <View class="flex-row items-center" style={{ minHeight: id === "text" ? 30 : 18 }}>
+          <Text class="flex-1" style={{ color: c().text, fontWeight: 600, fontSize: 13 }}>{t("editor." + name)}</Text>
           <If when={id === "text" && !draft().text}>
             <Button testID="paste" size="small" variant="tinted" text={t("capture.paste")} onPress={paste} />
           </If>
@@ -63,7 +65,7 @@ export function Editor({ s }: { s: State }) {
             draft.set({ ...draft(), [id]: e.value });
             s.notice.set("");
           }}
-          style={{ height: id === "text" ? (s.phone() ? 86 : 100) : 42 }}
+          style={{ height: id === "text" ? (s.phone() ? 108 : 152) : 40 }}
         />
       </View>
     );
@@ -112,136 +114,143 @@ export function Editor({ s }: { s: State }) {
   }
   return (
     <View class="flex-1" style={{ paddingBottom: s.phone() ? keyboardFrame().height : 0 }}>
-      <View class="flex-row items-center gap-2 self-center pb-3" style={{ width: "100%", maxWidth: 720 }}>
-        <Button variant="secondary" testID="cancel" text={t("common.cancel")} onPress={cancel} />
-        <View class="flex-1">
-          <Heading
-            s={s}
-            title={t(draft().id ? "editor.edit" : s.capture() !== null ? "capture.title" : "editor.new")}
-          />
-        </View>
-        <Button
-          testID="save"
-          text={t(draft().id || s.phone() ? "common.save" : "editor.saveNew")}
-          variant="primary"
-          onPress={() => save(!!draft().finished)}
-        />
-      </View>
+      <PanelHeader
+        s={s}
+        title={t(draft().id ? "editor.edit" : s.capture() ? "capture.title" : "editor.new")}
+        onClose={cancel}
+        saveText={t(draft().id || s.phone() ? "common.save" : "editor.saveNew")}
+        onSave={() => save(!!draft().finished)}
+      />
       <Scroll class="flex-1">
-        <View
-          class="gap-3 rounded-2xl self-center mb-4"
-          style={{
-            width: "100%",
-            maxWidth: 720,
-            padding: s.phone() ? 12 : 22,
-            backgroundColor: c().surface,
-            borderWidth: 1,
-            borderColor: c().line,
-          }}
-        >
-          {field("text", "requirement", "sourceHint")}
-          <If when={s.capture() !== null}>
-            <Text testID="capture-status" style={{ color: c().accent, fontSize: 13, fontWeight: 600 }}>
-              {t(
-                s.capture()?.text && s.capture()?.text === draft().text
-                  ? "capture.selected"
-                  : draft().text?.trim()
-                    ? "capture.verify"
-                    : "capture.missing",
-              )}
-            </Text>
-          </If>
-          {field("source", "sourceApp", "appHint")}
-          <View class="gap-3" style={{ flexDirection: s.phone() ? "column" : "row" }}>
-            <View class="gap-2" style={{ flexGrow: 1, flexBasis: s.phone() ? "auto" : 0 }}>
-              {field("project", "project", "projectHint")}
-              {choices("project", () => projects)}
-            </View>
-            <View class="gap-2" style={{ flexGrow: 1, flexBasis: s.phone() ? "auto" : 0 }}>
-              {field("module", "module", "moduleHint")}
-              {choices("module", modules)}
-            </View>
-          </View>
-          <View class="flex-row gap-3">
-            <View class="flex-1">{field("owner", "owner", "ownerHint")}</View>
-            <View style={{ width: s.phone() ? 96 : 150 }}>{field("days", "effort", "estimate")}</View>
-          </View>
-          <If when={s.data().people?.length}>
-            <View class="flex-row flex-wrap gap-2">
-              <Each of={s.data().people?.slice(0, 6) || []}>
-                {(name) => (
-                  <Button
-                    testID={"pick-" + name()}
-                    size="small"
-                    text={name()}
-                    variant={draft().owner === name() ? "tinted" : "outline"}
-                    onPress={() => draft.set({ ...draft(), owner: name() })}
-                  />
+        <View style={{ flexDirection: s.phone() ? "column" : "row" }}>
+          <View
+            class="gap-4 min-w-0"
+            style={{ padding: s.phone() ? 16 : 24, flexGrow: 1, flexBasis: s.phone() ? "auto" : 0 }}
+          >
+            {field("text", "requirement", "sourceHint")}
+            <If when={s.capture() !== null}>
+              <Text testID="capture-status" style={{ color: c().accent, fontSize: 13, fontWeight: 600 }}>
+                {t(
+                  s.capture()?.text && s.capture()?.text === draft().text
+                    ? "capture.selected"
+                    : draft().text?.trim()
+                      ? "capture.verify"
+                      : "capture.missing",
                 )}
-              </Each>
-            </View>
-          </If>
-          <View class="gap-2 pt-3" style={{ borderTopWidth: 1, borderColor: c().line }}>
-            <Note s={s} text={t("editor.planDate")} />
-            <DatePicker
-              testID="date"
-              accessibilityLabel={t("editor.planDate")}
-              placeholder={t("editor.noDate")}
-              cleanable
-              value={draft().plan || null}
-              firstDayOfWeek={1}
-              dateFormat="%Y-%m-%d"
-              onChange={(e) => plan(typeof e.value === "string" ? e.value : "")}
-            />
-            <View class="flex-row flex-wrap gap-1">
-              <Button
-                testID="this-week"
-                size="small"
-                variant={draft().plan === s.go.monday(0) ? "tinted" : "outline"}
-                text={t("period.currentWeek")}
-                onPress={() => plan(s.go.monday(0))}
-              />
-              <Button
-                testID="next-week"
-                size="small"
-                variant={draft().plan === s.go.monday(1) ? "tinted" : "outline"}
-                text={t("period.nextWeek")}
-                onPress={() => plan(s.go.monday(1))}
-              />
-              <Button
-                testID="later-week"
-                size="small"
-                variant={draft().plan === s.go.monday(2) ? "tinted" : "outline"}
-                text={t("capture.later")}
-                onPress={() => plan(s.go.monday(2))}
-              />
-              <Button
-                testID="clear-week"
-                size="small"
-                variant={!draft().plan ? "tinted" : "outline"}
-                text={t("task.unscheduled")}
-                onPress={() => plan("")}
-              />
+              </Text>
+            </If>
+            {field("source", "sourceApp", "appHint")}
+            <View class="flex-row gap-3">
+              <View class="flex-1 min-w-0 gap-2">
+                {field("project", "project", "projectHint")}
+                {choices("project", () => matches(projects, draft().project))}
+              </View>
+              <View class="flex-1 min-w-0 gap-2">
+                {field("module", "module", "moduleHint")}
+                {choices("module", modules)}
+              </View>
             </View>
           </View>
+          <View
+            class="gap-4"
+            style={{
+              minHeight: s.phone() ? 0 : 442,
+              width: s.phone() ? "100%" : "42%",
+              backgroundColor: c().canvas,
+              borderColor: c().line,
+              borderLeftWidth: s.phone() ? 0 : 1,
+              borderTopWidth: s.phone() ? 1 : 0,
+              padding: s.phone() ? 16 : 24,
+            }}
+          >
+            <View class="flex-row items-center gap-2">
+              <Icon name="calendar-days" color={c().accent} size={17} />
+              <Text style={{ fontSize: 15, fontWeight: 600, color: c().text }}>{t("editor.scheduling")}</Text>
+            </View>
+            <View class="flex-row gap-3">
+              <View class="flex-1">{field("owner", "owner", "ownerHint")}</View>
+              <View style={{ width: s.phone() ? 94 : 104 }}>{field("days", "effort", "estimate")}</View>
+            </View>
+            <If when={owners().length}>
+              <View class="flex-row flex-wrap gap-2">
+                <Each of={owners()}>
+                  {(name) => (
+                    <Button
+                      testID={"pick-" + name()}
+                      size="small"
+                      text={name()}
+                      variant={draft().owner === name() ? "tinted" : "outline"}
+                      onPress={() => draft.set({ ...draft(), owner: name() })}
+                    />
+                  )}
+                </Each>
+              </View>
+            </If>
+            <View class="gap-3 pt-4" style={{ borderTopWidth: 1, borderColor: c().line }}>
+              <Text style={{ fontSize: 13, fontWeight: 600, color: c().text }}>{t("editor.planDate")}</Text>
+              <DatePicker
+                style={{ width: "100%" }}
+                testID="date"
+                accessibilityLabel={t("editor.planDate")}
+                placeholder={t("editor.noDate")}
+                cleanable
+                value={draft().plan || null}
+                firstDayOfWeek={1}
+                dateFormat="%Y-%m-%d"
+                onChange={(e) => plan(typeof e.value === "string" ? e.value : "")}
+              />
+              <View class="flex-row flex-wrap gap-1">
+                <Button
+                  testID="this-week"
+                  size="small"
+                  variant={draft().plan === s.go.monday(0) ? "tinted" : "outline"}
+                  text={t("period.currentWeek")}
+                  onPress={() => plan(s.go.monday(0))}
+                />
+                <Button
+                  testID="next-week"
+                  size="small"
+                  variant={draft().plan === s.go.monday(1) ? "tinted" : "outline"}
+                  text={t("period.nextWeek")}
+                  onPress={() => plan(s.go.monday(1))}
+                />
+                <Button
+                  testID="later-week"
+                  size="small"
+                  variant={draft().plan === s.go.monday(2) ? "tinted" : "outline"}
+                  text={t("capture.later")}
+                  onPress={() => plan(s.go.monday(2))}
+                />
+                <Button
+                  testID="clear-week"
+                  size="small"
+                  variant={!draft().plan ? "tinted" : "outline"}
+                  text={t("task.unscheduled")}
+                  onPress={() => plan("")}
+                />
+              </View>
+            </View>
 
-          <Text style={{ fontSize: 13, color: c().accent }}>
-            {!draft().plan
-              ? t("editor.waiting")
-              : load().week +
-                "   ·   " +
-                (draft().owner?.trim()
-                  ? t(load().over ? "team.over" : "team.available", { days: load().balance })
-                  : t("task.pending"))}
-          </Text>
-          <If when={draft().id}>
-            <Button
-              testID="toggle"
-              variant="tinted"
-              text={t(draft().finished ? "editor.reopen" : "editor.complete")}
-              onPress={() => save(!draft().finished)}
-            />
-          </If>
+            <View class="rounded-lg p-3" style={{ backgroundColor: c().tint }}>
+              <Text style={{ fontSize: 13, lineHeight: 19, color: c().accent }}>
+                {!draft().plan
+                  ? t("editor.waiting")
+                  : load().week +
+                    "   ·   " +
+                    (draft().owner?.trim()
+                      ? t(load().over ? "team.over" : "team.available", { days: load().balance })
+                      : t("task.pending"))}
+              </Text>
+            </View>
+            <If when={draft().id}>
+              <Button
+                testID="toggle"
+                variant="tinted"
+                text={t(draft().finished ? "editor.reopen" : "editor.complete")}
+                onPress={() => save(!draft().finished)}
+              />
+            </If>
+          </View>
         </View>
       </Scroll>
     </View>

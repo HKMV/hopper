@@ -35,7 +35,7 @@ func parseDate(s string) time.Time {
 }
 
 func (w *Workspace) Edit(id int) draft {
-	for _, t := range w.tasks.GetUntracked() {
+	for _, t := range w.records.GetUntracked().Tasks {
 		if t.ID != id {
 			continue
 		}
@@ -64,14 +64,15 @@ func (w *Workspace) Preview(owner, plan string, id int) workload {
 		return workload{}
 	}
 	p := planner.Period{Anchor: day}
-	load := planner.WeeklyLoad(w.tasks.GetUntracked(), strings.TrimSpace(owner), day, id)
+	load := planner.WeeklyLoad(w.records.GetUntracked().Tasks, strings.TrimSpace(owner), day, id)
 	free := float64(p.Weekdays()) - load
 	return workload{Week: p.Label(), Balance: planner.Days(math.Abs(free)), Over: free < 0}
 }
 
 func (w *Workspace) Save(d draft, tab int) result {
-	all := w.tasks.GetUntracked()
-	if w.tasks.Err() != nil {
+	data := w.records.GetUntracked()
+	all := data.Tasks
+	if w.records.Err() != nil {
 		return result{Error: "storage.error"}
 	}
 	t := planner.Task{ID: d.ID, Text: d.Text, Source: d.Source, Project: d.Project, Module: d.Module, Owner: d.Owner, Plan: parseDate(d.Plan), Created: time.Now()}
@@ -102,7 +103,9 @@ func (w *Workspace) Save(d draft, tab int) result {
 		messages := map[error]string{planner.ErrEmpty: "editor.emptyText", planner.ErrOwner: "editor.needOwner", planner.ErrMissing: "editor.missing", planner.ErrDays: "editor.invalidDays"}
 		return result{Error: messages[err]}
 	}
-	if w.tasks.Set(updated) != nil {
+	data.Tasks = updated
+	data.remember(t.Project, t.Owner)
+	if w.records.Set(data) != nil {
 		return result{Error: "storage.writeError"}
 	}
 	t.Owner = strings.TrimSpace(t.Owner)
@@ -120,20 +123,17 @@ func (w *Workspace) Save(d draft, tab int) result {
 
 // Suggestions keeps module names scoped to the chosen project.
 func (w *Workspace) Suggestions(project string) []string {
-	tasks := w.tasks.GetUntracked()
-	values := make([]string, 0, 4)
+	data := w.records.GetUntracked()
 	project = strings.TrimSpace(project)
+	if project == "" {
+		return data.Projects
+	}
+	tasks := data.Tasks
+	values := make([]string, 0, 4)
 	for i := len(tasks) - 1; i >= 0 && len(values) < 4; i-- {
-		task := tasks[i]
-		name := task.Project
-		if project != "" {
-			if task.Project != project {
-				continue
-			}
-			name = task.Module
-		}
-		if name != "" && !slices.Contains(values, name) {
-			values = append(values, name)
+		t := tasks[i]
+		if t.Project == project && t.Module != "" && !slices.Contains(values, t.Module) {
+			values = append(values, t.Module)
 		}
 	}
 	return values

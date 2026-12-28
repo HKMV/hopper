@@ -52,6 +52,7 @@ task:
   doneDate: "Done %{date}"
 
 editor:
+  scheduling: "Assignment and scheduling"
   sourceApp: "Source app"
   appHint: "e.g. DingTalk or Slack"
   new: "New task"
@@ -135,3 +136,24 @@ capture:
   from: "From %{app}"
   browser: "Web selections use the browser name. You can change it to the order system name."
   verify: "Check the source app before saving."
+
+directory:
+  projects: "Manage projects"
+  people: "Manage people"
+  project: "Project name"
+  person: "Person’s name"
+  add: "Add"
+  rename: "Rename"
+  remove: "Delete"
+  confirm: "Confirm delete"
+  search: "Search names"
+  empty: "Enter a name above to add your first project."
+  noPeople: "Enter a name above to add your first person."
+  noMatch: "No matching names"
+  count: "%{count} linked requests"
+  hint: "Renaming updates linked requests. Only unused entries can be deleted."
+  required: "Enter a name."
+  invalid: "Use a single line for the name."
+  duplicate: "This name already exists."
+  missing: "Reopen the list to refresh this entry."
+  inUse: "Unlink all requests before deleting this entry."

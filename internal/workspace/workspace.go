@@ -2,7 +2,9 @@
 package workspace
 
 import (
-	"github.com/HKMV/hopper/internal/planner"
+	"encoding/json"
+	"fmt"
+
 	"github.com/nsgo-dev/nsgo-tsx/pkg/tsx"
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -15,7 +17,7 @@ type preferences struct {
 // Workspace owns the persisted task list and display preferences for one app scope.
 type Workspace struct {
 	capture *capture
-	tasks   *core.Persisted[[]planner.Task]
+	records *core.Persisted[records]
 	prefs   *core.Persisted[preferences]
 }
 
@@ -27,7 +29,7 @@ func openWorkspace(cx *core.Scope) *Workspace {
 	opt := core.PersistOptions{Version: 1}
 	w := &Workspace{
 		capture: newCapture(cx),
-		tasks:   core.NewPersisted(cx, "hopper.tasks", []planner.Task{}, opt),
+		records: core.NewPersisted(cx, "hopper.tasks", records{}, core.PersistOptions{Version: 2, Migrate: migrateTasks}),
 		prefs:   core.NewPersisted(cx, "hopper.preferences", preferences{}, opt),
 	}
 	w.capture.enable(!w.Preferences().NoShortcut)
@@ -42,4 +44,19 @@ func (w *Workspace) Configure(p preferences) bool {
 	}
 	w.capture.enable(!p.NoShortcut)
 	return true
+}
+
+// Version 1 stored only a task array. Keep the old entry intact until the first successful write.
+func migrateTasks(version int, data json.RawMessage) (json.RawMessage, error) {
+	if version != 1 {
+		return nil, fmt.Errorf("unsupported task version %d", version)
+	}
+	var r records
+	if err := json.Unmarshal(data, &r.Tasks); err != nil {
+		return nil, err
+	}
+	for _, task := range r.Tasks {
+		r.remember(task.Project, task.Owner)
+	}
+	return json.Marshal(r)
 }

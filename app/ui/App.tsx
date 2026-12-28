@@ -1,3 +1,4 @@
+import { Directory } from "./features/Directory";
 import { mount, platform, windowSize, safeAreaInsets, Text, View } from "nsgo";
 import { Dialog, TitleBar } from "nsgo/base";
 import { setAdapt } from "nsgo/ui";
@@ -15,19 +16,29 @@ function App() {
   const s = createState(),
     c = s.colors,
     inset = safeAreaInsets();
-  const popup = () => s.page() === "edit" && s.capture() !== null;
-  const home = () => (s.page() === "home" || popup()) && !s.data().failed;
+  const popup = () => s.page() !== "home" && !s.data().failed;
+  const directory = () => s.page() === "project" || s.page() === "person";
+  const settings = () => s.page() === "settings";
+  const title = () =>
+    t(s.page() === "project" ? "directory.projects" : s.page() === "person" ? "directory.people" : settings() ? "nav.settings" : s.capture() ? "capture.title" : s.selected() ? "editor.edit" : "editor.new");
+  const width = () =>
+    s.phone() ? windowSize().width : Math.min(windowSize().width - 48, settings() || directory() ? 620 : 960);
+  const height = () => {
+    if (s.phone()) return windowSize().height;
+    const settingsHeight = s.shortcut() === "ready" ? 432 : 388;
+    return Math.min(windowSize().height - 64, directory() ? 580 : settings() ? settingsHeight : 512);
+  };
   return (
     <View
       class="flex-1"
       style={{
         paddingTop: inset().top,
-        paddingBottom: home() && s.phone() ? 0 : inset().bottom,
+        paddingBottom: !s.data().failed && s.phone() ? 0 : inset().bottom,
         paddingLeft: inset().left,
         paddingRight: inset().right,
       }}
     >
-      <If when={desktop && (s.phone() || !home())}>
+      <If when={desktop && (s.phone() || s.data().failed)}>
         <TitleBar
           testID="title-bar"
           class="flex-row items-center justify-center"
@@ -36,7 +47,7 @@ function App() {
           <Text style={{ fontSize: 13, fontWeight: 600, color: c().muted }}>{t("app.name")}</Text>
         </TitleBar>
       </If>
-      <If when={s.data().preferenceError}>
+      <If when={s.data().preferenceError && !popup()}>
         <Note s={s} text={t("settings.error")} />
       </If>
       <If when={!popup() && s.notice() && s.notice() !== "report.copied"}>
@@ -45,20 +56,11 @@ function App() {
         </Text>
       </If>
       <If
-        when={home()}
+        when={!s.data().failed}
         else={
-          <View class="flex-1" style={{ padding: s.phone() ? 12 : 20, backgroundColor: c().canvas }}>
-            <If
-              when={s.data().failed}
-              else={
-                <If when={s.page() === "edit"} else={<Settings s={s} />}>
-                  <Editor s={s} />
-                </If>
-              }
-            >
-              <Heading s={s} title={t("storage.error")} />
-              <Note s={s} text={t("storage.hint")} />
-            </If>
+          <View class="flex-1 p-5" style={{ backgroundColor: c().canvas }}>
+            <Heading s={s} title={t("storage.error")} />
+            <Note s={s} text={t("storage.hint")} />
           </View>
         }
       >
@@ -70,22 +72,33 @@ function App() {
         <Dialog
           open
           animation="none"
-          testID="capture-dialog"
-          accessibilityLabel={t("capture.title")}
+          testID={directory() ? "directory-dialog" : settings() ? "settings-dialog" : s.capture() ? "capture-dialog" : "editor-dialog"}
+          accessibilityLabel={title()}
+          onOpenChange={({ open, reason }) => {
+            if (!open && (settings() || reason === "cancel")) s.navigate(s.tab());
+          }}
+          backdropStyle={{ backgroundColor: "#111C304F" }}
           style={{
-            width: Math.min(windowSize().width - 24, 760),
-            height: Math.min(windowSize().height - 48, 796),
-            backgroundColor: c().canvas,
-            borderRadius: 18,
-            padding: s.phone() ? 12 : 18,
+            width: width(),
+            height: height(),
+            marginLeft: (windowSize().width - width()) / 2,
+            marginTop: (windowSize().height - height()) / 2,
+            overflow: "hidden",
+            paddingTop: s.phone() ? inset().top + (desktop ? 48 : 0) : 0,
+            paddingBottom: s.phone() ? inset().bottom : 0,
+            paddingLeft: s.phone() ? inset().left : 0,
+            paddingRight: s.phone() ? inset().right : 0,
+            backgroundColor: c().surface,
+            borderRadius: s.phone() ? 0 : 16,
           }}
         >
-          <If when={s.notice()}>
-            <Text class="pb-2" style={{ color: c().warn }}>
-              {t(s.notice())}
-            </Text>
+          <If when={directory()} else={
+            <If when={settings()} else={<Editor s={s} />}>
+              <Settings s={s} />
+            </If>
+          }>
+            <Directory s={s} kind={s.page() === "project" ? "project" : "person"} />
           </If>
-          <Editor s={s} />
         </Dialog>
       </If>
     </View>

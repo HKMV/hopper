@@ -52,6 +52,7 @@ task:
   doneDate: "%{date} 完成"
 
 editor:
+  scheduling: "分派与排期"
   sourceApp: "来源软件"
   appHint: "例如钉钉、企业微信"
   new: "新建需求"
@@ -135,3 +136,24 @@ capture:
   from: "来源 · %{app}"
   browser: "网页采集会记录浏览器名称，可手动改成订单系统名。"
   verify: "请核对来源软件后保存。"
+
+directory:
+  projects: "项目维护"
+  people: "人员维护"
+  project: "项目名称"
+  person: "人员姓名"
+  add: "新增"
+  rename: "改名"
+  remove: "删除"
+  confirm: "确认删除"
+  search: "搜索名称"
+  empty: "还没有项目，在上方输入名称即可新增。"
+  noPeople: "还没有人员，在上方输入姓名即可新增。"
+  noMatch: "没有匹配的名称"
+  count: "关联 %{count} 条需求"
+  hint: "改名会同步更新关联需求，已关联的条目无法删除。"
+  required: "请输入名称"
+  invalid: "名称不能包含换行"
+  duplicate: "该名称已存在"
+  missing: "条目已失效，请重新打开列表"
+  inUse: "请先移除所有需求中的关联，再删除该条目。"

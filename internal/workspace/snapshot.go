@@ -82,17 +82,13 @@ type snapshot struct {
 }
 
 func (w *Workspace) View(tab, span int, anchor string) snapshot {
-	all := w.tasks.GetUntracked()
+	data := w.records.GetUntracked()
+	all := data.Tasks
 	p := planner.Period{Anchor: parseDate(anchor), Unit: planner.Span(span)}
 	if p.Anchor.IsZero() {
 		p.Anchor = planner.Day(time.Now())
 	}
-	s := snapshot{Failed: w.tasks.Err() != nil, PreferenceError: w.prefs.Err() != nil, Label: p.Label(), Previous: date(p.Step(-1)), Next: date(p.Step(1)), Capacity: p.Weekdays(), Pool: []card{}, Waiting: []card{}, Unowned: []card{}, People: []string{}, Groups: []group{}}
-	for _, name := range planner.SortedNames(planner.ByPerson(all)) {
-		if name != "" {
-			s.People = append(s.People, name)
-		}
-	}
+	s := snapshot{Failed: w.records.Err() != nil, PreferenceError: w.prefs.Err() != nil, Label: p.Label(), Previous: date(p.Step(-1)), Next: date(p.Step(1)), Capacity: p.Weekdays(), Pool: []card{}, Waiting: []card{}, Unowned: []card{}, People: data.People, Groups: []group{}}
 	var lanes [3][]planner.Task
 	list := planner.BoardTasks(all, p)
 	if tab >= 2 {

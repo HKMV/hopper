@@ -34,6 +34,8 @@ func TestWorkflow(t *testing.T) {
 			a := nsgotest.Start(t, App, nsgotest.Size(core.Points(width), 780), nsgotest.Environment(env))
 			a.Resize(core.Points(width), 780)
 			a.Press("id:new")
+			a.WaitFor("id:editor-dialog", time.Second)
+			a.Screenshot("create-" + fmt.Sprint(width))
 			a.Press("id:save")
 			if !a.Exists("id:text") {
 				t.Fatal("empty text saved")
@@ -49,7 +51,7 @@ func TestWorkflow(t *testing.T) {
 			if width >= 820 {
 				a.Press("id:assign")
 			}
-			a.WaitFor("text:DingTalk", time.Second)
+			a.WaitFor("id:editor-dialog >> text:DingTalk", time.Second)
 			a.Screenshot("assign-" + fmt.Sprint(width))
 			a.Type("id:owner", "林川")
 			a.Type("id:days", "0.5")
@@ -68,10 +70,15 @@ func TestWorkflow(t *testing.T) {
 				a.WaitFor("id:item-1", time.Second)
 			}
 			a.Press("id:settings")
+			a.WaitFor("id:settings-dialog", time.Second)
+			a.Screenshot("settings-" + fmt.Sprint(width))
 			a.Press("id:lang-en")
 			a.WaitFor("text:Appearance", time.Second)
 			a.Press("id:theme-indigo")
 			a.Press("id:mode-dark")
+			if width == 1180 || width == 320 {
+				a.Screenshot("settings-dark-" + fmt.Sprint(width))
+			}
 			a.Press("id:close-settings")
 			a.WaitFor("id:item-1", time.Second)
 			a.Screenshot("indigo-" + fmt.Sprint(width))
@@ -170,6 +177,21 @@ func TestWindowShell(t *testing.T) {
 	// The animated shell keeps sidebar rows mounted on live targets while clipping the slot.
 	a.WaitUntil(2*time.Second, func() bool { return a.Find("id:content-header").Bounds().Size.Width > 1140 })
 	a.Screenshot("desktop-collapsed")
+	a.Press("id:settings")
+	a.WaitFor("id:settings-dialog", time.Second)
+	a.Press("id:close-settings")
+	a.WaitUntil(time.Second, func() bool {
+		return !a.Exists("id:settings-dialog") &&
+			a.Find("id:content-header").Bounds().Size.Width > 1140
+	})
+	a.Press("id:new")
+	a.WaitFor("id:editor-dialog", time.Second)
+	a.Press("id:cancel")
+	a.WaitUntil(time.Second, func() bool {
+		return !a.Exists("id:editor-dialog") &&
+			a.Find("id:content-header").Bounds().Size.Width > 1140
+	})
+
 	a.Press(toggle)
 	a.Advance(500 * time.Millisecond)
 	a.WaitUntil(2*time.Second, func() bool { return a.Find("id:content-header").Bounds().Size.Width < 980 })
@@ -187,4 +209,80 @@ func TestWindowShell(t *testing.T) {
 	a.WaitFor("id:item-1", time.Second)
 	a.WaitFor("id:shell", time.Second)
 	a.Screenshot("desktop-detail")
+}
+
+func TestDirectory(t *testing.T) {
+	for _, width := range []int{1180, 320} {
+		t.Run(fmt.Sprint(width), func(t *testing.T) {
+			env := core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "zh-CN"}
+			if width < 820 {
+				env.OS = core.OSAndroid
+				env.Idiom = core.IdiomPhone
+			}
+			a := nsgotest.Start(t, App, nsgotest.Size(core.Points(width), 780), nsgotest.Environment(env))
+			a.Resize(core.Points(width), 780)
+			open := func(index int, id, title string) {
+				if index != 0 {
+					selectSection(a, index)
+				}
+				a.WaitFor("id:"+id, time.Second)
+				a.Press("id:" + id)
+				a.WaitFor("id:directory-dialog", time.Second)
+				a.WaitFor("id:directory-dialog >> text:"+title, time.Second)
+				if a.Exists("id:persons") || a.Exists("id:projects") {
+					t.Fatal("unexpected directory switch")
+				}
+			}
+			open(0, "manage-projects", "项目维护")
+			add := func(name string) {
+				a.Type("id:directory-name", name)
+				a.Press("id:directory-save")
+				a.WaitFor("id:rename-"+name, time.Second)
+			}
+			add("制造")
+			add("临时项目")
+			a.Screenshot(fmt.Sprintf("directory-%d", width))
+			a.Press("id:remove-临时项目")
+			a.Press("id:confirm-remove")
+			if a.Exists("id:rename-临时项目") {
+				t.Fatal("unused project still present")
+			}
+			a.Press("id:close-directory")
+			open(2, "manage-people", "人员维护")
+			add("林川")
+			a.Screenshot(fmt.Sprintf("people-%d", width))
+			a.Press("id:close-directory")
+			a.WaitFor("id:manage-people", time.Second)
+			selectSection(a, 0)
+			a.Press("id:new")
+			a.Type("id:text", "同步库存")
+			a.Press("id:suggest-project-制造")
+			a.Press("id:pick-林川")
+			a.Type("id:days", "1")
+			a.Press("id:save")
+			selectSection(a, 0)
+			open(0, "manage-projects", "项目维护")
+			a.WaitFor("text:关联 1 条需求", time.Second)
+			a.Press("id:rename-制造")
+			a.Type("id:directory-name", "中心")
+			a.Press("id:directory-save")
+			a.Press("id:close-directory")
+			open(2, "manage-people", "人员维护")
+			a.Press("id:rename-林川")
+			a.Type("id:directory-name", "新")
+			a.Press("id:directory-save")
+			a.Press("id:close-directory")
+			a.WaitFor("id:manage-people", time.Second)
+			for _, index := range []int{1, 3} {
+				selectSection(a, index)
+				if a.Exists("id:manage-projects") || a.Exists("id:manage-people") {
+					t.Fatal("unexpected maintenance action")
+				}
+			}
+			saved, _ := a.Storage().GetItem("hopper.tasks")
+			if !strings.Contains(saved, "中心") || !strings.Contains(saved, "新") || strings.Contains(saved, "临时项目") {
+				t.Fatalf("unexpected records %s", saved)
+			}
+		})
+	}
 }

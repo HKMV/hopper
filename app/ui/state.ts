@@ -82,7 +82,8 @@ export function createState() {
     if (!request.active) return;
     untracked(() =>
       batch(() => {
-        if (page() === "edit" || data().failed) go.editing(page() === "edit");
+        const editing = ["edit", "project", "person"].includes(page());
+        if (editing || data().failed) go.editing(editing);
         else edit(0, { text: request.text || "", source: request.source || "" });
       }),
     );

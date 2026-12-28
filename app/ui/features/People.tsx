@@ -18,12 +18,23 @@ export function People({ s }: { s: State }) {
   }
   return (
     <View class="gap-3">
-      <Heading
-        s={s}
-        title={
-          report() ? t(["report.weekly", "report.monthly", "report.annual"][s.span()]) : t("team.workload")
-        }
-      />
+      <If when={report()} else={
+        <View class="flex-row items-center gap-2">
+          <View class="flex-1 min-w-0">
+            <Heading s={s} title={t("team.workload")} />
+          </View>
+          <Button
+            testID="manage-people"
+            icon="users"
+            text={t("directory.people")}
+            variant="tinted"
+            size={s.phone() ? "default" : "small"}
+            onPress={() => s.page.set("person")}
+          />
+        </View>
+      }>
+        <Heading s={s} title={t(["report.weekly", "report.monthly", "report.annual"][s.span()])} />
+      </If>
       <If when={report()} else={<Note s={s} text={t("team.workDays", { days: s.data().capacity })} />}>
         <Note s={s} text={t("report.summary", { count: s.data().count, days: s.data().days })} />
         <If when={s.data().count} else={<Note s={s} text={t("report.empty")} />}>
