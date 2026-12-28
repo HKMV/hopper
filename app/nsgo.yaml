@@ -15,6 +15,9 @@ version: 0.1.0
 # nsgo dev uses the same names ending in -dev where they exist, or the files
 # dev.icon names.
 
+i18n:
+  dir: ui/locales
+
 dev:
   # native: this machine's backend; web: the browser; ios: a connected iPhone; ios_simulator; android: a connected device or emulator.
   target: native
@@ -22,7 +25,7 @@ dev:
   hot_reload: true
 
 build:
-  output: dist
+  output: ../dist
   # true opens the output directory after building.
   open: false
   # Mobile and desktop share the responsive main view.

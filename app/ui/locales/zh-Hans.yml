@@ -2,6 +2,8 @@ app:
   name: "Hopper"
 
 nav:
+  toggleSidebar: "展开或收起侧栏"
+  resizeSidebar: "调整侧栏宽度"
   pool: "需求池"
   board: "看板"
   team: "人员"
@@ -21,6 +23,8 @@ storage:
   writeError: "本地保存失败，请检查存储空间后重试"
 
 period:
+  previous: "上一周期"
+  next: "下一周期"
   monthName: "%{month} 月"
   dayRange: "%{first} – %{last} 日"
   week: "周"

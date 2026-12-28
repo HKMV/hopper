@@ -2,6 +2,8 @@ app:
   name: "Hopper"
 
 nav:
+  toggleSidebar: "Toggle sidebar"
+  resizeSidebar: "Resize sidebar"
   pool: "Inbox"
   board: "Board"
   team: "Team"
@@ -21,6 +23,8 @@ storage:
   writeError: "Could not save. Check available storage and retry."
 
 period:
+  previous: "Previous period"
+  next: "Next period"
   monthName: "%{month}"
   dayRange: "%{first} – %{last}"
   week: "Week"

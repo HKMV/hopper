@@ -1,4 +1,4 @@
-import { colorScheme, setColorScheme, signal, windowSize, computed, keymap } from "nsgo";
+import { token, colorScheme, setColorScheme, signal, windowSize, computed, keymap, platform } from "nsgo";
 import { setLocale } from "nsgo/i18n";
 import { Workspace, type preferences } from "hopper/native";
 
@@ -12,7 +12,8 @@ export function createState() {
   const page = signal("home"),
     selected = signal(0),
     notice = signal("");
-  const phone = computed(() => windowSize().width < 820);
+  const sidebarOpen = signal(true);
+  const phone = computed(() => platform.idiom === "phone" || windowSize().width < 820);
   const revision = signal(0);
   const data = computed(() => {
     revision();
@@ -22,14 +23,13 @@ export function createState() {
     const dark = colorScheme() === "dark",
       indigo = prefs().theme === "indigo";
     return {
-      canvas: dark ? "#11151C" : "#F4F6F9",
-      surface: dark ? "#1C222C" : "#FFFFFF",
-      text: dark ? "#F1F5FA" : "#192434",
-      muted: dark ? "#ADB9CA" : "#607084",
-      line: dark ? "#323D4B" : "#DFE5EB",
+      canvas: token("background"),
+      surface: token("surface"),
+      text: token("text"),
+      muted: token("textMuted"),
+      line: token("border"),
       warn: dark ? "#FFAF92" : "#B64728",
       accent: indigo ? (dark ? "#B1ACFF" : "#5049C5") : dark ? "#60D4BF" : "#087666",
-      fill: indigo ? "#554CCC" : "#087666",
       tint: indigo ? (dark ? "#313050" : "#EAE9FF") : dark ? "#173B39" : "#DDF3ED",
     };
   });
@@ -63,6 +63,9 @@ export function createState() {
     span.set(unit);
     anchor.set(start);
   }
+  keymap.bind("mod+b", () => {
+    if (!phone() && page() === "home") sidebarOpen.update((value) => !value);
+  });
   keymap.bind("mod+n", () => {
     if (page() === "home" && !data().failed) edit(0);
   });
@@ -78,6 +81,7 @@ export function createState() {
     selected,
     notice,
     phone,
+    sidebarOpen,
     revision,
     data,
     colors,

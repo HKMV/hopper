@@ -2,16 +2,26 @@ package main
 
 import (
 	"fmt"
-	"github.com/HKMV/hopper/internal/planner"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/HKMV/hopper/internal/planner"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
 
 func TestMain(m *testing.M) { nsgotest.Main(m) }
+
+// TabShell uses a system tab bar on mobile and drawn tabs on desktop and web.
+func selectSection(a *nsgotest.App, index int) {
+	selector := fmt.Sprintf("id:nav-%d", index)
+	if a.Exists(selector) {
+		a.Press(selector)
+		return
+	}
+	a.SelectTab("id:tab-bar", index)
+}
 
 func TestWorkflow(t *testing.T) {
 	for _, width := range []int{1180, 390, 320, 820} {
@@ -42,6 +52,12 @@ func TestWorkflow(t *testing.T) {
 			a.Press("id:save")
 			a.WaitFor("id:item-1", time.Second)
 			a.Screenshot("board-" + fmt.Sprint(width))
+			if width < 820 {
+				a.Press("id:lane-0")
+				a.WaitUntil(time.Second, func() bool { return !a.Exists("id:item-1") })
+				a.Press("id:lane-1")
+				a.WaitFor("id:item-1", time.Second)
+			}
 			a.Press("id:settings")
 			a.Press("id:lang-en")
 			a.WaitFor("text:Appearance", time.Second)
@@ -60,7 +76,7 @@ func TestWorkflow(t *testing.T) {
 			a.Press("id:theme-teal")
 			a.Press("id:mode-system")
 			a.Press("id:close-settings")
-			a.Press("id:nav-2")
+			selectSection(a, 2)
 			a.Press("id:span-2")
 			a.WaitFor("id:period-1", time.Second)
 			a.Screenshot("year-" + fmt.Sprint(width))
@@ -69,14 +85,14 @@ func TestWorkflow(t *testing.T) {
 			a.Press("id:today")
 			a.Press("id:item-1")
 			a.Press("id:toggle")
-			a.Press("id:nav-3")
+			selectSection(a, 3)
 			for _, u := range []string{"0", "1", "2"} {
 				a.Press("id:span-" + u)
 				a.WaitFor("id:report-1", time.Second)
 			}
 			a.Press("id:report-1")
 			a.Press("id:toggle")
-			a.Press("id:nav-3")
+			selectSection(a, 3)
 			if a.Exists("id:report-1") {
 				t.Fatal("reopened task in report")
 			}
@@ -112,7 +128,7 @@ func TestPhone(t *testing.T) {
 	a.Screenshot("phone-month")
 	a.Press("id:span-2")
 	a.Screenshot("phone-year")
-	a.Press("id:nav-2")
+	selectSection(a, 2)
 	a.Press("id:span-0")
 	a.WaitFor("id:item-1", time.Second)
 	a.Screenshot("phone-load")
@@ -125,6 +141,38 @@ func TestPhone(t *testing.T) {
 	a.Screenshot("wide-editor")
 	a.Press("id:save")
 	a.WaitFor("id:item-1", time.Second)
-	a.Press("id:nav-1")
+	selectSection(a, 1)
 	a.WaitFor("id:item-1", time.Second)
+}
+
+// TestWindowShell checks the responsive breakpoint on the same desktop window.
+func TestWindowShell(t *testing.T) {
+	env := core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "zh-CN"}
+	a := nsgotest.Start(t, App, nsgotest.Size(1180, 780), nsgotest.Environment(env))
+	a.Resize(1180, 780)
+	a.WaitFor("id:shell", time.Second)
+	a.Screenshot("desktop-inbox")
+	toggle := "role:button 展开或收起侧栏"
+	if a.Exists("role:button Toggle sidebar") {
+		toggle = "role:button Toggle sidebar"
+	}
+	a.Press(toggle)
+	a.Advance(500 * time.Millisecond)
+	// The animated shell keeps sidebar rows mounted on live targets while clipping the slot.
+	a.WaitUntil(2*time.Second, func() bool { return a.Find("id:content-header").Bounds().Size.Width > 1140 })
+	a.Screenshot("desktop-collapsed")
+	a.Press(toggle)
+	a.Advance(500 * time.Millisecond)
+	a.WaitUntil(2*time.Second, func() bool { return a.Find("id:content-header").Bounds().Size.Width < 980 })
+	selectSection(a, 1)
+	a.Resize(780, 680)
+	a.WaitFor("id:nav-2", time.Second)
+	a.Press("id:new")
+	a.Type("id:text", "跟踪库存变动")
+	a.Resize(1180, 780)
+	a.WaitFor("id:save", time.Second)
+	a.Press("id:save")
+	a.WaitFor("id:item-1", time.Second)
+	a.WaitFor("id:shell", time.Second)
+	a.Screenshot("desktop-detail")
 }

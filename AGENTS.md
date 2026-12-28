@@ -4,35 +4,46 @@ This file provides guidance to coding agents when working with code in this repo
 
 ## 项目
 
-Hopper（料斗）：个人用的桌面端需求收集与任务分配工具。把钉钉聊天等来源里的需求倒进一个池子，归一化成需求条目，再分派到人，最后导出周报/月报。
+Hopper 是个人用的跨端需求收集与任务分配工具。用户在需求池录入需求，分派负责人、安排日期和人天，再通过看板、人员负荷和周报、月报、年报跟踪进度。当前支持手工录入和复制报告。
 
-- 来源插件化：`Feeder` 负责「从某处取原始消息 → 产出需求候选」，后续按来源各写一个（钉钉、禅道、GitHub、手工粘贴）。
-- 数据层两层：`Item`（需求条目，未分派）和 `Task`（已分派到人、带工时）。
+## 后续需求
+
+- 采集方案尚待确定。原设想由 `Feeder` 将不同来源的消息转换成需求候选，`Item` 表示待分派条目，当前实现使用 `planner.Task` 表示任务。
 - 手工流程的历史产物在 `D:\dev\project\comp\report`（每周一个 md、每月一个 xlsx、`zt_fill.js` 回填禅道），导出格式要对齐它。
 
-当前状态：只有 `nsgo init -template desktop` 生成的骨架，业务代码未开始写。
+## 启动与验证
 
-## 命令
+仓库根目录是 Go 模块根目录，`app/` 是 nsgo 应用目录。使用 `go.mod` 指定的 Go 1.27.5 或更高版本。以下命令均从仓库根目录执行，nsgo 参数放在 `./app` 前面。
 
 ```bash
-go tool nsgo dev          # 本机运行，保存即热重载
-go tool nsgo dev -target web
-go tool nsgo test         # 无头测试
-go tool nsgo build        # 出包到 dist/
+go tool nsgo dev ./app                 # 本机原生应用，保存即热重载
+go tool nsgo dev -target web ./app     # Web 开发模式
+go tool nsgo check ./app               # 检查翻译目录、Go 和 TSX
+go test -count=1 ./...                 # 执行整个 Go 模块的测试
+go tool nsgo test ./app                # 无头界面测试
+go tool nsgo test -target web ./app    # 浏览器回归
+go tool nsgo test -target windows ./app  # Windows 原生窗口回归
+go tool nsgo build ./app               # 按 app/nsgo.yaml 的 targets 构建
+go tool nsgo build -target windows_x64,android_arm64 ./app
 ```
 
-也可以用装好的 `nsgo` 命令（`go tool nsgo` 在没装 nsgo 的机器上也能跑）。
+进入 `app/` 后执行上述 nsgo 命令时省略末尾的 `./app`。构建输出 `../dist` 相对于 `app/nsgo.yaml`，对应仓库根目录的 `dist/`。`.nsgo/` 和 `dist/` 由工具生成，均已忽略。
+
+## 目录与职责
+
+- `app/main.go` 启动窗口，嵌入 `ui/` 和 `nsgo.yaml`，通过 `compiler.App` 加载 `ui/App.tsx`。`app/icons.go` 注册界面图标。
+- `app/nsgo.yaml` 配置应用标识、热重载、构建目标、语言目录和 TSX 插件。`app/tsconfig.json` 继承 nsgo 生成的 TypeScript 配置。
+- `app/ui/App.tsx` 负责根视图、安全区和页面切换。`app/ui/state.ts` 管理信号、导航、快捷键、主题和语言。
+- `app/ui/shell/Workspace.tsx` 负责桌面无边框窗口的侧栏和紧凑布局的底部导航。手机和窄窗口共用紧凑布局，切换规则见 `state.ts`。
+- `app/ui/features/` 按需求池、看板、人员和报告、编辑器、设置拆分页面。`app/ui/shared/` 放任务卡片、时间轴和文字样式等跨页面组件。
+- `app/ui/locales/` 存放按功能分组的 `en.yml` 和 `zh-Hans.yml`。新增界面文案用 `nsgo/i18n` 的 `t()`，两种语言同步补键并保持占位符一致。nsgo-tsx 从 `App.tsx` 同级的 `locales/` 加载翻译，移动入口时同步检查 `i18n.dir` 和 `go:embed`。
+- `internal/workspace/` 通过 `hopper/native` 向 TSX 注册 `Workspace`，处理本地持久化、编辑保存、负荷预览和视图数据组装。已有存储键为 `hopper.tasks` 和 `hopper.preferences`，调整数据结构时需兼容旧数据。
+- `internal/planner/` 放任务校验、周期运算、排期、人员负荷与报表计算。业务规则写在 Go，TSX 负责展示与交互，通用控件优先复用 `nsgo/ui` 和 `nsgo/base`。
+- `app/app_test.go` 覆盖业务流程、手机布局和桌面窗口。`internal/planner/planner_test.go` 验证排期和报告规则。
+- `doc/` 存放设计规范、打磨记录和 `design-demos/` 下的早期 HTML 原型及截图。
 
 ## 本机环境
 
 - Go 必须 >= 1.27.5。`D:\dev\env\go\bin\go.exe` 是 1.27.4，直接用会被 nsgo 拒（`GOTOOLCHAIN=local`）；可用工具链在
   `D:\dev\crates\go\mod\golang.org\toolchain@v0.0.1-go1.27.5.windows-amd64\bin`，跑命令前把它加到 PATH 前面。
 - `nsgo.exe` 装在 `C:\Users\HP\go\bin`，不在 PATH。
-
-## 结构
-
-- `main.go`：`App` 建应用级 `state`（信号 + 持久化）、设应用菜单、`nsgo.SetMainView`；`state.root` 返回 `ui.SidebarShell`。
-- `sidebar.go`：侧边栏数据（目前是模板的占位 item）与 `Sidebar` 组件。
-- `detail.go`：右侧详情面板。
-- `app_test.go`：按文本找控件、模拟点击的测试，`nsgo test` 跑。
-- `nsgo.yaml`：应用名、id（`dev.hkmv.hopper`）、版本、构建目标。
