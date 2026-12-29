@@ -1,5 +1,5 @@
 import { Scroll, Text, View } from "nsgo";
-import { Button, IconButton, Sidebar, SidebarShell, TabShell } from "nsgo/ui";
+import { Button, Icon, IconButton, Sidebar, SidebarShell, TabShell } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { tabs, type State } from "../state";
 import { Timeline } from "../shared/Timeline";
@@ -78,13 +78,16 @@ export function Desktop({ s }: { s: State }) {
       minWidth={176}
       maxWidth={320}
       sidebar={[
+        <View testID="sidebar-brand" class="flex-row items-center gap-2 px-4 py-3">
+          <Icon name={s.logo()} size={28} />
+          <Text style={{ fontSize: 18, fontWeight: 700, color: s.colors().text }}>{t("app.name")}</Text>
+        </View>,
         <Sidebar
           testID="sidebar"
           selected={tabs[s.tab()]}
           onSelect={({ id }) => s.navigate(tabs.indexOf(id))}
           sections={[
             {
-              title: t("app.name"),
               items: tabs.map((id, i) => ({
                 id,
                 text: t(id),
@@ -97,6 +100,7 @@ export function Desktop({ s }: { s: State }) {
         />,
       ]}
       header={[
+        <If when={!open()}><Icon name={s.logo()} size={22} /></If>,
         <Text role="header" style={{ fontSize: 14, fontWeight: 600, color: s.colors().text }}>
           {t(tabs[s.tab()])}
         </Text>,
@@ -107,13 +111,16 @@ export function Desktop({ s }: { s: State }) {
   );
 }
 
-export function Compact({ s }: { s: State }) {
+export function Compact({ s, showLogo }: { s: State; showLogo: boolean }) {
   return (
     <View class="flex-1" style={{ backgroundColor: s.colors().canvas }}>
       <View
         class="flex-row items-center px-3 gap-1"
         style={{ minHeight: 54, backgroundColor: s.colors().surface }}
       >
+        <If when={showLogo}>
+          <View class="mr-1"><Icon name={s.logo()} size={26} /></View>
+        </If>
         <Text class="flex-1" style={{ fontSize: 19, fontWeight: 700, color: s.colors().text }}>
           {t(tabs[s.tab()])}
         </Text>

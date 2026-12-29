@@ -98,9 +98,14 @@ export function Editor({ s }: { s: State }) {
       </If>
     );
   }
-  function save(finished: boolean) {
+  let saving = false;
+  async function save(finished: boolean) {
     if (!mounted || s.page() !== "edit") return;
-    const r = s.go.save({ ...draft(), finished }, s.tab());
+    if (saving) return;
+    saving = true;
+    const r = await s.go.save({ ...draft(), finished }, s.tab());
+    saving = false;
+    if (!mounted || s.page() !== "edit") return;
     if (r.error) {
       s.notice.set(r.error);
       return;

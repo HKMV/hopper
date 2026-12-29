@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"context"
 	"maps"
 	"slices"
 	"strings"
@@ -81,7 +82,7 @@ func linkedName(t planner.Task, kind, project string) string {
 
 // Directory counts references across the whole workspace, including completed tasks.
 func (w *Workspace) Directory(kind, project string) []entry {
-	data := w.records.GetUntracked()
+	data := w.current()
 	counts := make(map[string]int)
 	for _, task := range data.Tasks {
 		counts[linkedName(task, kind, project)]++
@@ -165,15 +166,17 @@ func (r records) changeName(kind, project, oldName, newName string, remove bool)
 
 // ChangeName adds, renames or removes an unused entry. The previous snapshot
 // remains intact if validation or the single storage write fails.
-func (w *Workspace) ChangeName(kind, project, oldName, newName string, remove bool) string {
-	if w.records.Err() != nil {
+func (w *Workspace) ChangeName(_ context.Context, kind, project, oldName, newName string, remove bool) string {
+	w.writer.Lock()
+	defer w.writer.Unlock()
+	if w.failed() {
 		return "storage.error"
 	}
-	next, key := w.records.GetUntracked().changeName(kind, project, oldName, newName, remove)
+	next, key := w.data.changeName(kind, project, oldName, newName, remove)
 	if key != "" {
 		return key
 	}
-	if w.records.Set(next) != nil {
+	if w.saveRecords(next) != nil {
 		return "storage.writeError"
 	}
 	return ""

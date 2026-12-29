@@ -2,23 +2,29 @@
 package workspace
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"sync"
+
+	"github.com/HKMV/hopper/internal/brand"
 
 	"github.com/nsgo-dev/nsgo-tsx/pkg/tsx"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
 type preferences struct {
-	Theme, Language, Mode string
-	NoShortcut            bool
+	Theme, Language, Mode, Logo string
+	NoShortcut                  bool
 }
 
 // Workspace owns the persisted task list and display preferences for one app scope.
 type Workspace struct {
-	capture *capture
-	records *core.Persisted[records]
-	prefs   *core.Persisted[preferences]
+	updateIcon func(string)
+	capture    *capture
+	scope      *core.Scope
+	writer     sync.Mutex
+	*database
 }
 
 func init() {
@@ -26,23 +32,46 @@ func init() {
 }
 
 func openWorkspace(cx *core.Scope) *Workspace {
-	opt := core.PersistOptions{Version: 1}
-	w := &Workspace{
-		capture: newCapture(cx),
-		records: core.NewPersisted(cx, "hopper.tasks", records{}, core.PersistOptions{Version: 3, Migrate: migrateTasks}),
-		prefs:   core.NewPersisted(cx, "hopper.preferences", preferences{}, opt),
-	}
-	w.capture.enable(!w.Preferences().NoShortcut)
+	w := &Workspace{updateIcon: brand.Bind(cx), capture: newCapture(cx), scope: cx}
+	cx.Cleanup(func() {
+		w.writer.Lock()
+		defer w.writer.Unlock()
+		if w.database != nil && w.DB != nil {
+			w.DB.Close()
+		}
+	})
 	return w
 }
 
-func (w *Workspace) Preferences() preferences { return w.prefs.GetUntracked() }
+// Load and all durable writes must run outside synchronous JavaScript callbacks.
+func (w *Workspace) Load(_ context.Context) bool {
+	w.writer.Lock()
+	defer w.writer.Unlock()
+	db, err := openDatabase(w.scope)
+	if err != nil {
+		db = &database{err: err}
+	}
+	w.database = db
+	if err == nil {
+		w.updateIcon(db.prefs.Logo)
+	}
+	return err == nil
+}
 
-func (w *Workspace) Configure(p preferences) bool {
-	if w.prefs.Err() != nil || w.prefs.Set(p) != nil {
+func (w *Workspace) ApplyShortcut() { w.capture.enable(!w.Preferences().NoShortcut) }
+
+func (w *Workspace) Preferences() preferences { w.mu.RLock(); defer w.mu.RUnlock(); return w.prefs }
+
+func (w *Workspace) Configure(_ context.Context, p preferences) bool {
+	w.writer.Lock()
+	defer w.writer.Unlock()
+	previous := w.Preferences().Logo
+	if w.savePreferences(p) != nil {
 		return false
 	}
-	w.capture.enable(!p.NoShortcut)
+	if previous != p.Logo {
+		w.updateIcon(p.Logo)
+	}
 	return true
 }
 

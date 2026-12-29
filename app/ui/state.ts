@@ -12,10 +12,10 @@ import {
   platform,
 } from "nsgo";
 import { setLocale } from "nsgo/i18n";
-import { Workspace, type preferences } from "hopper/native";
+import type { Workspace, preferences } from "hopper/native";
 
-export function createState() {
-  const go = new Workspace();
+export function createState(go: Workspace) {
+  go.applyShortcut();
   const prefs = signal(go.preferences());
   const tab = signal(0),
     span = signal(0),
@@ -50,15 +50,25 @@ export function createState() {
     setColorScheme(p.mode === "dark" || p.mode === "light" ? p.mode : "system");
   }
   apply(prefs());
+  const logo = computed(() => {
+    const key = prefs().logo || "";
+    return ["indigo", "coral", "violet", "graphite"].includes(key) ? "hopper-" + key : "hopper";
+  });
+  // Merge each change with the last successful write, even during rapid taps.
+  let pending = Promise.resolve();
   function configure(change: preferences) {
-    const next = { ...prefs(), ...change };
-    if (!go.configure(next)) {
-      notice.set("settings.error");
-      return;
-    }
-    prefs.set(next);
-    apply(next);
-    notice.set("");
+    pending = pending.then(async () => {
+      const next = { ...prefs(), ...change };
+      if (!(await go.configure(next))) {
+        notice.set("settings.error");
+        return;
+      }
+      if (next.noShortcut !== prefs().noShortcut) go.applyShortcut();
+      prefs.set(next);
+      if (change.language !== undefined || change.mode !== undefined) apply(next);
+      notice.set("");
+    });
+    return pending;
   }
   function navigate(index: number) {
     notice.set("");
@@ -102,6 +112,7 @@ export function createState() {
   return {
     go,
     prefs,
+    logo,
     configure,
     shortcut,
     capture,

@@ -1,8 +1,9 @@
 import { Directory } from "./features/Directory";
-import { mount, platform, windowSize, safeAreaInsets, Text, View } from "nsgo";
+import { signal, mount, platform, windowSize, safeAreaInsets, Text, View } from "nsgo";
 import { Dialog, TitleBar } from "nsgo/base";
-import { setAdapt } from "nsgo/ui";
+import { Icon, setAdapt } from "nsgo/ui";
 import { t } from "nsgo/i18n";
+import { Workspace } from "hopper/native";
 import { createState } from "./state";
 import { Note, Heading } from "./shared/Typography";
 import { Desktop, Compact } from "./shell/Workspace";
@@ -12,8 +13,15 @@ import { Settings } from "./features/Settings";
 const desktop = platform.os === "windows" || platform.os === "macos" || platform.os === "linux";
 
 function App() {
+  const go = new Workspace();
+  const ready = signal(false);
+  go.load().then(() => ready.set(true));
+  return <If when={ready()}><Content go={go} /></If>;
+}
+
+function Content(props: { go: Workspace }) {
   setAdapt({ touch: "auto", compact: "auto" });
-  const s = createState(),
+  const s = createState(props.go),
     c = s.colors,
     inset = safeAreaInsets();
   const popup = () => s.page() !== "home" && !s.data().failed;
@@ -25,7 +33,7 @@ function App() {
     s.phone() ? windowSize().width : Math.min(windowSize().width - 48, settings() || directory() ? 620 : 960);
   const height = () => {
     if (s.phone()) return windowSize().height;
-    const settingsHeight = s.shortcut() === "ready" ? 432 : 388;
+    const settingsHeight = s.shortcut() === "ready" ? 520 : 476;
     return Math.min(windowSize().height - 64, directory() ? 580 : settings() ? settingsHeight : 512);
   };
   return (
@@ -41,9 +49,10 @@ function App() {
       <If when={desktop && (s.phone() || s.data().failed)}>
         <TitleBar
           testID="title-bar"
-          class="flex-row items-center justify-center"
+          class="flex-row items-center justify-center gap-2"
           style={{ height: 48, backgroundColor: c().canvas }}
         >
+          <Icon name={s.logo()} size={21} />
           <Text style={{ fontSize: 13, fontWeight: 600, color: c().muted }}>{t("app.name")}</Text>
         </TitleBar>
       </If>
@@ -65,7 +74,7 @@ function App() {
         }
       >
         <If when={s.phone()} else={<Desktop s={s} />}>
-          <Compact s={s} />
+          <Compact s={s} showLogo={!desktop} />
         </If>
       </If>
       <If when={popup()}>

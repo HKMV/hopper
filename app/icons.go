@@ -1,13 +1,25 @@
 package main
 
 import (
+	"github.com/HKMV/hopper/internal/brand"
+
 	tsxui "github.com/nsgo-dev/nsgo-tsx/pkg/ui"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 )
 
+func logo(key string) func() *core.SVG {
+	mark := brand.Mark(key)
+	return func() *core.SVG { return mark }
+}
+
 func init() {
 	tsxui.Icons(map[string]func() *core.SVG{
+		"hopper":               logo(""),
+		"hopper-indigo":        logo("indigo"),
+		"hopper-coral":         logo("coral"),
+		"hopper-violet":        logo("violet"),
+		"hopper-graphite":      logo("graphite"),
 		"inbox":                lucide.Inbox,
 		"columns-3":            lucide.Columns3,
 		"users":                lucide.Users,

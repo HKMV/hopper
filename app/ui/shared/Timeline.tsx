@@ -35,7 +35,7 @@ export function Timeline({ s }: { s: State }) {
         <If when={!s.phone()}>
           <View class="flex-1" />
         </If>
-        <View class="flex-row gap-1 p-1 rounded-lg" style={{ backgroundColor: c().canvas }}>
+        <View class="flex-row items-center gap-1 p-1 rounded-lg" style={{ backgroundColor: c().canvas }}>
           <Button
             variant="secondary"
             testID="today"
@@ -43,18 +43,20 @@ export function Timeline({ s }: { s: State }) {
             text={t("common.today")}
             onPress={() => s.period(s.span(), "")}
           />
-          <Tabs
-            variant="segmented"
-            size="small"
-            accessibilityLabel={s.data().label}
-            options={["period.week", "period.month", "period.year"].map((key, i) => ({
-              value: String(i),
-              label: t(key),
-              testID: `span-${i}`,
-            }))}
-            value={String(s.span())}
-            onChange={({ value }) => s.period(Number(value), s.anchor())}
-          />
+          <View class="justify-center">
+            <Tabs
+              variant="segmented"
+              size="small"
+              accessibilityLabel={s.data().label}
+              options={["period.week", "period.month", "period.year"].map((key, i) => ({
+                value: String(i),
+                label: t(key),
+                testID: `span-${i}`,
+              }))}
+              value={String(s.span())}
+              onChange={({ value }) => s.period(Number(value), s.anchor())}
+            />
+          </View>
         </View>
       </View>
       <If when={s.span() > 0}>

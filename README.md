@@ -50,4 +50,6 @@ go tool nsgo build -target windows_x64,android_arm64 ./app
 
 打包配置见 `app/` 下的 nsgo 配置文件。Android 构建需准备相应 SDK 和 NDK。桌面和移动端共用 `app/ui/` 页面，`app/ui/locales/` 按功能维护两种语言。`internal/selection/` 负责 Windows 系统选区和程序名，`internal/workspace/` 负责界面绑定和持久化，`internal/planner/` 负责业务规则。
 
-任务和偏好使用 nsgo 本地存储，键分别为 `hopper.tasks` 和 `hopper.preferences`。不同设备与浏览器环境各自保存数据。
+需求、项目、模块、人员和偏好保存在本地 SQLite 中。桌面和移动端使用应用数据目录中的 `hopper.sqlite3`。Web 端在浏览器内运行 SQLite，使用当前站点的 IndexedDB 保存数据库镜像。各设备和浏览器独立保存数据。
+
+升级后首次启动会自动导入原有的 `hopper.tasks` 和 `hopper.preferences`，包含 Web 端同一站点的 localStorage 数据。旧键保留为迁移前的备份。成功后只读写 SQLite。迁移失败时保留原数据，排除存储空间或数据格式问题后重新启动即可重试。

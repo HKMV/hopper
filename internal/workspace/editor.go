@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"context"
 	"math"
 	"strconv"
 	"strings"
@@ -34,7 +35,7 @@ func parseDate(s string) time.Time {
 }
 
 func (w *Workspace) Edit(id int) draft {
-	for _, t := range w.records.GetUntracked().Tasks {
+	for _, t := range w.current().Tasks {
 		if t.ID != id {
 			continue
 		}
@@ -63,15 +64,17 @@ func (w *Workspace) Preview(owner, plan string, id int) workload {
 		return workload{}
 	}
 	p := planner.Period{Anchor: day}
-	load := planner.WeeklyLoad(w.records.GetUntracked().Tasks, strings.TrimSpace(owner), day, id)
+	load := planner.WeeklyLoad(w.current().Tasks, strings.TrimSpace(owner), day, id)
 	free := float64(p.Weekdays()) - load
 	return workload{Week: p.Label(), Balance: planner.Days(math.Abs(free)), Over: free < 0}
 }
 
-func (w *Workspace) Save(d draft, tab int) result {
-	data := w.records.GetUntracked()
+func (w *Workspace) Save(_ context.Context, d draft, tab int) result {
+	w.writer.Lock()
+	defer w.writer.Unlock()
+	data := w.current()
 	all := data.Tasks
-	if w.records.Err() != nil {
+	if w.failed() {
 		return result{Error: "storage.error"}
 	}
 	t := planner.Task{ID: d.ID, Text: d.Text, Source: d.Source, Project: d.Project, Module: d.Module, Owner: d.Owner, Plan: parseDate(d.Plan), Created: time.Now()}
@@ -104,7 +107,7 @@ func (w *Workspace) Save(d draft, tab int) result {
 	}
 	data.Tasks = updated
 	data.remember(t)
-	if w.records.Set(data) != nil {
+	if w.saveRecords(data) != nil {
 		return result{Error: "storage.writeError"}
 	}
 	t.Owner = strings.TrimSpace(t.Owner)
@@ -122,7 +125,7 @@ func (w *Workspace) Save(d draft, tab int) result {
 
 // Suggestions keeps module names scoped to the chosen project.
 func (w *Workspace) Suggestions(project string) []string {
-	data := w.records.GetUntracked()
+	data := w.current()
 	project = strings.TrimSpace(project)
 	if project == "" {
 		return data.Projects

@@ -108,6 +108,10 @@ report:
   empty: "这段时间没有已完成的任务。"
 
 settings:
+  logo: "标志配色"
+  coral: "珊瑚"
+  violet: "暮紫"
+  graphite: "石墨"
   chinese: "简体中文"
   english: "English"
   appearance: "外观"

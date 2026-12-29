@@ -28,8 +28,12 @@ export function Directory({ s, kind }: { s: State; kind: "project" | "person" })
     removing.set("");
     s.notice.set("");
   }
-  function save(remove: boolean) {
-    const error = s.go.changeName(scope(), project(), remove ? removing() : original(), name(), remove);
+  let saving = false;
+  async function save(remove: boolean) {
+    if (saving) return;
+    saving = true;
+    const error = await s.go.changeName(scope(), project(), remove ? removing() : original(), name(), remove);
+    saving = false;
     if (error) {
       s.notice.set(error);
       return;

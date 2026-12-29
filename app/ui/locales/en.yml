@@ -108,6 +108,10 @@ report:
   empty: "No tasks completed in this period."
 
 settings:
+  logo: "Logo"
+  coral: "Coral"
+  violet: "Violet"
+  graphite: "Graphite"
   chinese: "简体中文"
   english: "English"
   appearance: "Appearance"

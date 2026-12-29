@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -23,6 +22,18 @@ func selectSection(a *nsgotest.App, index int) {
 	a.SelectTab("id:tab-bar", index)
 }
 
+func checkTimelineAlignment(t *testing.T, a *nsgotest.App) {
+	t.Helper()
+	today := a.Find("id:today").Bounds()
+	y := today.Origin.Y + today.Size.Height/2
+	for i := 0; i < 3; i++ {
+		span := a.Find(fmt.Sprintf("id:span-%d", i)).Bounds()
+		if delta := span.Origin.Y + span.Size.Height/2 - y; delta < -1 || delta > 1 {
+			t.Errorf("span-%d center offset from today: %v (%+v, %+v)", i, delta, today, span)
+		}
+	}
+}
+
 func TestWorkflow(t *testing.T) {
 	for _, width := range []int{1180, 390, 320, 820} {
 		t.Run(fmt.Sprint(width), func(t *testing.T) {
@@ -32,6 +43,7 @@ func TestWorkflow(t *testing.T) {
 				env.Idiom = core.IdiomPhone
 			}
 			a := nsgotest.Start(t, App, nsgotest.Size(core.Points(width), 780), nsgotest.Environment(env))
+			a.WaitFor("id:new", 3*time.Second)
 			a.Resize(core.Points(width), 780)
 			a.Press("id:new")
 			a.WaitFor("id:editor-dialog", time.Second)
@@ -47,6 +59,7 @@ func TestWorkflow(t *testing.T) {
 			a.Press("id:later-week")
 			a.Press("id:clear-week")
 			a.Press("id:save")
+			a.WaitFor("id:item-1", time.Second)
 			a.Press("id:item-1")
 			if width >= 820 {
 				a.Press("id:assign")
@@ -57,11 +70,8 @@ func TestWorkflow(t *testing.T) {
 			a.Type("id:days", "0.5")
 			a.Press("id:this-week")
 			a.Press("id:save")
-			a.WaitFor("id:item-1", time.Second)
-			saved, ok := a.Storage().GetItem("hopper.tasks")
-			if !ok || !strings.Contains(saved, "DingTalk") {
-				t.Fatal("lost source when assigning task")
-			}
+			a.WaitUntil(time.Second, func() bool { return !a.Exists("id:editor-dialog") })
+			a.WaitFor("id:item-1 >> text:DingTalk", time.Second)
 			a.Screenshot("board-" + fmt.Sprint(width))
 			if width < 820 {
 				a.Press("id:lane-0")
@@ -72,6 +82,10 @@ func TestWorkflow(t *testing.T) {
 			a.Press("id:settings")
 			a.WaitFor("id:settings-dialog", time.Second)
 			a.Screenshot("settings-" + fmt.Sprint(width))
+			for _, key := range []string{"indigo", "violet", "graphite", "coral"} {
+				a.Press("id:logo-" + key)
+				a.WaitUntil(time.Second, func() bool { return a.Find("id:logo-" + key).Props.Selected })
+			}
 			a.Press("id:lang-en")
 			a.WaitFor("text:Appearance", time.Second)
 			a.Press("id:theme-indigo")
@@ -82,39 +96,42 @@ func TestWorkflow(t *testing.T) {
 			a.Press("id:close-settings")
 			a.WaitFor("id:item-1", time.Second)
 			a.Screenshot("indigo-" + fmt.Sprint(width))
-			value, ok := a.Storage().GetItem("hopper.preferences")
-			if !ok || !strings.Contains(value, "indigo") || !strings.Contains(value, "dark") {
-				t.Fatal("appearance was not persisted")
-			}
 			a.Press("id:settings")
+			a.WaitFor("text:Appearance", time.Second)
+			a.WaitUntil(time.Second, func() bool { return a.Find("id:logo-coral").Props.Selected })
 			a.Press("id:lang-zh")
 			a.WaitFor("text:外观", time.Second)
+			a.Press("id:logo-teal")
+			a.WaitUntil(time.Second, func() bool { return a.Find("id:logo-teal").Props.Selected })
 			a.Press("id:theme-teal")
 			a.Press("id:mode-system")
 			a.Press("id:close-settings")
 			selectSection(a, 2)
 			a.Press("id:span-2")
 			a.WaitFor("id:period-1", time.Second)
+			checkTimelineAlignment(t, a)
 			a.Screenshot("year-" + fmt.Sprint(width))
 			a.Press("id:period-1")
 			a.Press("id:period-1")
 			a.Press("id:today")
 			a.Press("id:item-1")
 			a.Press("id:toggle")
+			a.WaitUntil(time.Second, func() bool { return !a.Exists("id:editor-dialog") })
 			selectSection(a, 3)
 			for _, u := range []string{"0", "1", "2"} {
 				a.Press("id:span-" + u)
 				a.WaitFor("id:report-1", time.Second)
+				checkTimelineAlignment(t, a)
 			}
 			a.Press("id:report-1")
 			a.Press("id:toggle")
+			a.WaitUntil(time.Second, func() bool { return !a.Exists("id:editor-dialog") })
 			selectSection(a, 3)
 			if a.Exists("id:report-1") {
 				t.Fatal("reopened task in report")
 			}
-			if _, ok := a.Storage().GetItem("hopper.tasks"); !ok {
-				t.Fatal("missing local data")
-			}
+			selectSection(a, 1)
+			a.WaitFor("id:item-1", time.Second)
 		})
 	}
 }
@@ -123,6 +140,7 @@ func TestWorkflow(t *testing.T) {
 func TestPhone(t *testing.T) {
 	env := core.Environment{OS: core.OSAndroid, Idiom: core.IdiomPhone, Locale: "zh-CN"}
 	a := nsgotest.Start(t, App, nsgotest.Size(390, 844), nsgotest.Environment(env))
+	a.WaitFor("id:new", 3*time.Second)
 	a.Resize(390, 844)
 	a.Press("id:new")
 	a.Type("id:text", "工单追溯增加班次筛选")
@@ -134,6 +152,12 @@ func TestPhone(t *testing.T) {
 	a.WaitFor("id:item-1", time.Second)
 	a.Screenshot("phone-board")
 	a.Press("id:settings")
+	a.Resize(320, 740)
+	a.WaitFor("id:logo-graphite", time.Second)
+	a.Press("id:logo-graphite")
+	a.WaitUntil(time.Second, func() bool { return a.Find("id:logo-graphite").Props.Selected })
+	a.Screenshot("phone-logo")
+	a.Resize(390, 844)
 	a.Press("id:theme-indigo")
 	a.Press("id:mode-dark")
 	a.Press("id:lang-en")
@@ -141,12 +165,15 @@ func TestPhone(t *testing.T) {
 	a.Press("id:close-settings")
 	a.Resize(320, 740)
 	a.Press("id:span-1")
+	checkTimelineAlignment(t, a)
 	a.Screenshot("phone-month")
 	a.Press("id:span-2")
+	checkTimelineAlignment(t, a)
 	a.Screenshot("phone-year")
 	selectSection(a, 2)
 	a.Press("id:span-0")
 	a.WaitFor("id:item-1", time.Second)
+	checkTimelineAlignment(t, a)
 	a.Screenshot("phone-load")
 	a.Press("id:item-1")
 	a.WaitFor("text:"+planner.Monday(time.Now()).Format(time.DateOnly), time.Second)
@@ -165,6 +192,7 @@ func TestPhone(t *testing.T) {
 func TestWindowShell(t *testing.T) {
 	env := core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "zh-CN"}
 	a := nsgotest.Start(t, App, nsgotest.Size(1180, 780), nsgotest.Environment(env))
+	a.WaitFor("id:new", 3*time.Second)
 	a.Resize(1180, 780)
 	a.WaitFor("id:shell", time.Second)
 	a.Screenshot("desktop-inbox")
@@ -204,8 +232,12 @@ func TestWindowShell(t *testing.T) {
 	a.WaitFor("id:text", time.Second)
 	a.Type("id:text", "跟踪库存变动")
 	a.Resize(1180, 780)
+	a.WaitFor("id:shell", time.Second)
+	a.WaitFor("id:editor-dialog", time.Second)
+	a.Advance(150 * time.Millisecond)
 	a.WaitFor("id:save", time.Second)
 	a.Press("id:save")
+	a.WaitUntil(3*time.Second, func() bool { return !a.Exists("id:editor-dialog") })
 	a.WaitFor("id:item-1", time.Second)
 	a.WaitFor("id:shell", time.Second)
 	a.Screenshot("desktop-detail")
@@ -220,6 +252,7 @@ func TestDirectory(t *testing.T) {
 				env.Idiom = core.IdiomPhone
 			}
 			a := nsgotest.Start(t, App, nsgotest.Size(core.Points(width), 780), nsgotest.Environment(env))
+			a.WaitFor("id:new", 3*time.Second)
 			a.Resize(core.Points(width), 780)
 			open := func(index int, id, title string) {
 				if index != 0 {
@@ -245,6 +278,7 @@ func TestDirectory(t *testing.T) {
 			a.Screenshot(fmt.Sprintf("directory-%d", width))
 			a.Press("id:remove-临时项目")
 			a.Press("id:confirm-remove")
+			a.WaitUntil(time.Second, func() bool { return !a.Exists("id:confirm-remove") })
 			if a.Exists("id:rename-临时项目") {
 				t.Fatal("unused project still present")
 			}
@@ -258,10 +292,12 @@ func TestDirectory(t *testing.T) {
 			add("临时模块")
 			a.Press("id:remove-临时模块")
 			a.Press("id:confirm-remove")
+			a.WaitUntil(time.Second, func() bool { return !a.Exists("id:confirm-remove") })
 			add("仓储")
 			a.Screenshot(fmt.Sprintf("modules-%d", width))
 			a.Press("id:back-projects")
 			a.Press("id:close-directory")
+			a.WaitFor("id:manage-projects", time.Second)
 			open(2, "manage-people", "人员维护")
 			add("林川")
 			a.Screenshot(fmt.Sprintf("people-%d", width))
@@ -286,6 +322,7 @@ func TestDirectory(t *testing.T) {
 			a.Press("id:pick-林川")
 			a.Type("id:days", "1")
 			a.Press("id:save")
+			a.WaitUntil(time.Second, func() bool { return !a.Exists("id:editor-dialog") })
 			selectSection(a, 0)
 			open(0, "manage-projects", "项目维护")
 			a.WaitFor("text:关联 1 条需求", time.Second)
@@ -295,15 +332,19 @@ func TestDirectory(t *testing.T) {
 			a.Press("id:rename-仓储")
 			a.Type("id:directory-name", "组")
 			a.Press("id:directory-save")
+			a.WaitFor("id:rename-仓储组", time.Second)
 			a.Press("id:back-projects")
 			a.Press("id:rename-制造")
 			a.Type("id:directory-name", "中心")
 			a.Press("id:directory-save")
+			a.WaitFor("id:rename-制造中心", time.Second)
 			a.Press("id:close-directory")
+			a.WaitFor("id:manage-projects", time.Second)
 			open(2, "manage-people", "人员维护")
 			a.Press("id:rename-林川")
 			a.Type("id:directory-name", "新")
 			a.Press("id:directory-save")
+			a.WaitFor("id:rename-林川新", time.Second)
 			a.Press("id:close-directory")
 			a.WaitFor("id:manage-people", time.Second)
 			for _, index := range []int{1, 3} {
@@ -312,10 +353,21 @@ func TestDirectory(t *testing.T) {
 					t.Fatal("unexpected maintenance action")
 				}
 			}
-			saved, _ := a.Storage().GetItem("hopper.tasks")
-			if !strings.Contains(saved, "中心") || !strings.Contains(saved, "组") || strings.Contains(saved, "临时模块") || !strings.Contains(saved, "新") || strings.Contains(saved, "临时项目") {
-				t.Fatalf("unexpected records %s", saved)
+			selectSection(a, 0)
+			open(0, "manage-projects", "项目维护")
+			a.WaitFor("id:modules-制造中心", time.Second)
+			a.Press("id:modules-制造中心")
+			a.WaitFor("id:rename-仓储组", time.Second)
+			if a.Exists("id:rename-临时模块") {
+				t.Fatal("deleted module was restored")
 			}
+			a.Press("id:back-projects")
+			a.WaitFor("id:modules-制造中心", time.Second)
+			a.Press("id:close-directory")
+			a.WaitFor("id:manage-projects", time.Second)
+			open(2, "manage-people", "人员维护")
+			a.WaitFor("id:rename-林川新", time.Second)
+			a.Press("id:close-directory")
 		})
 	}
 }

@@ -1,5 +1,6 @@
+import { Button } from "nsgo/base";
 import { keymap, Scroll, Text, View } from "nsgo";
-import { Switch, Tabs } from "nsgo/ui";
+import { Icon, Switch, Tabs } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { type State } from "../state";
 import { PanelHeader } from "../shared/PanelHeader";
@@ -10,22 +11,44 @@ export function Settings({ s }: { s: State }) {
   const close = () => s.navigate(s.tab());
   keymap.bind("escape", close);
 
+  const rowStyle = () => ({
+    flexDirection: s.phone() ? "column" as const : "row" as const,
+    alignItems: s.phone() ? "stretch" as const : "center" as const,
+    paddingVertical: s.phone() ? 12 : 16,
+    borderBottomWidth: 1,
+    borderColor: c().line,
+  });
+  const logos = ["teal", "indigo", "coral", "violet", "graphite"];
+  function logoOption(key: string) {
+    const value = key === "teal" ? "" : key;
+    const name = value ? "hopper-" + value : "hopper";
+    const active = () => s.logo() === name;
+    return (
+      <Button
+        class="flex-1 items-center justify-center gap-1"
+        testID={"logo-" + key}
+        accessibilityLabel={t("settings." + key)}
+        selected={active()}
+        style={{
+          height: 68, borderRadius: 10, borderWidth: 2,
+          borderColor: active() ? c().accent : "transparent",
+          backgroundColor: active() ? c().tint : "transparent",
+        }}
+        onPress={() => s.configure({ logo: value })}
+      >
+        <Icon name={name} size={32} />
+        <Text style={{ width: "100%", textAlign: "center", fontSize: s.phone() ? 11 : 12, color: active() ? c().accent : c().text }}>{t("settings." + key)}</Text>
+      </Button>
+    );
+  }
+
   function row(
     field: "theme" | "mode" | "language",
     label: string,
     options: { value: string; label: string; testID: string }[],
   ) {
     return (
-      <View
-        class="gap-2"
-        style={{
-          flexDirection: s.phone() ? "column" : "row",
-          alignItems: s.phone() ? "stretch" : "center",
-          paddingVertical: s.phone() ? 12 : 16,
-          borderBottomWidth: 1,
-          borderColor: c().line,
-        }}
-      >
+      <View class="gap-2" style={rowStyle()}>
         <Text style={{ color: c().text, fontSize: 14, fontWeight: 600 }}>{label}</Text>
         <If when={!s.phone()}><View class="flex-1" /></If>
         <View style={{ width: s.phone() ? "100%" : 328 }}>
@@ -53,6 +76,13 @@ export function Settings({ s }: { s: State }) {
             { value: "default", label: t("settings.teal"), testID: "theme-teal" },
             { value: "indigo", label: t("settings.indigo"), testID: "theme-indigo" },
           ])}
+          <View class="gap-2" style={rowStyle()}>
+            <Text style={{ color: c().text, fontSize: 14, fontWeight: 600 }}>{t("settings.logo")}</Text>
+            <If when={!s.phone()}><View class="flex-1" /></If>
+            <View class="flex-row" style={{ width: s.phone() ? "100%" : 328 }}>
+              {logos.map(logoOption)}
+            </View>
+          </View>
           {row("mode", t("settings.mode"), [
             { value: "default", label: t("settings.automatic"), testID: "mode-system" },
             { value: "light", label: t("settings.light"), testID: "mode-light" },
