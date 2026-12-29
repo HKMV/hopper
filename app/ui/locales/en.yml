@@ -138,6 +138,12 @@ capture:
   verify: "Check the source app before saving."
 
 directory:
+  modules: "Manage modules"
+  module: "Module name"
+  back: "Back to projects"
+  moduleCount: "Modules · %{count}"
+  noModules: "Enter a name above to add the first module to this project."
+  hasModules: "Remove this project’s modules before deleting the project."
   projects: "Manage projects"
   people: "Manage people"
   project: "Project name"

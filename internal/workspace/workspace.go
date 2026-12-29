@@ -29,7 +29,7 @@ func openWorkspace(cx *core.Scope) *Workspace {
 	opt := core.PersistOptions{Version: 1}
 	w := &Workspace{
 		capture: newCapture(cx),
-		records: core.NewPersisted(cx, "hopper.tasks", records{}, core.PersistOptions{Version: 2, Migrate: migrateTasks}),
+		records: core.NewPersisted(cx, "hopper.tasks", records{}, core.PersistOptions{Version: 3, Migrate: migrateTasks}),
 		prefs:   core.NewPersisted(cx, "hopper.preferences", preferences{}, opt),
 	}
 	w.capture.enable(!w.Preferences().NoShortcut)
@@ -46,17 +46,24 @@ func (w *Workspace) Configure(p preferences) bool {
 	return true
 }
 
-// Version 1 stored only a task array. Keep the old entry intact until the first successful write.
+// Version 1 stored a task array. Version 2 added independent projects and people.
+// Import existing module names without losing entries that have no tasks yet.
 func migrateTasks(version int, data json.RawMessage) (json.RawMessage, error) {
-	if version != 1 {
+	var r records
+	var target any
+	switch version {
+	case 1:
+		target = &r.Tasks
+	case 2:
+		target = &r
+	default:
 		return nil, fmt.Errorf("unsupported task version %d", version)
 	}
-	var r records
-	if err := json.Unmarshal(data, &r.Tasks); err != nil {
+	if err := json.Unmarshal(data, target); err != nil {
 		return nil, err
 	}
 	for _, task := range r.Tasks {
-		r.remember(task.Project, task.Owner)
+		r.remember(task)
 	}
 	return json.Marshal(r)
 }

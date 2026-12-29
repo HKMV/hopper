@@ -2,7 +2,6 @@ package workspace
 
 import (
 	"math"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -104,7 +103,7 @@ func (w *Workspace) Save(d draft, tab int) result {
 		return result{Error: messages[err]}
 	}
 	data.Tasks = updated
-	data.remember(t.Project, t.Owner)
+	data.remember(t)
 	if w.records.Set(data) != nil {
 		return result{Error: "storage.writeError"}
 	}
@@ -128,13 +127,5 @@ func (w *Workspace) Suggestions(project string) []string {
 	if project == "" {
 		return data.Projects
 	}
-	tasks := data.Tasks
-	values := make([]string, 0, 4)
-	for i := len(tasks) - 1; i >= 0 && len(values) < 4; i-- {
-		t := tasks[i]
-		if t.Project == project && t.Module != "" && !slices.Contains(values, t.Module) {
-			values = append(values, t.Module)
-		}
-	}
-	return values
+	return data.Modules[project]
 }

@@ -138,6 +138,12 @@ capture:
   verify: "请核对来源软件后保存。"
 
 directory:
+  modules: "模块维护"
+  module: "模块名称"
+  back: "返回项目"
+  moduleCount: "模块 · %{count}"
+  noModules: "该项目还没有模块。在上方输入模块名称即可新增。"
+  hasModules: "请先删除项目下的模块，再删除项目。"
   projects: "项目维护"
   people: "人员维护"
   project: "项目名称"

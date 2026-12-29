@@ -240,6 +240,7 @@ func TestDirectory(t *testing.T) {
 				a.WaitFor("id:rename-"+name, time.Second)
 			}
 			add("制造")
+			add("电商")
 			add("临时项目")
 			a.Screenshot(fmt.Sprintf("directory-%d", width))
 			a.Press("id:remove-临时项目")
@@ -247,6 +248,19 @@ func TestDirectory(t *testing.T) {
 			if a.Exists("id:rename-临时项目") {
 				t.Fatal("unused project still present")
 			}
+			a.Press("id:modules-电商")
+			add("商城")
+			a.Press("id:back-projects")
+			a.Press("id:modules-制造")
+			if a.Exists("id:rename-商城") {
+				t.Fatal("module from another project")
+			}
+			add("临时模块")
+			a.Press("id:remove-临时模块")
+			a.Press("id:confirm-remove")
+			add("仓储")
+			a.Screenshot(fmt.Sprintf("modules-%d", width))
+			a.Press("id:back-projects")
 			a.Press("id:close-directory")
 			open(2, "manage-people", "人员维护")
 			add("林川")
@@ -256,13 +270,32 @@ func TestDirectory(t *testing.T) {
 			selectSection(a, 0)
 			a.Press("id:new")
 			a.Type("id:text", "同步库存")
+			a.Press("id:suggest-project-电商")
+			a.WaitFor("id:suggest-module-商城", time.Second)
+			if a.Exists("id:suggest-module-仓储") {
+				t.Fatal("wrong module list")
+			}
+			a.Press("id:suggest-module-商城")
 			a.Press("id:suggest-project-制造")
+			a.WaitFor("id:suggest-module-仓储", time.Second)
+			if a.Exists("id:suggest-module-商城") {
+				t.Fatal("previous module suggestions leaked")
+			}
+			a.Press("id:suggest-module-仓储")
+			a.Screenshot(fmt.Sprintf("select-module-%d", width))
 			a.Press("id:pick-林川")
 			a.Type("id:days", "1")
 			a.Press("id:save")
 			selectSection(a, 0)
 			open(0, "manage-projects", "项目维护")
 			a.WaitFor("text:关联 1 条需求", time.Second)
+			a.Press("id:modules-制造")
+			a.WaitFor("id:rename-仓储", time.Second)
+			a.WaitFor("text:关联 1 条需求", time.Second)
+			a.Press("id:rename-仓储")
+			a.Type("id:directory-name", "组")
+			a.Press("id:directory-save")
+			a.Press("id:back-projects")
 			a.Press("id:rename-制造")
 			a.Type("id:directory-name", "中心")
 			a.Press("id:directory-save")
@@ -280,7 +313,7 @@ func TestDirectory(t *testing.T) {
 				}
 			}
 			saved, _ := a.Storage().GetItem("hopper.tasks")
-			if !strings.Contains(saved, "中心") || !strings.Contains(saved, "新") || strings.Contains(saved, "临时项目") {
+			if !strings.Contains(saved, "中心") || !strings.Contains(saved, "组") || strings.Contains(saved, "临时模块") || !strings.Contains(saved, "新") || strings.Contains(saved, "临时项目") {
 				t.Fatalf("unexpected records %s", saved)
 			}
 		})

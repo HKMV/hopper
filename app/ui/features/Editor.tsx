@@ -16,6 +16,11 @@ export function Editor({ s }: { s: State }) {
   const modules = computed(() =>
     draft().project?.trim() ? s.go.suggestions(draft().project || "") || [] : [],
   );
+  const matchingModules = computed(() => {
+    const term = draft().module?.trim().toLowerCase();
+    if (!term || modules().includes(draft().module || "")) return modules();
+    return modules().filter((item) => item.toLowerCase().includes(term));
+  });
   let mounted = true;
   cleanup(() => {
     mounted = false;
@@ -42,8 +47,15 @@ export function Editor({ s }: { s: State }) {
     }
   }
   const load = computed(() => s.go.preview(draft().owner || "", draft().plan || "", draft().id));
+  type FieldID = "source" | "text" | "project" | "module" | "owner" | "days";
+  function setField(id: FieldID, value: string) {
+    const current = draft();
+    const changedProject = id === "project" && current.project?.trim() !== value.trim();
+    draft.set({ ...current, [id]: value, ...(changedProject ? { module: "" } : {}) });
+    s.notice.set("");
+  }
   function field(
-    id: "source" | "text" | "project" | "module" | "owner" | "days",
+    id: FieldID,
     name: string,
     hint: string,
   ) {
@@ -61,10 +73,7 @@ export function Editor({ s }: { s: State }) {
           multiline={id === "text"}
           value={draft()[id] || ""}
           placeholder={t("editor." + hint)}
-          onChange={(e) => {
-            draft.set({ ...draft(), [id]: e.value });
-            s.notice.set("");
-          }}
+          onChange={(e) => setField(id, e.value)}
           style={{ height: id === "text" ? (s.phone() ? 108 : 152) : 40 }}
         />
       </View>
@@ -81,13 +90,7 @@ export function Editor({ s }: { s: State }) {
                 testID={"suggest-" + id + "-" + value()}
                 text={value()}
                 variant={draft()[id] === value() ? "tinted" : "outline"}
-                onPress={() =>
-                  draft.set({
-                    ...draft(),
-                    [id]: value(),
-                    ...(id === "project" && draft().project !== value() ? { module: "" } : {}),
-                  })
-                }
+                onPress={() => setField(id, value())}
               />
             )}
           </Each>
@@ -143,11 +146,11 @@ export function Editor({ s }: { s: State }) {
             <View class="flex-row gap-3">
               <View class="flex-1 min-w-0 gap-2">
                 {field("project", "project", "projectHint")}
-                {choices("project", () => matches(projects, draft().project))}
+                {choices("project", () => matches(projects, projects.includes(draft().project || "") ? "" : draft().project))}
               </View>
               <View class="flex-1 min-w-0 gap-2">
                 {field("module", "module", "moduleHint")}
-                {choices("module", modules)}
+                {choices("module", matchingModules)}
               </View>
             </View>
           </View>
