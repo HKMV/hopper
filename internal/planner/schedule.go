@@ -6,6 +6,9 @@ import "time"
 func InPeriod(all []Task, p Period, report bool) []Task {
 	var list []Task
 	for _, t := range all {
+		if t.Container {
+			continue
+		}
 		date := t.Plan
 		if report {
 			date = t.Done
@@ -40,6 +43,9 @@ func (t Task) BoardDate() time.Time {
 func BoardTasks(all []Task, p Period) []Task {
 	var list []Task
 	for _, t := range all {
+		if t.Container {
+			continue
+		}
 		if p.Contains(t.BoardDate()) {
 			list = append(list, t)
 		}

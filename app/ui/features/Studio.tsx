@@ -266,6 +266,11 @@ export function Studio(p: { save: () => void; s: State; draft: () => draft; setD
   const payload=() => pending() ? s.go.designPayload(p.draft(),pending()!) : "";
   const layout = () => <View class="flex-1">
     <PanelHeader s={s} title={t("studio.title")} onClose={back} />
+    <If when={!p.draft().parentID && !p.draft().finished && isApproved()}>
+      <View class="px-4">
+        <Button size="small" testID="studio-split" variant="tinted" disabled={busy()} text={t("split.convert") + " · " + t("studio." + kind())} onPress={() => {stop();s.splitPage.set(kind());}} />
+      </View>
+    </If>
     <View class="gap-2" style={{paddingHorizontal:s.phone()?12:20,paddingVertical:10}}>
       <Tabs variant="segmented" size="small" accessibilityLabel={t("studio.title")} options={sections.map(value => ({value,label:t("studio."+value),testID:"studio-"+value}))} value={kind()} onChange={({value}) => select(value as Section)} />
     </View>

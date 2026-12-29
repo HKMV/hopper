@@ -11,6 +11,10 @@ import (
 )
 
 type draft struct {
+	Children                                         []splitRow
+	ParentID                                         int
+	Container                                        bool
+	Depends, Acceptance, Reference                   string
 	Headline, Design                                 string
 	ID                                               int
 	Text, Project, Module, Owner, Days, Plan, Source string
@@ -40,7 +44,7 @@ func (w *Workspace) Edit(id int) draft {
 		if t.ID != id {
 			continue
 		}
-		d := draft{ID: id, Headline: t.Headline, Design: t.Design, Text: t.Text, Source: t.Source, Project: t.Project, Module: t.Module, Owner: t.Owner, Plan: date(t.Plan), Finished: !t.Done.IsZero()}
+		d := draft{ID: id, ParentID: t.ParentID, Container: t.Container, Depends: t.Depends, Acceptance: t.Acceptance, Reference: t.Reference, Headline: t.Headline, Design: t.Design, Text: t.Text, Source: t.Source, Project: t.Project, Module: t.Module, Owner: t.Owner, Plan: date(t.Plan), Finished: !t.Done.IsZero()}
 		if t.Days != 0 {
 			d.Days = planner.Days(t.Days)
 		}
@@ -81,6 +85,8 @@ func (w *Workspace) Save(_ context.Context, d draft, tab int) result {
 	t := planner.Task{ID: d.ID, Headline: strings.TrimSpace(d.Headline), Design: d.Design, Text: d.Text, Source: d.Source, Project: d.Project, Module: d.Module, Owner: d.Owner, Plan: parseDate(d.Plan), Created: time.Now()}
 	for _, prev := range all {
 		if prev.ID == d.ID {
+			t.Container, t.ParentID, t.Origin, t.Depends = prev.Container, prev.ParentID, prev.Origin, prev.Depends
+			t.Acceptance, t.Reference = prev.Acceptance, prev.Reference
 			t.Created = prev.Created
 			t.Done = prev.Done
 			break
@@ -101,12 +107,34 @@ func (w *Workspace) Save(_ context.Context, d draft, tab int) result {
 	} else if t.Done.IsZero() {
 		t.Done = planner.Day(time.Now())
 	}
+	if len(d.Children) > 0 && (t.ParentID != 0 || !t.Done.IsZero()) {
+		return result{Error: "split.unavailable"}
+	}
+	if t.Container && !t.Done.IsZero() {
+		return result{Error: "split.container"}
+	}
+	if errKey := checkCompletion(all, t); errKey != "" {
+		return result{Error: errKey}
+	}
 	updated, err := planner.SaveTask(all, t)
 	if err != nil {
 		messages := map[error]string{planner.ErrEmpty: "editor.emptyText", planner.ErrOwner: "editor.needOwner", planner.ErrMissing: "editor.missing", planner.ErrDays: "editor.invalidDays"}
 		return result{Error: messages[err]}
 	}
 	data.Tasks = updated
+	if len(d.Children) > 0 {
+		parentID := d.ID
+		if parentID == 0 {
+			parentID = updated[0].ID
+		}
+		next, problem := createChildren(data, parentID, d.Children)
+		if problem != "" {
+			return result{Error: problem}
+		}
+		data = next
+		tab = 0
+		t.Container = true
+	}
 	data.remember(t)
 	if w.saveRecords(data) != nil {
 		return result{Error: "storage.writeError"}

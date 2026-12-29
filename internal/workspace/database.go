@@ -54,6 +54,15 @@ func importValue(get legacyReader, key string, version int, dest any) error {
 	return json.Unmarshal(entry.Value, dest)
 }
 
+const splitMigration = `
+ALTER TABLE tasks ADD COLUMN container INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN parent_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN origin TEXT NOT NULL DEFAULT '';
+ALTER TABLE tasks ADD COLUMN dependencies TEXT NOT NULL DEFAULT '';
+ALTER TABLE tasks ADD COLUMN acceptance TEXT NOT NULL DEFAULT '';
+ALTER TABLE tasks ADD COLUMN reference TEXT NOT NULL DEFAULT '';
+PRAGMA user_version=4;`
+
 const aiMigration = `
 ALTER TABLE settings ADD COLUMN assistant TEXT NOT NULL DEFAULT '{}';
 ALTER TABLE tasks ADD COLUMN headline TEXT NOT NULL DEFAULT '';
@@ -101,7 +110,7 @@ func (d *database) initialize(get legacyReader) error {
 		if _, err = tx.Exec(`INSERT INTO settings VALUES(1,0,?,?,?,?,?)`, p.Theme, p.Language, p.Mode, p.NoShortcut, p.Logo); err != nil {
 			return err
 		}
-		if _, err = tx.Exec(aiMigration); err != nil {
+		if _, err = tx.Exec(aiMigration + splitMigration); err != nil {
 			return err
 		}
 		if err = writeRecords(tx, records{}, r); err != nil {
@@ -113,10 +122,14 @@ func (d *database) initialize(get legacyReader) error {
 		}
 		fallthrough
 	case 2:
-		if _, err = tx.Exec(aiMigration); err != nil {
+		if _, err = tx.Exec(aiMigration + splitMigration); err != nil {
 			return err
 		}
 	case 3:
+		if _, err = tx.Exec(splitMigration); err != nil {
+			return err
+		}
+	case 4:
 	default:
 		return fmt.Errorf("unsupported SQLite schema %d", version)
 	}
@@ -137,7 +150,7 @@ func (d *database) initialize(get legacyReader) error {
 	if err = tx.Commit(); err != nil {
 		return err
 	}
-	if version < 3 && d.flush != nil {
+	if version < 4 && d.flush != nil {
 		return d.flush()
 	}
 	return nil
@@ -169,7 +182,7 @@ func (d *database) loadRecords(tx *sql.Tx) error {
 	if err = rows.Err(); err != nil {
 		return err
 	}
-	tasks, err := tx.Query(`SELECT id,body,project,module,owner,source,days,created,plan,done,headline,design FROM tasks ORDER BY position DESC`)
+	tasks, err := tx.Query(`SELECT id,body,project,module,owner,source,days,created,plan,done,headline,design,container,parent_id,origin,dependencies,acceptance,reference FROM tasks ORDER BY position DESC`)
 	if err != nil {
 		return err
 	}
@@ -177,7 +190,7 @@ func (d *database) loadRecords(tx *sql.Tx) error {
 	for tasks.Next() {
 		var t planner.Task
 		var created, plan, done string
-		if err = tasks.Scan(&t.ID, &t.Text, &t.Project, &t.Module, &t.Owner, &t.Source, &t.Days, &created, &plan, &done, &t.Headline, &t.Design); err != nil {
+		if err = tasks.Scan(&t.ID, &t.Text, &t.Project, &t.Module, &t.Owner, &t.Source, &t.Days, &created, &plan, &done, &t.Headline, &t.Design, &t.Container, &t.ParentID, &t.Origin, &t.Depends, &t.Acceptance, &t.Reference); err != nil {
 			return err
 		}
 		if t.Created, err = time.Parse(time.RFC3339Nano, created); err != nil {
@@ -202,14 +215,14 @@ func writeRecords(tx *sql.Tx, old, next records) error {
 		if i >= offset && old.Tasks[i-offset] == t {
 			continue
 		}
-		query := `INSERT INTO tasks VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`
+		query := `INSERT INTO tasks VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
 		if i >= offset {
 			if old.Tasks[i-offset].ID != t.ID {
 				return errors.New("unexpected task order")
 			}
-			query = `UPDATE tasks SET position=?2,body=?3,project=?4,module=?5,owner=?6,source=?7,days=?8,created=?9,plan=?10,done=?11,headline=?12,design=?13 WHERE id=?1`
+			query = `UPDATE tasks SET position=?2,body=?3,project=?4,module=?5,owner=?6,source=?7,days=?8,created=?9,plan=?10,done=?11,headline=?12,design=?13,container=?14,parent_id=?15,origin=?16,dependencies=?17,acceptance=?18,reference=?19 WHERE id=?1`
 		}
-		if _, err := tx.Exec(query, t.ID, len(next.Tasks)-i, t.Text, t.Project, t.Module, t.Owner, t.Source, t.Days, t.Created.Format(time.RFC3339Nano), t.Plan.Format(time.RFC3339Nano), t.Done.Format(time.RFC3339Nano), t.Headline, t.Design); err != nil {
+		if _, err := tx.Exec(query, t.ID, len(next.Tasks)-i, t.Text, t.Project, t.Module, t.Owner, t.Source, t.Days, t.Created.Format(time.RFC3339Nano), t.Plan.Format(time.RFC3339Nano), t.Done.Format(time.RFC3339Nano), t.Headline, t.Design, t.Container, t.ParentID, t.Origin, t.Depends, t.Acceptance, t.Reference); err != nil {
 			return err
 		}
 	}

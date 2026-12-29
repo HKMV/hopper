@@ -10,6 +10,8 @@ import (
 )
 
 type card struct {
+	ParentID                                             int
+	Container                                            bool
 	DesignProgress                                       string
 	ID                                                   int
 	Title, Category, Owner, Schedule, Days, Done, Source string
@@ -35,7 +37,7 @@ func designProgress(raw string) string {
 }
 
 func taskCard(t planner.Task) card {
-	return card{DesignProgress: designProgress(t.Design), ID: t.ID, Title: t.Title(), Source: t.Source, Category: t.Category(), Owner: t.Owner, Schedule: t.Schedule(), Days: planner.Days(t.Days), Done: date(t.Done)}
+	return card{ParentID: t.ParentID, Container: t.Container, DesignProgress: designProgress(t.Design), ID: t.ID, Title: t.Title(), Source: t.Source, Category: t.Category(), Owner: t.Owner, Schedule: t.Schedule(), Days: planner.Days(t.Days), Done: date(t.Done)}
 }
 
 func cards(tasks []planner.Task) []card {
@@ -123,7 +125,7 @@ func (w *Workspace) View(tab, span int, anchor string) snapshot {
 		if t.Status() == planner.Pending {
 			s.Pool = append(s.Pool, taskCard(t))
 		}
-		if t.Plan.IsZero() && t.Status() != planner.Finished {
+		if !t.Container && t.Plan.IsZero() && t.Status() != planner.Finished {
 			s.Unplanned++
 			lanes[t.Status()] = append(lanes[t.Status()], t)
 			if t.Status() == planner.Active {

@@ -1,3 +1,5 @@
+import { Split } from "./Split";
+import type { splitRow } from "hopper/native";
 import { Studio } from "./Studio";
 import { Clipboard, cleanup, keymap, computed, keyboardFrame, signal, Scroll, Text, View } from "nsgo";
 import { Button, DatePicker, Icon, Input } from "nsgo/ui";
@@ -22,9 +24,13 @@ export function Editor({ s }: { s: State }) {
     if (!term || modules().includes(draft().module || "")) return modules();
     return modules().filter((item) => item.toLowerCase().includes(term));
   });
+  const picks = signal<splitRow[]>([]);
+  const linked = computed(() => draft().id ? s.go.linkedWork(draft().id) || [] : []);
+  const related = computed(() => draft().parentID || !draft().text?.trim() ? [] : s.go.similarRequests(draft()) || []);
   let mounted = true;
   cleanup(() => {
     mounted = false;
+    s.splitPage.set("");
     s.studio.set(false);
     s.aiSetup.set(false);
     s.go.editing(false);
@@ -32,6 +38,7 @@ export function Editor({ s }: { s: State }) {
   });
   function cancel() {
     if (s.aiSetup()) { s.aiSetup.set(false); return; }
+    if (s.splitPage()) { s.splitPage.set(""); return; }
     if (s.studio()) { s.studio.set(false); return; }
     s.navigate(s.tab());
   }
@@ -104,29 +111,37 @@ export function Editor({ s }: { s: State }) {
     );
   }
   let saving = false;
-  async function save(finished: boolean) {
-    if (s.studio() || !mounted || s.page() !== "edit") return;
-    if (saving) return;
+  async function commit(finished: boolean, children?: splitRow[]): Promise<string> {
+    if ((!children && (s.studio() || !!s.splitPage())) || !mounted || s.page() !== "edit") return "";
+    if (saving) return "";
     saving = true;
-    const r = await s.go.save({ ...draft(), finished }, s.tab());
+    const r = await s.go.save({ ...draft(), finished, children }, s.tab());
     saving = false;
-    if (s.studio() || !mounted || s.page() !== "edit") return;
+    if ((!children && (s.studio() || !!s.splitPage())) || !mounted || s.page() !== "edit") return "";
     if (r.error) {
+      if (children) return r.error;
       s.notice.set(r.error);
-      return;
+      return "";
     }
     s.revision.update((n) => n + 1);
     if (r.anchor) s.anchor.set(r.anchor);
     s.lane.set(r.lane);
     if (!draft().id && !r.anchor) s.anchor.set("");
     if (!draft().id) s.span.set(0);
+    s.splitPage.set("");
+    s.studio.set(false);
     s.navigate(r.tab);
+    return "";
+  }
+  function save(finished: boolean) {
+    void commit(finished);
   }
   function plan(day: string) {
     draft.set({ ...draft(), plan: day });
   }
   return (
     <View class="flex-1" style={{ paddingBottom: s.phone() ? keyboardFrame().height : 0 }}>
+      <If when={!!s.splitPage()} else={
       <If when={s.studio()} else={
         <View class="flex-1">
           <PanelHeader
@@ -147,6 +162,23 @@ export function Editor({ s }: { s: State }) {
             </If>
             {field("text", "requirement", "sourceHint")}
             <Button testID="open-studio" variant="tinted" text={t("studio.title")} onPress={() => s.studio.set(true)} />
+            <If when={!draft().parentID && !draft().finished}>
+              <Button testID="open-split" variant="outline" text={t("split.title")} onPress={() => s.splitPage.set("raw")} />
+            </If>
+            <If when={related().length > 0}>
+              <Text style={{color:c().warn,fontSize:13}}>{t("split.similar")}</Text>
+              <Each of={related()} key="index">{(v) => <Text style={{fontSize:13,color:c().muted}}>{v()}</Text>}</Each>
+            </If>
+            <If when={!!draft().container}><Text style={{color:c().accent,fontSize:13}}>{t("split.scope")}</Text></If>
+            <If when={!!draft().parentID}>
+              <Text style={{fontSize:13,color:c().accent}}>{t("split.parent")+" #"+draft().parentID+" · "+(draft().reference||"")}</Text>
+              <If when={!!draft().acceptance}><Text style={{fontSize:14,color:c().text}}>{t("split.acceptance")+" · "+draft().acceptance}</Text></If>
+              <If when={!!draft().depends}><Text style={{fontSize:13,color:c().warn}}>{t("split.needs")+" #"+draft().depends?.split(",").join(", #")}</Text></If>
+            </If>
+            <If when={linked().length>0}>
+              <Text style={{color:c().text,fontWeight:600,fontSize:13}}>{t("split.linked")}</Text>
+              <Each of={linked()} key="index">{(v) => <Text style={{fontSize:13,color:c().muted}}>{v()}</Text>}</Each>
+            </If>
             <If when={s.capture() !== null}>
               <Text testID="capture-status" style={{ color: c().accent, fontSize: 13, fontWeight: 600 }}>
                 {t(
@@ -261,7 +293,7 @@ export function Editor({ s }: { s: State }) {
                       : t("task.pending"))}
               </Text>
             </View>
-            <If when={draft().id}>
+            <If when={draft().id && !draft().container}>
               <Button
                 testID="toggle"
                 variant="tinted"
@@ -275,6 +307,9 @@ export function Editor({ s }: { s: State }) {
         </View>
       }>
         <Studio s={s} save={() => { s.studio.set(false); save(!!draft().finished); }} draft={draft} setDraft={(value) => draft.set(value)} />
+      </If>
+      }>
+        <Split s={s} draft={draft} rows={picks} setRows={(items) => picks.set(items)} close={() => s.splitPage.set("")} commit={() => commit(false, picks())} />
       </If>
     </View>
   );

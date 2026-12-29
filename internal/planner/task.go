@@ -26,14 +26,20 @@ var (
 )
 
 type Task struct {
-	Headline, Design                     string
-	ID                                   int
-	Text, Project, Module, Owner, Source string
-	Days                                 float64
-	Created, Plan, Done                  time.Time
+	Container                              bool
+	ParentID                               int
+	Origin, Depends, Acceptance, Reference string
+	Headline, Design                       string
+	ID                                     int
+	Text, Project, Module, Owner, Source   string
+	Days                                   float64
+	Created, Plan, Done                    time.Time
 }
 
 func (t Task) Status() Stage {
+	if t.Container {
+		return Pending
+	}
 	if !t.Done.IsZero() {
 		return Finished
 	}
@@ -65,7 +71,9 @@ func Days(n float64) string { return strconv.FormatFloat(n, 'f', -1, 64) }
 func Effort(list []Task) float64 {
 	var total float64
 	for _, t := range list {
-		total += t.Days
+		if !t.Container {
+			total += t.Days
+		}
 	}
 	return total
 }

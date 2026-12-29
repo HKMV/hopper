@@ -9,7 +9,9 @@ import (
 func ByPerson(list []Task) map[string][]Task {
 	groups := map[string][]Task{}
 	for _, t := range list {
-		groups[t.Owner] = append(groups[t.Owner], t)
+		if !t.Container {
+			groups[t.Owner] = append(groups[t.Owner], t)
+		}
 	}
 	return groups
 }

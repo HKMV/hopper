@@ -21,6 +21,7 @@ export function createState(go: Workspace) {
     span = signal(0),
     anchor = signal(""),
     lane = signal(0);
+  const splitPage = signal("");
   const studio = signal(false), aiSetup = signal(false);
   const page = signal("home"),
     selected = signal(0),
@@ -74,6 +75,7 @@ export function createState(go: Workspace) {
   function navigate(index: number) {
     notice.set("");
     tab.set(index);
+    splitPage.set("");
     studio.set(false);
     aiSetup.set(false);
     page.set("home");
@@ -123,6 +125,7 @@ export function createState(go: Workspace) {
     span,
     anchor,
     lane,
+    splitPage,
     studio,
     aiSetup,
     page,

@@ -32,13 +32,21 @@ func runGeneration(t *testing.T, phone bool) {
 	if !phone {
 		replies = append(replies[:1], `{"body":"R1 Multiple batches\nR2 Unwanted change"}`, replies[1])
 	}
+	replies = append(replies, `{"rows":[{"code":"T1","title":"Bad reference","reference":"R99","acceptance":"ok"}]}`, `{"rows":[{"code":"T1","title":"Filter UI","reference":"R1","acceptance":"Filter results"},{"code":"T2","title":"Verify results","needs":["T1"],"acceptance":"Sorted"}]}`)
 	previous := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = previous })
 	http.DefaultTransport = nsgotest.NewHTTPTransport(map[string]nsgotest.HTTPHandler{
 		"POST https://models.invalid/v1/chat/completions": func(r *http.Request) (nsgotest.HTTPResponse, error) {
 			data, err := io.ReadAll(r.Body)
 			i := calls.Add(1) - 1
-			if err != nil || int(i) >= len(replies) || !strings.Contains(string(data), `"model":"alpha"`) || !strings.Contains(string(data), "Filter by batch") || strings.Contains(string(data), "test-only") || r.Header.Get("Authorization") != "Bearer test-only" {
+			expected := "Filter by batch"
+			if !phone && int(i) >= len(replies)-2 {
+				expected = "Multiple batches"
+			}
+			if err != nil || int(i) >= len(replies) || !strings.Contains(string(data), `"model":"alpha"`) || !strings.Contains(string(data), expected) || strings.Contains(string(data), "test-only") || r.Header.Get("Authorization") != "Bearer test-only" {
+				return nsgotest.HTTPResponse{Status: 400}, nil
+			}
+			if int(i) >= len(replies)-2 && !strings.Contains(string(data), "Batch filter UI") {
 				return nsgotest.HTTPResponse{Status: 400}, nil
 			}
 			content, _ := json.Marshal(replies[i])
@@ -86,7 +94,7 @@ func runGeneration(t *testing.T, phone bool) {
 	press := func(id string) {
 		t.Helper()
 		a.WaitFor("id:"+id, 3*time.Second)
-		if id != "studio-ui" && id != "studio-back" {
+		if id != "studio-ui" && id != "studio-back" && id != "studio-split" && id != "split-back" {
 			a.ScrollIntoView("id:" + id)
 		}
 		a.Press("id:" + id)
@@ -126,6 +134,18 @@ func runGeneration(t *testing.T, phone bool) {
 		a.Screenshot("generated-preview")
 	}
 	press("studio-confirm")
+	press("studio-split")
+	press("split-prepare")
+	if int(calls.Load()) != len(replies)-2 {
+		t.Fatal("split sent before consent")
+	}
+	press("split-send")
+	a.WaitFor("id:split-error", 3*time.Second)
+	press("split-send")
+	a.WaitFor("id:split-edit-T2", 3*time.Second)
+	press("split-edit-T2")
+	a.WaitFor("id:split-linked-T1", time.Second)
+	press("split-back")
 	press("studio-back")
 	a.WaitFor("text:Filter by batch", time.Second)
 	a.WaitFor("text:Batch filter", time.Second)

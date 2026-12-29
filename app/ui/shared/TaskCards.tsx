@@ -40,6 +40,9 @@ export function Cards(p: { s: State; list: card[]; prefix?: string; select?: boo
               </Text>
             </If>
           </View>
+          <If when={item().container || item().parentID}>
+            <Text style={{color:c().accent,fontSize:12}}>{item().container?t("split.root"):t("split.parent")+" #"+item().parentID}</Text>
+          </If>
           <Text style={{ fontSize: 15, color: c().text, fontWeight: 600, numberOfLines: 3 }}>
             {item().title}
           </Text>
