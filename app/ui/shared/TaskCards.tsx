@@ -24,6 +24,9 @@ export function Cards(p: { s: State; list: card[]; prefix?: string; select?: boo
           }}
           onPress={() => (p.select ? s.selected.set(item().id) : s.edit(item().id))}
         >
+          <If when={!!item().designProgress}>
+            <Text style={{fontSize:12, color:c().accent}}>{t("studio.progress") + " · " + item().designProgress}</Text>
+          </If>
           <View class="flex-row items-center gap-2">
             <Text
               class="flex-1"

@@ -11,6 +11,7 @@ import (
 )
 
 type draft struct {
+	Headline, Design                                 string
 	ID                                               int
 	Text, Project, Module, Owner, Days, Plan, Source string
 	Finished                                         bool
@@ -39,7 +40,7 @@ func (w *Workspace) Edit(id int) draft {
 		if t.ID != id {
 			continue
 		}
-		d := draft{ID: id, Text: t.Text, Source: t.Source, Project: t.Project, Module: t.Module, Owner: t.Owner, Plan: date(t.Plan), Finished: !t.Done.IsZero()}
+		d := draft{ID: id, Headline: t.Headline, Design: t.Design, Text: t.Text, Source: t.Source, Project: t.Project, Module: t.Module, Owner: t.Owner, Plan: date(t.Plan), Finished: !t.Done.IsZero()}
 		if t.Days != 0 {
 			d.Days = planner.Days(t.Days)
 		}
@@ -77,7 +78,7 @@ func (w *Workspace) Save(_ context.Context, d draft, tab int) result {
 	if w.failed() {
 		return result{Error: "storage.error"}
 	}
-	t := planner.Task{ID: d.ID, Text: d.Text, Source: d.Source, Project: d.Project, Module: d.Module, Owner: d.Owner, Plan: parseDate(d.Plan), Created: time.Now()}
+	t := planner.Task{ID: d.ID, Headline: strings.TrimSpace(d.Headline), Design: d.Design, Text: d.Text, Source: d.Source, Project: d.Project, Module: d.Module, Owner: d.Owner, Plan: parseDate(d.Plan), Created: time.Now()}
 	for _, prev := range all {
 		if prev.ID == d.ID {
 			t.Created = prev.Created

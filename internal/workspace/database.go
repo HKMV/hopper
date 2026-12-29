@@ -16,6 +16,7 @@ import (
 
 // The planner reads a snapshot. Publish it only after the transaction is durable.
 type database struct {
+	ai modelPreferences
 	*sql.DB
 	mu       sync.RWMutex
 	data     records
@@ -52,6 +53,12 @@ func importValue(get legacyReader, key string, version int, dest any) error {
 	}
 	return json.Unmarshal(entry.Value, dest)
 }
+
+const aiMigration = `
+ALTER TABLE settings ADD COLUMN assistant TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE tasks ADD COLUMN headline TEXT NOT NULL DEFAULT '';
+ALTER TABLE tasks ADD COLUMN design TEXT NOT NULL DEFAULT '';
+PRAGMA user_version=3;`
 
 const schema = `
 CREATE TABLE settings(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,theme TEXT,language TEXT,mode TEXT,no_shortcut INTEGER,logo TEXT NOT NULL DEFAULT '');
@@ -94,6 +101,9 @@ func (d *database) initialize(get legacyReader) error {
 		if _, err = tx.Exec(`INSERT INTO settings VALUES(1,0,?,?,?,?,?)`, p.Theme, p.Language, p.Mode, p.NoShortcut, p.Logo); err != nil {
 			return err
 		}
+		if _, err = tx.Exec(aiMigration); err != nil {
+			return err
+		}
 		if err = writeRecords(tx, records{}, r); err != nil {
 			return err
 		}
@@ -101,9 +111,21 @@ func (d *database) initialize(get legacyReader) error {
 		if _, err = tx.Exec(`ALTER TABLE settings ADD COLUMN logo TEXT NOT NULL DEFAULT ''; PRAGMA user_version=2;`); err != nil {
 			return err
 		}
+		fallthrough
 	case 2:
+		if _, err = tx.Exec(aiMigration); err != nil {
+			return err
+		}
+	case 3:
 	default:
 		return fmt.Errorf("unsupported SQLite schema %d", version)
+	}
+	var config string
+	if err = tx.QueryRow(`SELECT assistant FROM settings WHERE id=1`).Scan(&config); err != nil {
+		return err
+	}
+	if err = json.Unmarshal([]byte(config), &d.ai); err != nil {
+		return err
 	}
 	p := &d.prefs
 	if err = tx.QueryRow(`SELECT revision,theme,language,mode,no_shortcut,logo FROM settings WHERE id=1`).Scan(&d.revision, &p.Theme, &p.Language, &p.Mode, &p.NoShortcut, &p.Logo); err != nil {
@@ -115,7 +137,7 @@ func (d *database) initialize(get legacyReader) error {
 	if err = tx.Commit(); err != nil {
 		return err
 	}
-	if version < 2 && d.flush != nil {
+	if version < 3 && d.flush != nil {
 		return d.flush()
 	}
 	return nil
@@ -147,7 +169,7 @@ func (d *database) loadRecords(tx *sql.Tx) error {
 	if err = rows.Err(); err != nil {
 		return err
 	}
-	tasks, err := tx.Query(`SELECT id,body,project,module,owner,source,days,created,plan,done FROM tasks ORDER BY position DESC`)
+	tasks, err := tx.Query(`SELECT id,body,project,module,owner,source,days,created,plan,done,headline,design FROM tasks ORDER BY position DESC`)
 	if err != nil {
 		return err
 	}
@@ -155,7 +177,7 @@ func (d *database) loadRecords(tx *sql.Tx) error {
 	for tasks.Next() {
 		var t planner.Task
 		var created, plan, done string
-		if err = tasks.Scan(&t.ID, &t.Text, &t.Project, &t.Module, &t.Owner, &t.Source, &t.Days, &created, &plan, &done); err != nil {
+		if err = tasks.Scan(&t.ID, &t.Text, &t.Project, &t.Module, &t.Owner, &t.Source, &t.Days, &created, &plan, &done, &t.Headline, &t.Design); err != nil {
 			return err
 		}
 		if t.Created, err = time.Parse(time.RFC3339Nano, created); err != nil {
@@ -180,14 +202,14 @@ func writeRecords(tx *sql.Tx, old, next records) error {
 		if i >= offset && old.Tasks[i-offset] == t {
 			continue
 		}
-		query := `INSERT INTO tasks VALUES(?,?,?,?,?,?,?,?,?,?,?)`
+		query := `INSERT INTO tasks VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`
 		if i >= offset {
 			if old.Tasks[i-offset].ID != t.ID {
 				return errors.New("unexpected task order")
 			}
-			query = `UPDATE tasks SET position=?2,body=?3,project=?4,module=?5,owner=?6,source=?7,days=?8,created=?9,plan=?10,done=?11 WHERE id=?1`
+			query = `UPDATE tasks SET position=?2,body=?3,project=?4,module=?5,owner=?6,source=?7,days=?8,created=?9,plan=?10,done=?11,headline=?12,design=?13 WHERE id=?1`
 		}
-		if _, err := tx.Exec(query, t.ID, len(next.Tasks)-i, t.Text, t.Project, t.Module, t.Owner, t.Source, t.Days, t.Created.Format(time.RFC3339Nano), t.Plan.Format(time.RFC3339Nano), t.Done.Format(time.RFC3339Nano)); err != nil {
+		if _, err := tx.Exec(query, t.ID, len(next.Tasks)-i, t.Text, t.Project, t.Module, t.Owner, t.Source, t.Days, t.Created.Format(time.RFC3339Nano), t.Plan.Format(time.RFC3339Nano), t.Done.Format(time.RFC3339Nano), t.Headline, t.Design); err != nil {
 			return err
 		}
 	}
@@ -220,6 +242,14 @@ func writeRecords(tx *sql.Tx, old, next records) error {
 }
 
 func (d *database) save(data records, p preferences) error {
+	return d.saveAll(data, p, d.ai)
+}
+
+func (d *database) saveAll(data records, p preferences, ai modelPreferences) error {
+	raw, err := json.Marshal(ai)
+	if err != nil {
+		return err
+	}
 	if d.err != nil {
 		return d.err
 	}
@@ -228,7 +258,7 @@ func (d *database) save(data records, p preferences) error {
 		return err
 	}
 	defer tx.Rollback()
-	result, err := tx.Exec(`UPDATE settings SET revision=revision+1,theme=?,language=?,mode=?,no_shortcut=?,logo=? WHERE revision=?`, p.Theme, p.Language, p.Mode, p.NoShortcut, p.Logo, d.revision)
+	result, err := tx.Exec(`UPDATE settings SET revision=revision+1,theme=?,language=?,mode=?,no_shortcut=?,logo=?,assistant=? WHERE revision=?`, p.Theme, p.Language, p.Mode, p.NoShortcut, p.Logo, string(raw), d.revision)
 	if err != nil {
 		return err
 	}
@@ -252,7 +282,7 @@ func (d *database) save(data records, p preferences) error {
 	}
 	d.revision++
 	d.mu.Lock()
-	d.data, d.prefs = data, p
+	d.data, d.prefs, d.ai = data, p, ai
 	d.mu.Unlock()
 	return nil
 }

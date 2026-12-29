@@ -33,7 +33,8 @@ function Content(props: { go: Workspace }) {
     s.phone() ? windowSize().width : Math.min(windowSize().width - 48, settings() || directory() ? 620 : 960);
   const height = () => {
     if (s.phone()) return windowSize().height;
-    const settingsHeight = s.shortcut() === "ready" ? 520 : 476;
+    if (s.studio()) return Math.min(792, windowSize().height - 64);
+    const settingsHeight = s.aiSetup() ? 730 : 572;
     return Math.min(windowSize().height - 64, directory() ? 580 : settings() ? settingsHeight : 512);
   };
   return (
@@ -84,7 +85,11 @@ function Content(props: { go: Workspace }) {
           testID={directory() ? "directory-dialog" : settings() ? "settings-dialog" : s.capture() ? "capture-dialog" : "editor-dialog"}
           accessibilityLabel={title()}
           onOpenChange={({ open, reason }) => {
-            if (!open && (settings() || reason === "cancel")) s.navigate(s.tab());
+            if (open) return;
+            if (s.aiSetup()) s.aiSetup.set(false);
+            else if (s.studio()) {
+              if (reason === "cancel") s.studio.set(false);
+            } else if (settings() || reason === "cancel") s.navigate(s.tab());
           }}
           backdropStyle={{ backgroundColor: "#111C304F" }}
           style={{

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -142,5 +143,29 @@ PRAGMA user_version=1;INSERT INTO settings VALUES(1,7,'indigo','en','dark',1);`)
 	upgraded.Close()
 	if restored := testDB(t, path, nil); restored.prefs != old {
 		t.Fatalf("reset: %+v", restored.prefs)
+	}
+}
+
+func TestDesignAndPreferencesRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "studio.db")
+	db := testDB(t, path, func(string) (string, bool, error) { return "", false, nil })
+	config := modelPreferences{Enabled: true, Endpoint: "https://models.invalid/v1", Models: []string{"m1", "m2"}, Model: "m2", Secret: "test-secret"}
+	task := planner.Task{ID: 1, Text: "Raw selection", Headline: "Short title", Design: `{"requirements":{"body":"draft","approved":"v1"}}`, Created: time.Now()}
+	if err := db.saveAll(records{Tasks: []planner.Task{task}}, db.prefs, config); err != nil {
+		t.Fatal(err)
+	}
+	var stored string
+	if err := db.QueryRow(`SELECT assistant FROM settings WHERE id=1`).Scan(&stored); err != nil || strings.Contains(stored, config.Secret) {
+		t.Fatal("secret reached sqlite or config unreadable", err)
+	}
+	db.Close()
+	restored := testDB(t, path, nil)
+	config.Secret = ""
+	if !reflect.DeepEqual(restored.ai, config) || len(restored.data.Tasks) != 1 {
+		t.Fatal("restore lost configuration or task")
+	}
+	got := restored.data.Tasks[0]
+	if got.Design != task.Design || got.Text != task.Text || got.Title() != task.Headline {
+		t.Fatal("design, text or title changed after restart")
 	}
 }

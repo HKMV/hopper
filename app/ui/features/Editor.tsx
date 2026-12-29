@@ -1,3 +1,4 @@
+import { Studio } from "./Studio";
 import { Clipboard, cleanup, keymap, computed, keyboardFrame, signal, Scroll, Text, View } from "nsgo";
 import { Button, DatePicker, Icon, Input } from "nsgo/ui";
 import { t } from "nsgo/i18n";
@@ -24,10 +25,14 @@ export function Editor({ s }: { s: State }) {
   let mounted = true;
   cleanup(() => {
     mounted = false;
+    s.studio.set(false);
+    s.aiSetup.set(false);
     s.go.editing(false);
     s.capture.set(null);
   });
   function cancel() {
+    if (s.aiSetup()) { s.aiSetup.set(false); return; }
+    if (s.studio()) { s.studio.set(false); return; }
     s.navigate(s.tab());
   }
   keymap.bind("mod+enter", () => save(!!draft().finished));
@@ -47,7 +52,7 @@ export function Editor({ s }: { s: State }) {
     }
   }
   const load = computed(() => s.go.preview(draft().owner || "", draft().plan || "", draft().id));
-  type FieldID = "source" | "text" | "project" | "module" | "owner" | "days";
+  type FieldID = "headline" | "source" | "text" | "project" | "module" | "owner" | "days";
   function setField(id: FieldID, value: string) {
     const current = draft();
     const changedProject = id === "project" && current.project?.trim() !== value.trim();
@@ -100,12 +105,12 @@ export function Editor({ s }: { s: State }) {
   }
   let saving = false;
   async function save(finished: boolean) {
-    if (!mounted || s.page() !== "edit") return;
+    if (s.studio() || !mounted || s.page() !== "edit") return;
     if (saving) return;
     saving = true;
     const r = await s.go.save({ ...draft(), finished }, s.tab());
     saving = false;
-    if (!mounted || s.page() !== "edit") return;
+    if (s.studio() || !mounted || s.page() !== "edit") return;
     if (r.error) {
       s.notice.set(r.error);
       return;
@@ -122,7 +127,9 @@ export function Editor({ s }: { s: State }) {
   }
   return (
     <View class="flex-1" style={{ paddingBottom: s.phone() ? keyboardFrame().height : 0 }}>
-      <PanelHeader
+      <If when={s.studio()} else={
+        <View class="flex-1">
+          <PanelHeader
         s={s}
         title={t(draft().id ? "editor.edit" : s.capture() ? "capture.title" : "editor.new")}
         onClose={cancel}
@@ -135,7 +142,11 @@ export function Editor({ s }: { s: State }) {
             class="gap-4 min-w-0"
             style={{ padding: s.phone() ? 16 : 24, flexGrow: 1, flexBasis: s.phone() ? "auto" : 0 }}
           >
+            <If when={!!draft().headline || !!draft().design}>
+              {field("headline", "headline", "headline")}
+            </If>
             {field("text", "requirement", "sourceHint")}
+            <Button testID="open-studio" variant="tinted" text={t("studio.title")} onPress={() => s.studio.set(true)} />
             <If when={s.capture() !== null}>
               <Text testID="capture-status" style={{ color: c().accent, fontSize: 13, fontWeight: 600 }}>
                 {t(
@@ -261,6 +272,10 @@ export function Editor({ s }: { s: State }) {
           </View>
         </View>
       </Scroll>
+        </View>
+      }>
+        <Studio s={s} save={() => { s.studio.set(false); save(!!draft().finished); }} draft={draft} setDraft={(value) => draft.set(value)} />
+      </If>
     </View>
   );
 }

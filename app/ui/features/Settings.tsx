@@ -1,3 +1,5 @@
+import { Button as ActionButton } from "nsgo/ui";
+import { AISettings } from "./AISettings";
 import { Button } from "nsgo/base";
 import { keymap, Scroll, Text, View } from "nsgo";
 import { Icon, Switch, Tabs } from "nsgo/ui";
@@ -8,7 +10,7 @@ import { Note } from "../shared/Typography";
 
 export function Settings({ s }: { s: State }) {
   const c = s.colors;
-  const close = () => s.navigate(s.tab());
+  const close = () => s.aiSetup() ? s.aiSetup.set(false) : s.navigate(s.tab());
   keymap.bind("escape", close);
 
   const rowStyle = () => ({
@@ -66,12 +68,21 @@ export function Settings({ s }: { s: State }) {
   }
   return (
     <View class="flex-1">
-      <PanelHeader s={s} title={t("nav.settings")} onClose={close} />
+      <If when={s.aiSetup()} else={
+        <View class="flex-1">
+        <PanelHeader s={s} title={t("nav.settings")} onClose={close} />
       <Scroll class="flex-1">
         <View style={{ paddingHorizontal: s.phone() ? 16 : 24, paddingBottom: 20 }}>
           <If when={s.data().preferenceError}>
             <Note s={s} text={t("settings.error")} />
           </If>
+          <View class="flex-row items-center gap-2" style={{ paddingVertical: 12, borderBottomWidth: 1, borderColor: c().line }}>
+            <View class="flex-1 gap-1">
+              <Text style={{ color: c().text, fontWeight: 600, fontSize: 14 }}>{t("aiSettings.title")}</Text>
+              <Note s={s} text={s.go.aiSettings().enabled ? s.go.aiSettings().model || t("ai.model") : t("studio.off")} />
+            </View>
+            <ActionButton testID="open-ai" variant="tinted" text={t("studio.configure")} onPress={() => s.aiSetup.set(true)} />
+          </View>
           {row("theme", t("settings.appearance"), [
             { value: "default", label: t("settings.teal"), testID: "theme-teal" },
             { value: "indigo", label: t("settings.indigo"), testID: "theme-indigo" },
@@ -112,6 +123,10 @@ export function Settings({ s }: { s: State }) {
           </View>
         </View>
       </Scroll>
+        </View>
+      }>
+        <AISettings s={s} close={() => s.aiSetup.set(false)} />
+      </If>
     </View>
   );
 }

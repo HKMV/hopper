@@ -1,19 +1,41 @@
 package workspace
 
 import (
+	"encoding/json"
 	"math"
+	"strconv"
 	"time"
 
 	"github.com/HKMV/hopper/internal/planner"
 )
 
 type card struct {
+	DesignProgress                                       string
 	ID                                                   int
 	Title, Category, Owner, Schedule, Days, Done, Source string
 }
 
+// Summarize approvals for the pool without passing the documents to every card.
+func designProgress(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	type part struct{ Approved string }
+	var book struct{ Requirements, Technical, UX, UI part }
+	if json.Unmarshal([]byte(raw), &book) != nil {
+		return ""
+	}
+	total := 0
+	for _, section := range []part{book.Requirements, book.Technical, book.UX, book.UI} {
+		if section.Approved != "" {
+			total++
+		}
+	}
+	return strconv.Itoa(total) + "/4"
+}
+
 func taskCard(t planner.Task) card {
-	return card{ID: t.ID, Title: t.Title(), Source: t.Source, Category: t.Category(), Owner: t.Owner, Schedule: t.Schedule(), Days: planner.Days(t.Days), Done: date(t.Done)}
+	return card{DesignProgress: designProgress(t.Design), ID: t.ID, Title: t.Title(), Source: t.Source, Category: t.Category(), Owner: t.Owner, Schedule: t.Schedule(), Days: planner.Days(t.Days), Done: date(t.Done)}
 }
 
 func cards(tasks []planner.Task) []card {

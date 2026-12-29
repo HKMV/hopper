@@ -26,6 +26,7 @@ var (
 )
 
 type Task struct {
+	Headline, Design                     string
 	ID                                   int
 	Text, Project, Module, Owner, Source string
 	Days                                 float64
@@ -41,7 +42,12 @@ func (t Task) Status() Stage {
 	}
 	return Pending
 }
-func (t Task) Title() string { return strings.SplitN(t.Text, "\n", 2)[0] }
+func (t Task) Title() string {
+	if t.Headline != "" {
+		return t.Headline
+	}
+	return strings.SplitN(t.Text, "\n", 2)[0]
+}
 func (t Task) Category() string {
 	name := strings.Join(slices.DeleteFunc([]string{t.Project, t.Module}, func(s string) bool { return s == "" }), " / ")
 	if name == "" {
