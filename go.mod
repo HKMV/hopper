@@ -4,15 +4,15 @@ go 1.27.5
 
 require (
 	github.com/ncruces/go-sqlite3 v0.39.1
-	github.com/nsgo-dev/nsgo v0.7.0
-	github.com/nsgo-dev/nsgo-tsx v0.2.0
+	github.com/nsgo-dev/nsgo v0.8.0
+	github.com/nsgo-dev/nsgo-tsx v0.2.1-0.20261228182024-cefc32f8b32a
 	golang.org/x/sys v0.51.0
 )
 
 require (
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
 	github.com/MoeForge/moego v0.1.0-alpha.3 // indirect
-	github.com/MoeForge/moejs v0.1.1 // indirect
+	github.com/MoeForge/moejs v0.2.0-alpha.5 // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/clipperhouse/displaywidth v0.11.0 // indirect
