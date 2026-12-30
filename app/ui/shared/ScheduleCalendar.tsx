@@ -1,3 +1,4 @@
+import { animateDisclosure } from "./motion";
 import { computed, effect, signal, Text, View } from "nsgo";
 import { Button as Cell } from "nsgo/base";
 import { t } from "nsgo/i18n";
@@ -44,6 +45,7 @@ export function ScheduleCalendar({ s }: { s: State }) {
       : undefined,
   );
   function toggle(key: string) {
+    animateDisclosure(s);
     chosen.set(chosen() === key ? "" : key);
   }
   return (

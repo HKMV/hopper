@@ -1,3 +1,4 @@
+import { animateDisclosure } from "../shared/motion";
 import { computed, effect, signal, Text, View } from "nsgo";
 import { Button as Cell } from "nsgo/base";
 import { IconButton } from "nsgo/ui";
@@ -75,6 +76,7 @@ export function ScheduleMatrix({ s }: { s: State }) {
     return (col?.start || "") + (col?.start !== col?.end ? " – " + col?.end : "");
   };
   function toggle(key: string) {
+    animateDisclosure(s);
     selected.set(selected() === key ? "" : key);
   }
   return (

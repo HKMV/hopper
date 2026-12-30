@@ -1,3 +1,4 @@
+import type { Section } from "./design";
 import { BackHandler } from "nsgo/mobile";
 import { Advice } from "./Advice";
 import { Split } from "./Split";
@@ -24,6 +25,8 @@ export function Editor({ s }: { s: State }) {
   const busy = signal(false),
     detached = signal(false),
     justSaved = signal(false);
+  const studioBack = { request: undefined as (() => void) | undefined };
+  const studioSection = signal<Section>("requirements");
   const splitBack = { request: undefined as (() => void) | undefined };
   let pendingFinish = false,
     addNext = false;
@@ -131,7 +134,8 @@ export function Editor({ s }: { s: State }) {
       return;
     }
     if (s.studio()) {
-      s.studio.set(false);
+      if (studioBack.request) studioBack.request();
+      else s.studio.set(false);
       return;
     }
     if (picks().length || localID >= 0 || JSON.stringify(draft()) !== initial) {
@@ -778,6 +782,9 @@ export function Editor({ s }: { s: State }) {
                     }
                   >
                     <Studio
+                      back={studioBack}
+                      section={studioSection}
+                      staged={picks().length}
                       s={s}
                       save={() => {
                         s.studio.set(false);

@@ -173,7 +173,7 @@ export function ReportPreview(p: {
       <If when={open()}>
         <Dialog
           open
-          animation="none"
+          animation={s.reduced() ? "none" : "fade"}
           testID="report-preview-dialog"
           accessibilityLabel={t("reportPreview.title")}
           onOpenChange={({ open }) => {

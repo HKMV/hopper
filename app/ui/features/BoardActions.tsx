@@ -90,7 +90,7 @@ export function BoardActions(p: { s: State; item: card; target: number; close: (
   return (
     <Dialog
       open
-      animation="none"
+      animation={s.reduced() ? "none" : "fade"}
       testID="board-actions"
       accessibilityLabel={t("uxboard.actions")}
       onOpenChange={({ open }) => {

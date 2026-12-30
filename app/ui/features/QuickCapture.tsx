@@ -1,3 +1,4 @@
+import { animateDisclosure, fadeOnChange } from "../shared/motion";
 import { Clipboard, signal, Text, View, type YNode } from "nsgo";
 import { Button, IconButton, Input } from "nsgo/ui";
 import { t } from "nsgo/i18n";
@@ -11,6 +12,7 @@ export function QuickCapture(p: { s: State; onSaved: () => void }) {
   const expanded = signal(false),
     saving = signal(false),
     saved = signal(false);
+  const feedback = fadeOnChange(s, saved, true);
   const empty = () => !s.data().inbox?.length;
   const full = () => empty() || expanded() || !!s.quickText();
   let input: YNode | undefined;
@@ -106,6 +108,7 @@ export function QuickCapture(p: { s: State; onSaved: () => void }) {
               icon={expanded() ? "x" : "plus"}
               accessibilityLabel={t(expanded() ? "inbox.minimize" : "inbox.expand")}
               onPress={() => {
+                animateDisclosure(s);
                 expanded.set(!expanded());
                 if (expanded()) input?.focus();
               }}
@@ -149,7 +152,7 @@ export function QuickCapture(p: { s: State; onSaved: () => void }) {
         </View>
       </If>
       <If when={saved()}>
-        <Text style={{ fontSize: 13, color: c().accent }}>{t("inbox.collected")}</Text>
+        <Text style={{ opacity: feedback, fontSize: 13, color: c().accent }}>{t("inbox.collected")}</Text>
       </If>
     </View>
   );

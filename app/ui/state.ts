@@ -3,6 +3,7 @@ import {
   batch,
   effect,
   untracked,
+  reduceMotion,
   colorScheme,
   setColorScheme,
   signal,
@@ -21,6 +22,9 @@ export function createState(go: Workspace) {
     span = signal(0),
     anchor = signal(""),
     lane = signal(0);
+  // AI settings use a separate dialog size. Retain the originating category
+  // across native dialog reconstruction until the user exits settings.
+  const settingsGroup = signal("appearance");
   const splitPage = signal("");
   const studio = signal(false),
     aiSetup = signal(false);
@@ -45,25 +49,33 @@ export function createState(go: Workspace) {
       sidebarOpen.set(next);
     }
   });
-  const density = signal("comfortable");
-  let densityChanged = false;
-  Storage.getItem("hopper.ui.density")
-    .then((value) => {
-      if (!densityChanged && value === "compact") density.set(value);
-    })
-    .catch(() => {});
-  let writing = Promise.resolve();
-  function setDensity(value: string) {
-    densityChanged = true;
-    density.set(value);
-    writing = writing
-      .then(() => Storage.setItem("hopper.ui.density", value))
-      .catch(() => {
-        notice.set("settings.error");
-      });
+  // These are device-specific UI choices. A late startup read must not undo a tap.
+  function localOption(key: string, fallback: string, alternate: string) {
+    const option = signal(fallback);
+    let changed = false;
+    let writing = Promise.resolve();
+    Storage.getItem(key)
+      .then((value) => {
+        if (!changed && value === alternate) option.set(value);
+      })
+      .catch(() => {});
+    function save(value: string) {
+      changed = true;
+      option.set(value);
+      writing = writing
+        .then(() => Storage.setItem(key, value))
+        .catch(() => {
+          notice.set("settings.error");
+        });
+    }
+    return [option, save] as const;
   }
+  const [density, setDensity] = localOption("hopper.ui.density", "comfortable", "compact");
+  const [motion, setMotion] = localOption("hopper.ui.motion", "system", "reduced");
+  const reduced = computed(() => reduceMotion() || motion() === "reduced");
+  const instantEditor = signal(false);
   const phone = computed(() => platform.idiom === "phone" || windowSize().width < 820);
-  const dense = computed(() => !phone() && density() === "compact");
+  const dense = computed(() => density() === "compact");
   const revision = signal(0);
   const data = computed(() => {
     revision();
@@ -124,6 +136,7 @@ export function createState(go: Workspace) {
     splitPage.set("");
     studio.set(false);
     aiSetup.set(false);
+    settingsGroup.set("appearance");
     page.set("home");
   }
   const capture = signal<{ text?: string; source?: string } | null>(null);
@@ -131,7 +144,8 @@ export function createState(go: Workspace) {
     prefs();
     return go.shortcut();
   });
-  function edit(id: number, incoming: ReturnType<typeof capture> = null) {
+  function edit(id: number, incoming: ReturnType<typeof capture> = null, keyboard = false) {
+    instantEditor.set(keyboard || !!incoming);
     resumeID.set(-1);
     go.editing(true);
     capture.set(incoming);
@@ -165,7 +179,7 @@ export function createState(go: Workspace) {
     if (!phone() && page() === "home") sidebarOpen.update((value) => !value);
   });
   keymap.bind("mod+n", () => {
-    if (page() === "home" && !data().failed) edit(0);
+    if (page() === "home" && !data().failed) edit(0, null, true);
   });
   return {
     go,
@@ -181,6 +195,7 @@ export function createState(go: Workspace) {
     splitPage,
     studio,
     aiSetup,
+    settingsGroup,
     page,
     selected,
     notice,
@@ -195,6 +210,9 @@ export function createState(go: Workspace) {
     density,
     dense,
     setDensity,
+    reduced,
+    setMotion,
+    instantEditor,
     closeEditor,
     resumeID,
     resume,

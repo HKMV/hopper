@@ -3,7 +3,12 @@ import type { draft, proposal, suggestedField } from "hopper/native";
 
 export const sections = ["requirements", "technical", "ux", "ui"] as const;
 export type Section = (typeof sections)[number];
+export type Revision = { version: number; body: string; spec: string; requirementsVersion?: number };
 export type Part = {
+  history?: Revision[];
+  requirementsVersion?: number;
+  restoredFrom?: number;
+  undo?: { body: string; spec: string };
   body: string;
   spec: string;
   approved: string;
@@ -14,6 +19,7 @@ export type Part = {
   instruction: string;
 };
 export type Book = Record<Section, Part> & {
+  unreadable?: boolean;
   original: string;
   context: string;
   answers: string;
@@ -25,38 +31,110 @@ export function readBook(d: draft): Book {
   function blank(): Part {
     return { body: "", spec: "", approved: "", approvedSpec: "", basis: "", version: 0, instruction: "" };
   }
-  if (d.design) {
-    try {
-      const saved = JSON.parse(d.design) as Book;
-      if (saved && sections.every((key) => typeof saved[key]?.body === "string")) return saved;
-    } catch { /* An unreadable document must not block access to the task. */ }
-  }
-  return {
-    original: d.text || "", context: "", answers: "", questions: [], fields: [],
-    requirements: blank(), technical: blank(), ux: blank(), ui: blank(),
+  const book: Book = {
+    original: d.text || "",
+    context: "",
+    answers: "",
+    questions: [],
+    fields: [],
+    requirements: blank(),
+    technical: blank(),
+    ux: blank(),
+    ui: blank(),
   };
+  if (!d.design) return book;
+  try {
+    const saved = JSON.parse(d.design);
+    if (!sections.some((key) => saved?.[key])) return { ...book, unreadable: true };
+    const normalized = { ...book, ...saved } as Book;
+    if (!Array.isArray(normalized.questions) || !Array.isArray(normalized.fields))
+      return { ...book, unreadable: true };
+    for (const key of sections) {
+      const doc = { ...blank(), ...saved[key] };
+      if (saved[key]?.body === undefined) doc.body = doc.approved;
+      if (saved[key]?.spec === undefined) doc.spec = doc.approvedSpec;
+      if (doc.approved && !doc.version) doc.version = 1;
+      if (
+        ![doc.body, doc.spec, doc.approved, doc.approvedSpec].every((v) => typeof v === "string") ||
+        !Number.isSafeInteger(doc.version) ||
+        doc.version < 0 ||
+        (doc.history &&
+          (!Array.isArray(doc.history) ||
+            doc.history.some(
+              (v: Revision) =>
+                !v ||
+                !Number.isSafeInteger(v.version) ||
+                v.version <= 0 ||
+                v.version >= doc.version ||
+                typeof v.body !== "string" ||
+                typeof v.spec !== "string",
+            )))
+      )
+        return { ...book, unreadable: true };
+      normalized[key] = doc;
+    }
+    return normalized;
+  } catch {
+    return { ...book, unreadable: true };
+  }
+}
+
+// The active approval stays in its original JSON fields. Archive it just once,
+// when superseded. Never retain the full part, payload, context or history tree.
+export function revisionsOf(doc: Part): Revision[] {
+  if (!doc.approved) return [];
+  return [
+    ...(doc.history || []),
+    {
+      version: doc.version,
+      body: doc.approved,
+      spec: doc.approvedSpec,
+      requirementsVersion: doc.requirementsVersion,
+    },
+  ];
 }
 
 // Confirmation is tied to the exact inputs that were reviewed. A downstream
 // document stays readable but needs review if its requirements change.
 export function baseline(b: Book, d: draft, kind: Section) {
-  return JSON.stringify([d.text, d.project || "", d.module || "", d.owner || "", d.plan || "", d.days || "", b.context, b.answers,
-    kind === "requirements" ? "" : b.requirements.approved]);
+  return JSON.stringify([
+    d.text,
+    d.project || "",
+    d.module || "",
+    d.owner || "",
+    d.plan || "",
+    d.days || "",
+    b.context,
+    b.answers,
+    kind === "requirements" ? "" : b.requirements.approved,
+  ]);
 }
 export function confirmed(b: Book, d: draft, kind: Section) {
-  if (kind !== "requirements" && !confirmed(b,d,"requirements")) return false;
+  if (kind !== "requirements" && !confirmed(b, d, "requirements")) return false;
   const p = b[kind];
-  return !!p.approved && p.approved === p.body && p.spec === p.approvedSpec && p.basis === baseline(b,d,kind);
+  return (
+    !p.restoredFrom &&
+    !!p.approved &&
+    p.approved === p.body &&
+    p.spec === p.approvedSpec &&
+    p.basis === baseline(b, d, kind)
+  );
 }
 export function delivery(b: Book, d: draft) {
-  const lines = ["# " + (d.headline || d.text?.split("\n")[0] || t("studio.title")), "", "## " + t("studio.source"), b.original];
+  const lines = [
+    "# " + (d.headline || d.text?.split("\n")[0] || t("studio.title")),
+    "",
+    "## " + t("studio.source"),
+    b.original,
+  ];
   if (d.source) lines.push("", t("editor.sourceApp") + " · " + d.source);
   if (b.original !== d.text) lines.push("", "## " + t("editor.requirement"), d.text || "");
-  if (b.answers || b.questions.length) lines.push("", "## " + t("studio.questions"), ...b.questions.map((q) => "- " + q), b.answers);
+  if (b.answers || b.questions.length)
+    lines.push("", "## " + t("studio.questions"), ...b.questions.map((q) => "- " + q), b.answers);
   for (const key of sections) {
     const p = b[key];
     if (!p.approved) continue;
-    const review = confirmed(b,d,key) ? "" : " · " + t("studio.review");
+    const review = confirmed(b, d, key) ? "" : " · " + t("studio.review");
     lines.push("", "## " + t("studio." + key) + " · v" + p.version + review, "", p.approved);
     if (p.approvedSpec) lines.push("", "```json", p.approvedSpec, "```");
   }
@@ -66,6 +144,10 @@ export function delivery(b: Book, d: draft) {
 // The final element holds the approved requirements at the time of review.
 export function reviewedRules(part: Part): string {
   if (!part.basis) return "";
-  const inputs = JSON.parse(part.basis) as string[];
-  return inputs[inputs.length - 1] || "";
+  try {
+    const inputs = JSON.parse(part.basis);
+    return Array.isArray(inputs) ? inputs[inputs.length - 1] || "" : "";
+  } catch {
+    return "";
+  }
 }

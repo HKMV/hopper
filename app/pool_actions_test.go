@@ -86,13 +86,19 @@ func checkPoolActions(t *testing.T, width int) {
 		if w < 208 {
 			t.Fatalf("narrow card: %v", w)
 		}
-		h := a.Find("id:item-1").Bounds().Size.Height
-		press("settings")
-		scroll("density-compact")
-		press("close-settings")
-		a.WaitUntil(time.Second, func() bool { return a.Find("id:item-1").Bounds().Size.Height < h })
 	}
+	h := a.Find("id:item-1").Bounds().Size.Height
+	press("settings")
+	press("settings-interaction")
+	scroll("density-compact")
+	press("close-settings")
+	a.WaitUntil(time.Second, func() bool { return a.Find("id:item-1").Bounds().Size.Height < h })
 	a.Screenshot(fmt.Sprintf("ux-board-%d", width))
+	press("settings")
+	press("settings-interaction")
+	scroll("density-comfortable")
+	press("close-settings")
+	a.WaitUntil(time.Second, func() bool { return a.Find("id:item-1").Bounds().Size.Height == h })
 	selectSection(a, 0)
 	wait("quick-text")
 }

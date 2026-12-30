@@ -1,3 +1,4 @@
+import { fadeOnChange } from "../shared/motion";
 import { Scroll, Text, View } from "nsgo";
 import { Button, Icon, IconButton, SidebarShell, TabShell } from "nsgo/ui";
 import { Button as NavItem } from "nsgo/base";
@@ -11,34 +12,39 @@ import { People } from "../features/People";
 
 const icons = ["inbox", "columns-3", "users", "chart-no-axes-column"];
 function Home({ s }: { s: State }) {
+  const opacity = fadeOnChange(s, () => `${s.tab()}/${s.span()}/${s.anchor()}`);
   return (
-    <If
-      when={s.tab() === 0}
-      else={
-        <Scroll class="flex-1" style={{ backgroundColor: s.colors().canvas }}>
-          <View
-            class="gap-4 pb-6 self-center"
-            style={{
-              width: "100%",
-              maxWidth: 1500,
-              paddingTop: s.phone() ? 14 : 24,
-              paddingHorizontal: s.phone() ? 12 : 26,
-            }}
-          >
-            <View class="gap-4">
-              <Timeline s={s} />
-              <If when={s.tab() === 3}><Report s={s} /></If>
-              <PeriodOverview s={s} />
-              <If when={s.tab() === 1} else={<People s={s} />}>
-                <Board s={s} />
-              </If>
+    <View class="flex-1" style={{ opacity }}>
+      <If
+        when={s.tab() === 0}
+        else={
+          <Scroll class="flex-1" style={{ backgroundColor: s.colors().canvas }}>
+            <View
+              class="gap-4 pb-6 self-center"
+              style={{
+                width: "100%",
+                maxWidth: 1500,
+                paddingTop: s.phone() ? 14 : 24,
+                paddingHorizontal: s.phone() ? 12 : 26,
+              }}
+            >
+              <View class="gap-4">
+                <Timeline s={s} />
+                <If when={s.tab() === 3}>
+                  <Report s={s} />
+                </If>
+                <PeriodOverview s={s} />
+                <If when={s.tab() === 1} else={<People s={s} />}>
+                  <Board s={s} />
+                </If>
+              </View>
             </View>
-          </View>
-        </Scroll>
-      }
-    >
-      <Pool s={s} />
-    </If>
+          </Scroll>
+        }
+      >
+        <Pool s={s} />
+      </If>
+    </View>
   );
 }
 

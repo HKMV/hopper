@@ -1,3 +1,4 @@
+import { animateDisclosure, fadeOnChange } from "../shared/motion";
 import { batch, computed, keyboardFrame, Scroll, signal, Text, View, type YNode } from "nsgo";
 import { Button, Icon, IconButton, Input, Select } from "nsgo/ui";
 import { t } from "nsgo/i18n";
@@ -27,6 +28,7 @@ export function Pool({ s }: { s: State }) {
     folded = signal<number[]>([]);
   const editing = signal<card[]>([]),
     updated = signal(0);
+  const feedback = fadeOnChange(s, updated, true);
   const rows = () => s.data().inbox || [];
   const byID = computed(() => new Map(rows().map((row) => [row.id, row])));
   const projects = computed(() => {
@@ -196,9 +198,10 @@ export function Pool({ s }: { s: State }) {
             size="small"
             variant="secondary"
             text={t(folded().includes(id) ? "inbox.expandChildren" : "inbox.collapseChildren")}
-            onPress={() =>
-              folded.update((ids) => (ids.includes(id) ? ids.filter((n) => n !== id) : [...ids, id]))
-            }
+            onPress={() => {
+              animateDisclosure(s);
+              folded.update((ids) => (ids.includes(id) ? ids.filter((n) => n !== id) : [...ids, id]));
+            }}
           />
         </If>
         <If when={narrow() && !!row() && !row()?.container && !row()?.done}>
@@ -271,6 +274,7 @@ export function Pool({ s }: { s: State }) {
               size="small"
               variant={filters() || activeFilters() ? "tinted" : "secondary"}
               onPress={() => {
+                animateDisclosure(s);
                 multi.set(false);
                 chosen.set([]);
                 filters.set(!filters());
@@ -283,6 +287,7 @@ export function Pool({ s }: { s: State }) {
               size="small"
               variant="outline"
               onPress={() => {
+                animateDisclosure(s);
                 multi.set(!multi());
                 filters.set(false);
                 chosen.set([]);
@@ -327,7 +332,7 @@ export function Pool({ s }: { s: State }) {
           </If>
         </If>
         <If when={!!updated()}>
-          <Text testID="assigned-count" style={{ color: c().accent, fontSize: 13 }}>
+          <Text testID="assigned-count" style={{ opacity: feedback, color: c().accent, fontSize: 13 }}>
             {t("inbox.updated", { count: updated() })}
           </Text>
         </If>

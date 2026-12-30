@@ -1,5 +1,5 @@
 import { Directory } from "./features/Directory";
-import { signal, mount, platform, windowSize, safeAreaInsets, Text, View } from "nsgo";
+import { computed, signal, mount, platform, untracked, windowSize, safeAreaInsets, Text, View } from "nsgo";
 import { Dialog, TitleBar } from "nsgo/base";
 import { Icon, setAdapt } from "nsgo/ui";
 import { t } from "nsgo/i18n";
@@ -25,16 +25,25 @@ function Content(props: { go: Workspace }) {
     c = s.colors,
     inset = safeAreaInsets();
   const popup = () => s.page() !== "home" && !s.data().failed;
+  // nsgo remounts the dialog subtree if its animation changes. Choose once
+  // per opening so changing motion preferences keeps the active form intact.
+  const dialogEffect = computed<"none" | "fade">(() => {
+    const page = s.page();
+    return untracked(() => (s.reduced() || (page === "edit" && s.instantEditor()) ? "none" : "fade"));
+  });
   const directory = () => s.page() === "project" || s.page() === "person";
   const settings = () => s.page() === "settings";
   const title = () =>
     t(s.page() === "project" ? "directory.projects" : s.page() === "person" ? "directory.people" : settings() ? "nav.settings" : s.capture() ? "capture.title" : s.selected() ? "editor.edit" : "editor.new");
-  const width = () =>
-    s.phone() ? windowSize().width : Math.min(windowSize().width - 48, settings() || directory() ? 684 : 1016);
+  const width = () => {
+    if (s.phone()) return windowSize().width;
+    const panel = settings() ? (s.aiSetup() ? 684 : 816) : directory() ? 684 : 1016;
+    return Math.min(windowSize().width - 48, panel);
+  };
   const height = () => {
     if (s.phone()) return windowSize().height;
     if (s.studio() || s.splitPage()) return Math.min(792, windowSize().height - 64);
-    const settingsHeight = s.aiSetup() ? 730 : 642;
+    const settingsHeight = s.aiSetup() ? 730 : 546;
     return Math.min(windowSize().height - 64, directory() ? 620 : settings() ? settingsHeight : 674);
   };
   return (
@@ -81,7 +90,7 @@ function Content(props: { go: Workspace }) {
       <If when={popup()}>
         <Dialog
           open
-          animation="none"
+          animation={dialogEffect()}
           testID={directory() ? "directory-dialog" : settings() ? "settings-dialog" : s.capture() ? "capture-dialog" : "editor-dialog"}
           accessibilityLabel={title()}
           onOpenChange={({ open, reason }) => {

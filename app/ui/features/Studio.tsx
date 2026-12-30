@@ -1,5 +1,8 @@
 import { Clipboard, cleanup, computed, signal, Scroll, Text, View } from "nsgo";
-import { Button, Input, Switch, Tabs } from "nsgo/ui";
+import { Button as Stage } from "nsgo/base";
+import { fadeOnChange } from "../shared/motion";
+import { StudioHistory } from "./StudioHistory";
+import { Button, Input, Switch } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { draft, requestData, suggestedField } from "hopper/native";
 import type { State } from "../state";
@@ -7,15 +10,22 @@ import { PanelHeader } from "../shared/PanelHeader";
 import { Note } from "../shared/Typography";
 import { AISettings } from "./AISettings";
 import { DesignPreview } from "./DesignPreview";
-import { reviewedRules, baseline, confirmed, delivery, readBook, sections, type Book, type Part, type Section } from "./design";
+import { revisionsOf, type Revision, reviewedRules, baseline, confirmed, delivery, readBook, sections, type Book, type Part, type Section } from "./design";
 
-export function Studio(p: { save: () => void; s: State; draft: () => draft; setDraft: (d: draft) => void }) {
+export function Studio(p: {
+  back: { request: (()=>void)|undefined };
+  section: { ():Section; set(value:Section):void };
+  staged: number;
+  save: () => void; s: State; draft: () => draft; setDraft: (d: draft) => void }) {
   const s = p.s, c = s.colors;
   const book = signal(readBook({ ...p.draft(), text: s.capture()?.text || p.draft().text }));
-  const kind = signal<Section>("requirements");
+  const kind = p.section;
+  const showHistory = signal(false);
+  const opacity = fadeOnChange(s, () => `${kind()}/${showHistory()}`);
+  const restoring = signal<Revision | null>(null);
   const part = computed(() => book()[kind()]);
   const config = signal(s.go.aiSettings());
-  const includeDirectory = signal(false), contextOpen = signal(false), compare = signal(false);
+  const includeDirectory = signal(false), contextOpen = signal(false);
   const error = signal(""), copied = signal(false), busy = signal(false);
   const pending = signal<requestData | null>(null);
   const wide = () => !s.phone() && kind() !== "ui";
@@ -29,6 +39,13 @@ export function Studio(p: { save: () => void; s: State; draft: () => draft; setD
     if (doc.basis && doc.basis !== baseline(book(),p.draft(),key)) return "review";
     return doc.body || doc.candidate ? "draft" : "empty";
   };
+  const next = computed(() => {
+    if (!baseReady()) return "requirements";
+    return sections.find(key => status(key)==="review") || sections.find(key => !confirmed(book(),p.draft(),key));
+  });
+  const canSplit = () => !p.draft().parentID && !p.draft().finished && (isApproved() || !!p.staged);
+  const canPlan = () => !p.draft().container && !p.draft().finished && !p.staged && isApproved();
+  const disabled = () => busy() || !!pending();
   let sequence = 0;
   function stop() {
     sequence++;
@@ -37,7 +54,11 @@ export function Studio(p: { save: () => void; s: State; draft: () => draft; setD
     pending.set(null);
   }
   cleanup(stop);
+  p.back.request = back;
+  cleanup(()=>{ p.back.request=undefined; });
   function back() {
+    if (restoring()) { restoring.set(null); return; }
+    if (showHistory()) { showHistory.set(false); return; }
     stop();
     s.studio.set(false);
   }
@@ -56,7 +77,6 @@ export function Studio(p: { save: () => void; s: State; draft: () => draft; setD
     if (busy()) return;
     pending.set(null);
     error.set("");
-    compare.set(false);
     editingSpec.set(false);
     kind.set(key);
   }
@@ -75,6 +95,8 @@ export function Studio(p: { save: () => void; s: State; draft: () => draft; setD
       directory: kind() === "requirements" && includeDirectory() });
     error.set("");
   }
+  // Keep local revisions out of the request bridge as well as the prompt.
+  const requestDraft = () => ({ ...p.draft(), design: "" });
   async function generate() {
     const request = pending();
     if (!request || busy()) return;
@@ -82,12 +104,11 @@ export function Studio(p: { save: () => void; s: State; draft: () => draft; setD
     busy.set(true);
     error.set("");
     try {
-      const response = await s.go.generateDesign(p.draft(),request);
+      const response = await s.go.generateDesign(requestDraft(),request);
       if (sequence !== token) return;
       if (response.error || !response.body) { error.set(response.error || "ai.invalid"); return; }
       patch({ candidate: response });
       pending.set(null);
-      compare.set(false);
     } catch {
       if (sequence === token) error.set("ai.connection");
     } finally {
@@ -109,16 +130,30 @@ export function Studio(p: { save: () => void; s: State; draft: () => draft; setD
     if (!next?.body) return;
     const previous = part();
     const revised = { ...previous, body: next.body, spec: next.spec || "", candidate: undefined,
-      basis: baseline(book(), p.draft(),kind()), instruction: "" };
+      basis: previous.approved ? previous.basis : baseline(book(), p.draft(),kind()), instruction: "" };
     if (kind() === "requirements" && !wide()) showSource.set(true);
     if (kind() === "requirements") update({ requirements: revised, questions: next.questions || [], fields: next.fields || [] });
     else update({ [kind()]: revised });
   }
   function approve() {
-    if (!validSpec() || !canDesign() || !part().body.trim()) return;
-    patch({ approved: part().body, approvedSpec: part().spec, version: part().version + 1,
+    if (!validSpec() || !canDesign() || !part().body.trim() || isApproved() || disabled() || part().candidate) return;
+    patch({ history: revisionsOf(part()), restoredFrom: undefined, undo:undefined,
+      requirementsVersion:kind()==="requirements"?undefined:book().requirements.version,
+      approved: part().body, approvedSpec: part().spec, version: part().version + 1,
       basis: baseline(book(), p.draft(),kind()) });
-    compare.set(false);
+  }
+  function restore() {
+    const selected = restoring();
+    if (!selected || disabled() || part().candidate || part().undo) return;
+    const {body,spec} = part();
+    patch({body:selected.body, spec:selected.spec, restoredFrom:selected.version, undo:{body,spec}});
+    restoring.set(null);
+    showHistory.set(false);
+  }
+  function undo() {
+    const before = part().undo;
+    if (!before || disabled()) return;
+    patch({body:before.body,spec:before.spec, restoredFrom:undefined, undo:undefined});
   }
   const names: Record<string, keyof draft> = {
     title: "headline", project: "project", module: "module", owner: "owner", days: "days", plan: "plan",
@@ -186,8 +221,11 @@ export function Studio(p: { save: () => void; s: State; draft: () => draft; setD
       <View class="gap-3" style={{padding:s.phone()?14:20}}>
         <View class="flex-row items-center gap-2">
           <Text class="flex-1" style={{fontSize:16,fontWeight:600,color:c().text}}>{t("studio."+kind())}</Text>
+          <If when={!!part().approved}>
+            <Button testID="studio-history" variant="outline" size="small" disabled={disabled()} text={t("studioFlow.history")+" · v"+part().version} onPress={()=>showHistory.set(true)}/>
+          </If>
           <View class="rounded-lg px-2 py-1" style={{backgroundColor:c().tint}}>
-            <Text style={{color:status(kind())==="review"?c().warn:c().accent,fontSize:12}}>{t("studio."+status(kind())) + (part().version ? " · v"+part().version : "")}</Text>
+            <Text style={{color:status(kind())==="review"?c().warn:c().accent,fontSize:12}}>{t("studio."+status(kind()))}</Text>
           </View>
         </View>
         <If when={!canDesign()}>
@@ -213,15 +251,11 @@ export function Studio(p: { save: () => void; s: State; draft: () => draft; setD
             </View>
           </View>
         </If>
-        <If when={part().approved && (part().approved !== part().body || part().approvedSpec !== part().spec)}>
-          <Button variant="outline" size="small" text={t("studio.compare")} onPress={() => compare.set(!compare())} />
-          <If when={compare()}>
-            <Note s={s} text={part().approved} />
-            <If when={!!part().approvedSpec && part().spec !== part().approvedSpec}>
-              <DesignPreview s={s} spec={part().approvedSpec} />
-            </If>
-            <Button variant="secondary" text={t("studio.restore")} onPress={() => patch({body:part().approved,spec:part().approvedSpec})} />
-          </If>
+        <If when={!!part().undo}>
+          <View class="gap-2 rounded-lg p-3" style={{backgroundColor:c().tint}}>
+            <Note s={s} text={t("studioFlow.restored",{version:part().restoredFrom || 0})} />
+            <Button testID="studio-undo" disabled={disabled()} variant="outline" size="small" text={t("advice.undo")} onPress={undo} />
+          </View>
         </If>
         {area("body",() => part().body, (body) => patch({body}),s.phone()?156:228)}
         <If when={kind() === "ui" && !part().candidate}>
@@ -265,14 +299,36 @@ export function Studio(p: { save: () => void; s: State; draft: () => draft; setD
     );
   }
   const inspecting=signal(false);
-  const payload=() => pending() ? s.go.designPayload(p.draft(),pending()!) : "";
+  const payload=() => pending() ? s.go.designPayload(requestDraft(),pending()!) : "";
   const layout = () => <View class="flex-1">
     <PanelHeader s={s} title={t("studio.title")} onClose={back} />
     <View class="gap-2" style={{paddingHorizontal:s.phone()?12:20,paddingVertical:10,borderBottomWidth:1,borderColor:c().line,backgroundColor:c().surface}}>
-      <Tabs variant="segmented" size="small" accessibilityLabel={t("studio.title")} options={sections.map(value => ({value,label:t("studio."+value),testID:"studio-"+value}))} value={kind()} onChange={({value}) => select(value as Section)} />
-      <If when={!p.draft().parentID && !p.draft().finished && isApproved()}>
-        <View class="flex-row justify-end">
-          <Button size="small" testID="studio-split" variant="tinted" disabled={busy()} text={t("split.convert") + " · " + t("studio." + kind())} onPress={() => {stop();s.splitPage.set(kind());}} />
+      <View class="flex-row gap-1">
+        <Each of={sections.slice()} key="index">{key=>(
+          <Stage class="flex-1 min-w-0 items-center justify-center gap-1 rounded-lg active:opacity-70"
+            testID={"studio-"+key()} selected={kind()===key()} disabled={busy()} onPress={()=>select(key())}
+            accessibilityLabel={t("studio."+key())+" · "+t("studio."+status(key()))}
+            style={{minHeight:54,backgroundColor:kind()===key()?c().tint:c().canvas}}>
+            <Text style={{fontSize:14,fontWeight:600,color:kind()===key()?c().accent:c().text}}>{t("studio."+key())}</Text>
+            <Text testID={"studio-status-"+key()} style={{fontSize:11,color:status(key())==="review"?c().warn:status(key())==="confirmed"?c().accent:c().muted}}>
+              {t(status(key())==="review"?"studioFlow.recheck":status(key())==="empty"?"studioFlow.empty":"studio."+status(key()))}
+            </Text>
+          </Stage>
+        )}</Each>
+      </View>
+      <If when={isApproved() || !!p.staged} else={
+        <Note s={s} text={t(!canDesign()?"ai.baseline":status(kind())==="review"?"studioFlow.review":kind()==="requirements" && !part().body?"studioFlow.first":"studioFlow.check")} />
+      }>
+        <View class="flex-row flex-wrap items-center gap-1">
+          <If when={!!next() && next() !== kind()} else={<If when={!next() && (!s.phone() || (!canSplit() && !canPlan()))}><Note s={s} text={t("studioFlow.ready")}/></If>}>
+            <Button testID="studio-next" size="small" variant="tinted" disabled={disabled()} text={t("studioFlow.next",{stage:t("studio."+(next() || "requirements"))})} onPress={()=>select(next() || "requirements")} />
+          </If>
+          <If when={canSplit()}>
+            <Button size="small" testID="studio-split" variant="outline" disabled={disabled()} text={p.staged?t("studioFlow.staged",{count:p.staged}):t("studioFlow.split")} onPress={()=>{stop();s.splitPage.set(isApproved()?kind():"raw");}} />
+          </If>
+          <If when={canPlan()}>
+            <Button size="small" testID="studio-plan" variant="outline" disabled={disabled()} text={t("studioFlow.plan")} onPress={()=>{stop();s.planning.set(true);}} />
+          </If>
         </View>
       </If>
     </View>
@@ -291,7 +347,7 @@ export function Studio(p: { save: () => void; s: State; draft: () => draft; setD
       </View>
     </If>
     <View class="gap-2" style={{borderTopWidth:1,borderColor:c().line,padding:s.phone()?10:16,backgroundColor:c().surface}}>
-      <Note s={s} text={t("studio.saveHint")} />
+      <Note s={s} text={t(canPlan()?"studioFlow.planHint":"studio.saveHint")} />
       <View class="flex-row flex-wrap items-center gap-2">
         <Button testID="studio-copy" size="small" variant="outline" disabled={!book().requirements.approved} text={t(copied()?"studio.copied":"studio.export")} onPress={copy} />
         <View class="flex-1" />
@@ -301,9 +357,19 @@ export function Studio(p: { save: () => void; s: State; draft: () => draft; setD
     </View>
   </View>;
   const showSource=signal(false);
-  return (
-    <If when={s.aiSetup()} else={layout()}>
-      <AISettings s={s} close={() => { s.aiSetup.set(false); config.set(s.go.aiSettings()); }} />
+  if (book().unreadable) return <View class="flex-1 gap-3">
+    <PanelHeader s={s} title={t("studio.title")} onClose={back} />
+    <View class="p-4 gap-3"><Note s={s} text={t("studioFlow.unreadable")} />
+    <Button testID="studio-back" text={t("studio.back")} onPress={back}/></View>
+  </View>;
+  // Keep this switch on the root view so both branches mount on navigation.
+  return <View class="flex-1" style={{opacity}}>
+    <If when={showHistory()} else={
+      <If when={s.aiSetup()} else={layout()}>
+        <AISettings s={s} close={() => { s.aiSetup.set(false); config.set(s.go.aiSettings()); }} />
+      </If>
+    }>
+      <StudioHistory s={s} part={part()} section={kind()} close={back} select={(item)=>restoring.set(item)} confirming={restoring()} apply={restore}/>
     </If>
-  );
+  </View>;
 }
