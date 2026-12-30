@@ -1,35 +1,42 @@
-// Package workspace binds the persisted Hopper workspace to TSX.
+// Package workspace binds Hopper features to the shared TSX workspace.
 package workspace
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
-	"sync"
+	"database/sql"
 
+	"github.com/HKMV/hopper/internal/assistant"
 	"github.com/HKMV/hopper/internal/brand"
-
+	"github.com/HKMV/hopper/internal/workspace/backup"
+	"github.com/HKMV/hopper/internal/workspace/capture"
+	"github.com/HKMV/hopper/internal/workspace/dispatch"
+	"github.com/HKMV/hopper/internal/workspace/history"
+	"github.com/HKMV/hopper/internal/workspace/reports"
+	"github.com/HKMV/hopper/internal/workspace/store"
+	"github.com/HKMV/hopper/internal/workspace/studio"
+	"github.com/HKMV/hopper/internal/workspace/tasks"
+	"github.com/HKMV/hopper/internal/workspace/views"
 	"github.com/nsgo-dev/nsgo-tsx/pkg/tsx"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
-type preferences struct {
-	Theme, Language, Mode, Logo string
-	NoShortcut                  bool
-}
+type preferences store.Preferences
 
-// Workspace owns the persisted task list and display preferences for one app scope.
+// Workspace exposes the feature methods as one native class per application scope.
 type Workspace struct {
-	backups        localBackups
-	restore        *restorePlan // protected by writer
-	requests       aiRequests
-	updateIcon     func(string)
-	capture        *capture
-	secrets        core.Secrets
-	scope          *core.Scope
-	writer         sync.Mutex
-	undoAssignment *assignmentSnapshot
-	*database
+	*tasks.Tasks
+	*views.Views
+	*dispatch.Assignments
+	*backup.Backups
+	*reports.Reports
+	*studio.Studio
+	history.History
+	*capture.Hotkey
+	// Preserve the existing native method set without exporting Session write helpers.
+	*sql.DB
+	db         *store.Session
+	scope      *core.Scope
+	updateIcon func(string)
 }
 
 func init() {
@@ -37,13 +44,26 @@ func init() {
 }
 
 func openWorkspace(cx *core.Scope) *Workspace {
-	w := &Workspace{backups: newLocalBackups(cx), updateIcon: brand.Bind(cx), capture: newCapture(cx), scope: cx, secrets: cx.Secrets()}
+	db := new(store.Session)
+	requests := new(assistant.Requests)
+	w := &Workspace{
+		db:          db,
+		scope:       cx,
+		updateIcon:  brand.Bind(cx),
+		Tasks:       tasks.New(db, requests),
+		Views:       views.New(db),
+		Assignments: dispatch.New(db),
+		Backups:     backup.New(db, backup.NewLocal(cx)),
+		Reports:     reports.New(db, requests),
+		Studio:      studio.New(db, requests, cx.DataDir(), cx.Secrets()),
+		Hotkey:      capture.New(cx, db),
+	}
 	cx.Cleanup(func() {
 		w.CancelAI()
-		w.writer.Lock()
-		defer w.writer.Unlock()
-		if w.database != nil && w.DB != nil {
-			w.DB.Close()
+		db.Writer.Lock()
+		defer db.Writer.Unlock()
+		if db.DB != nil {
+			db.Close()
 		}
 	})
 	return w
@@ -51,57 +71,28 @@ func openWorkspace(cx *core.Scope) *Workspace {
 
 // Load and all durable writes must run outside synchronous JavaScript callbacks.
 func (w *Workspace) Load(_ context.Context) bool {
-	w.writer.Lock()
-	defer w.writer.Unlock()
-	db, err := openDatabase(w.scope)
+	w.db.Writer.Lock()
+	defer w.db.Writer.Unlock()
+	err := w.db.Open(w.scope, func(p store.ModelPreferences) store.ModelPreferences { return studio.Credentials(w.Studio, p) })
 	if err != nil {
-		db = &database{err: err}
+		return false
 	}
-	w.database = db
-	if err == nil {
-		w.loadKey()
-	}
-	if err == nil {
-		w.updateIcon(db.prefs.Logo)
-	}
-	return err == nil
+	w.DB = w.db.DB
+	w.updateIcon(w.Preferences().Logo)
+	return true
 }
 
-func (w *Workspace) ApplyShortcut() { w.capture.enable(!w.Preferences().NoShortcut) }
-
-func (w *Workspace) Preferences() preferences { w.mu.RLock(); defer w.mu.RUnlock(); return w.prefs }
+func (w *Workspace) Preferences() preferences { return preferences(w.db.Snapshot().Prefs) }
 
 func (w *Workspace) Configure(_ context.Context, p preferences) bool {
-	w.writer.Lock()
-	defer w.writer.Unlock()
+	w.db.Writer.Lock()
+	defer w.db.Writer.Unlock()
 	previous := w.Preferences().Logo
-	if w.savePreferences(p) != nil {
+	if w.db.SavePreferences(store.Preferences(p)) != nil {
 		return false
 	}
 	if previous != p.Logo {
 		w.updateIcon(p.Logo)
 	}
 	return true
-}
-
-// Version 1 stored a task array. Version 2 added independent projects and people.
-// Import existing module names without losing entries that have no tasks yet.
-func migrateTasks(version int, data json.RawMessage) (json.RawMessage, error) {
-	var r records
-	var target any
-	switch version {
-	case 1:
-		target = &r.Tasks
-	case 2:
-		target = &r
-	default:
-		return nil, fmt.Errorf("unsupported task version %d", version)
-	}
-	if err := json.Unmarshal(data, target); err != nil {
-		return nil, err
-	}
-	for _, task := range r.Tasks {
-		r.remember(task)
-	}
-	return json.Marshal(r)
 }

@@ -1,5 +1,5 @@
 import { signal, Storage } from "nsgo";
-import type { State } from "../state";
+import type { State } from "../state/workspace";
 
 // Local to this device. Avoid applying a stale read if the user picked a new
 // view before storage finished loading. Serialize across navigation remounts.

@@ -124,7 +124,38 @@ go tool nsgo test -target windows ./app
 go tool nsgo build -target windows_x64,android_arm64 ./app
 ```
 
-打包配置见 `app/` 下的 nsgo 配置文件。Android 构建需准备相应 SDK 和 NDK。桌面和移动端共用 `app/ui/` 页面，`app/ui/locales/` 按功能维护两种语言。`internal/selection/` 负责 Windows 系统选区和程序名，`internal/workspace/` 负责界面绑定和持久化，`internal/planner/` 负责业务规则。
+界面测试统一从 `app/app_test.go` 进入。运行单项测试时仍可按原名称筛选，例如 `go tool nsgo test -run '^TestPoolSavedViewAndScroll$' ./app`。Go 业务单元测试与被测源码放在同一目录。
+
+打包配置见 `app/nsgo.yaml`。Android 构建需准备相应 SDK 和 NDK。
+
+### 项目结构
+
+桌面、手机、平板和 Web 共用一套 TSX 页面。界面入口是 `app/ui/App.tsx`，原生能力通过 `hopper/native` 的 `Workspace` 调用。
+
+| 目录 | 职责 |
+| --- | --- |
+| `app/` | nsgo 应用配置与资源，`main.go` 启动应用并声明嵌入资源，`app_test.go` 提供界面测试入口 |
+| `app/ui/shell/` | 窗口、导航和全局查找 |
+| `app/ui/state/` | 跨页面状态、快捷键、响应式布局与本机偏好 |
+| `app/ui/features/` | 需求池 `pool`、看板 `board`、人员负荷 `people`、报告 `reports`、需求编辑 `editor`、设计工作台 `studio`、项目与人员维护 `directory`、设置 `settings` |
+| `app/ui/shared/` | 通用操作区与样式、弹窗 `dialogs`、任务组件 `tasks`、排期组件 `schedule` |
+| `app/ui/locales/` | 按功能分组的简体中文和英文 YAML 资源 |
+| `internal/embed/`、`internal/icons/` | 按构建模式选择嵌入资源、注册界面图标 |
+| `internal/uitest/` | 界面测试实现按功能归类，`shell` 覆盖窗口和通用交互，`workflow` 覆盖跨页流程 |
+| `internal/workspace/` | `workspace.go` 组装功能、注册 TSX 接口并管理生命周期，`theme.go` 应用原生主题 |
+| `internal/workspace/tasks/` | 需求编辑、拆分、查重、搜索及项目和人员维护 |
+| `internal/workspace/views/` | 任务卡、页面快照、日历和排期矩阵 |
+| `internal/workspace/dispatch/` | 批量分派、看板移动、撤销、负荷预览和排期推荐 |
+| `internal/workspace/capture/` | 全局快捷键、选区采集和草稿保护 |
+| `internal/workspace/studio/`、`internal/workspace/history/` | 模型设置与设计提案、设计版本对比和报告草稿合并 |
+| `internal/workspace/reports/` | 周月年报、AI 摘要、快照变更、Markdown 和 Excel 导出 |
+| `internal/workspace/backup/` | 本机与 WebDAV 备份、差异预览、自动备份与恢复 |
+| `internal/workspace/store/` | 共享会话、SQLite 事务与迁移、IndexedDB 镜像及目录数据 |
+| `internal/workspace/testdb/` | 各功能测试共用的临时 SQLite 数据库 |
+| `internal/planner/` | 排期、人员负荷、报表计算和需求相似度 |
+| `internal/assistant/`、`internal/selection/`、`internal/brand/` | 模型接口、系统选区采集和品牌资源 |
+| `internal/xlsx/` | Excel 工作簿编码 |
+| `scripts/`、`doc/` | 构建与安装脚本、设计规范和原型 |
 
 ### 小体积构建
 

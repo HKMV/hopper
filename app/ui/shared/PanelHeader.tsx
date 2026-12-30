@@ -1,7 +1,7 @@
 import { Text, View } from "nsgo";
 import { Button, Icon, IconButton } from "nsgo/ui";
 import { t } from "nsgo/i18n";
-import type { State } from "../state";
+import type { State } from "../state/workspace";
 import { PageHeader } from "./PageHeader";
 import { actionStyle } from "./controls";
 

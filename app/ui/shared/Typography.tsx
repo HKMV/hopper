@@ -2,7 +2,7 @@ import { signal, Text, View } from "nsgo";
 import { IconButton } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { actionStyle } from "./controls";
-import { type State } from "../state";
+import { type State } from "../state/workspace";
 
 export function Heading(p: { s: State; title: string }) {
   return (

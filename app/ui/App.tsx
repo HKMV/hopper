@@ -1,17 +1,17 @@
-import { Finder } from "./features/Finder";
-import { watchBackups } from "./features/Backup";
-import { Directory } from "./features/Directory";
+import { Finder } from "./shell/Finder";
+import { watchBackups } from "./features/settings/backupSchedule";
+import { Directory } from "./features/directory/Directory";
 import { effect, signal, mount, platform, safeAreaInsets, Text, View } from "nsgo";
-import { PageDialog } from "./shared/PageDialog";
+import { PageDialog } from "./shared/dialogs/PageDialog";
 import { TitleBar } from "nsgo/base";
 import { Icon, setAdapt, Toasts } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { Workspace } from "hopper/native";
-import { createState } from "./state";
+import { createState } from "./state/workspace";
 import { Note, Heading } from "./shared/Typography";
 import { Desktop, Compact } from "./shell/Workspace";
-import { Editor } from "./features/Editor";
-import { Settings } from "./features/Settings";
+import { Editor } from "./features/editor/Editor";
+import { Settings } from "./features/settings/Settings";
 
 const desktop = platform.os === "windows" || platform.os === "macos" || platform.os === "linux";
 

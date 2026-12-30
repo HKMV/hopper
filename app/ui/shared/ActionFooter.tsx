@@ -1,6 +1,6 @@
 import { View } from "nsgo";
 import { Button, type ButtonVariant } from "nsgo/ui";
-import type { State } from "../state";
+import type { State } from "../state/workspace";
 import { actionStyle } from "./controls";
 
 export const touchAction = { height: 48, borderRadius: 12 };

@@ -1,4 +1,4 @@
-import type { State } from "../state";
+import type { State } from "../state/workspace";
 
 // Explicit heights keep nsgo's phone, tablet and narrow-window forms aligned.
 const desktop = { height: 36, minWidth: 40, borderRadius: 9 };

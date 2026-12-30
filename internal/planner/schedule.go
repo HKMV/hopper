@@ -1,6 +1,9 @@
 package planner
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 // A scheduled item belongs to one planning period. Reports use the actual completion day.
 func InPeriod(all []Task, p Period, report bool) []Task {
@@ -52,3 +55,6 @@ func BoardTasks(all []Task, p Period) []Task {
 	}
 	return list
 }
+
+// DisplayLoad rounds fractional workdays for the matrix and assignment review.
+func DisplayLoad(days float64) string { return Days(math.Round(days*100) / 100) }

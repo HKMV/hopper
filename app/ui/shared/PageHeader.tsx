@@ -1,7 +1,7 @@
 import { Text, View } from "nsgo";
 import { Button, IconButton } from "nsgo/ui";
 import { t } from "nsgo/i18n";
-import type { State } from "../state";
+import type { State } from "../state/workspace";
 import type { Action } from "./ActionFooter";
 
 // NavHeader's title follows its leading content. Equal side slots keep the

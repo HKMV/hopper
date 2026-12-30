@@ -49,7 +49,11 @@ func TestDynamicFallback(t *testing.T) {
 }
 
 func TestRegistrationSelection(t *testing.T) {
-	info, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/nsgo-dev/nsgo-tsx").Output()
+	// Always start from the complete module declared in go.mod. A compact
+	// go.work replaces it with a copy that already lacks optional components.
+	cmd := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/nsgo-dev/nsgo-tsx")
+	cmd.Env = append(os.Environ(), "GOWORK=off")
+	info, err := cmd.Output()
 	if err != nil {
 		t.Fatal(err)
 	}

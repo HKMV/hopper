@@ -3,12 +3,12 @@ import { Scroll, Text, View, safeAreaInsets, keyboardFrame, signal, effect, type
 import { Button, Icon, IconButton, SidebarShell } from "nsgo/ui";
 import { Button as NavItem } from "nsgo/base";
 import { t } from "nsgo/i18n";
-import { tabs, type State } from "../state";
-import { Report } from "../features/Report";
-import { Timeline, PeriodOverview } from "../shared/Timeline";
-import { Pool } from "../features/Pool";
-import { Board } from "../features/Board";
-import { People } from "../features/People";
+import { tabs, type State } from "../state/workspace";
+import { Report } from "../features/reports/Report";
+import { Timeline, PeriodOverview } from "../shared/schedule/Timeline";
+import { Pool } from "../features/pool/Pool";
+import { Board } from "../features/board/Board";
+import { People } from "../features/people/People";
 import { actionStyle } from "../shared/controls";
 
 const icons = ["inbox", "columns-3", "users", "chart-no-axes-column"];

@@ -1,407 +1,123 @@
 package main
 
 import (
-	"fmt"
 	"testing"
-	"time"
 
-	"github.com/HKMV/hopper/internal/planner"
-	"github.com/nsgo-dev/nsgo/core"
+	"github.com/HKMV/hopper/internal/uitest/board"
+	"github.com/HKMV/hopper/internal/uitest/directory"
+	"github.com/HKMV/hopper/internal/uitest/editor"
+	"github.com/HKMV/hopper/internal/uitest/people"
+	"github.com/HKMV/hopper/internal/uitest/pool"
+	"github.com/HKMV/hopper/internal/uitest/reports"
+	"github.com/HKMV/hopper/internal/uitest/settings"
+	"github.com/HKMV/hopper/internal/uitest/shell"
+	"github.com/HKMV/hopper/internal/uitest/studio"
+	"github.com/HKMV/hopper/internal/uitest/workflow"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
 
+// nsgo discovers top-level tests in this package and runs each target in
+// its own host. Keep the public names here so -run works on every backend.
 func TestMain(m *testing.M) { nsgotest.Main(m) }
 
-// The center command opens a short form on narrow screens. Tests of advanced
-// editing explicitly follow the same transition as the user.
-func expandNew(a *nsgotest.App) {
-	a.WaitFor("id:text", 3*time.Second)
-	if a.Exists("id:editor-expand") {
-		a.Advance(350 * time.Millisecond)
-		a.Press("id:editor-expand")
-		a.WaitUntil(3*time.Second, func() bool { return !a.Exists("id:editor-expand") && a.Exists("id:open-studio") })
-	}
+// workflow
+func TestWorkflow(t *testing.T)                     { workflow.Lifecycle(t, App) }
+func TestPhone(t *testing.T)                        { workflow.Phone(t, App) }
+func TestRequestSearchAndPickerReturn(t *testing.T) { workflow.RequestSearchAndPickerReturn(t, App) }
+func TestWorkspaceFinderAndInlineEdit(t *testing.T) { workflow.WorkspaceFinderAndInlineEdit(t, App) }
+func TestTabletTimelineAndSettingsLookup(t *testing.T) {
+	workflow.TabletTimelineAndSettingsLookup(t, App)
 }
+func TestPickerNewAndFilterUndo(t *testing.T) { workflow.PickerNewAndFilterUndo(t, App) }
+func TestWorkflowFooter(t *testing.T)         { workflow.Footer(t, App) }
 
-func selectSection(a *nsgotest.App, index int) {
-	a.Press(fmt.Sprintf("id:nav-%d", index))
-}
+// shell
+func TestWindowShell(t *testing.T)          { shell.Window(t, App) }
+func TestAdaptiveNavigation(t *testing.T)   { shell.AdaptiveNavigation(t, App) }
+func TestCompactActionLayout(t *testing.T)  { shell.CompactActionLayout(t, App) }
+func TestMobileActions(t *testing.T)        { shell.MobileActions(t, App) }
+func TestPanelDismissal(t *testing.T)       { shell.PanelDismissal(t, App) }
+func TestAccessiblePanel(t *testing.T)      { shell.AccessiblePanel(t, App) }
+func TestControlTargets(t *testing.T)       { shell.ControlTargets(t, App, 1180) }
+func TestControlTargetsTablet(t *testing.T) { shell.ControlTargets(t, App, 1024) }
+func TestControlTargetsPhone(t *testing.T)  { shell.ControlTargets(t, App, 320) }
 
-func checkTimelineAlignment(t *testing.T, a *nsgotest.App) {
-	t.Helper()
-	today := a.Find("id:today").Bounds()
-	y := today.Origin.Y + today.Size.Height/2
-	for i := 0; i < 3; i++ {
-		span := a.Find(fmt.Sprintf("id:span-%d", i)).Bounds()
-		if delta := span.Origin.Y + span.Size.Height/2 - y; delta < -1 || delta > 1 {
-			t.Errorf("span-%d center offset from today: %v (%+v, %+v)", i, delta, today, span)
-		}
-	}
-}
+// pool
+func TestPoolActions(t *testing.T)            { pool.Actions(t, App, 820) }
+func TestPoolActionsPhone(t *testing.T)       { pool.Actions(t, App, 320) }
+func TestTabletPoolActions(t *testing.T)      { pool.TabletActions(t, App) }
+func TestAssignmentLoadPhone(t *testing.T)    { pool.AssignmentLoadPhone(t, App) }
+func TestAssignmentBatchReview(t *testing.T)  { pool.AssignmentBatchReview(t, App) }
+func TestAssignmentNavigation(t *testing.T)   { pool.AssignmentNavigation(t, App) }
+func TestPoolContinuityPhone(t *testing.T)    { pool.ContinuityPhone(t, App) }
+func TestPoolSavedViewAndScroll(t *testing.T) { pool.SavedViewAndScroll(t, App) }
 
-func TestWorkflow(t *testing.T) {
-	for _, width := range []int{1180, 390, 320, 820} {
-		t.Run(fmt.Sprint(width), func(t *testing.T) {
-			env := core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "zh-CN"}
-			if width < 820 {
-				env.OS = core.OSAndroid
-				env.Idiom = core.IdiomPhone
-			}
-			a := nsgotest.Start(t, App, nsgotest.Size(core.Points(width), 780), nsgotest.Environment(env))
-			a.WaitFor("id:new", 3*time.Second)
-			a.Resize(core.Points(width), 780)
-			a.Press("id:new")
-			expandNew(a)
-			a.WaitFor("id:editor-dialog", time.Second)
-			a.Screenshot("create-" + fmt.Sprint(width))
-			a.Press("id:save")
-			if !a.Exists("id:text") {
-				t.Fatal("empty text saved")
-			}
-			a.Type("id:text", "补齐扫码记录")
-			a.Type("id:source", "DingTalk")
-			a.Type("id:project", "制造")
-			a.Type("id:module", "追溯")
-			a.Press("id:later-week")
-			a.Press("id:clear-week")
-			a.Press("id:save")
-			a.WaitFor("id:item-1", time.Second)
-			a.Press("id:item-1")
-			if width >= 820 {
-				a.Press("id:assign")
-			}
-			a.WaitFor("id:editor-dialog >> text:DingTalk", time.Second)
-			a.Screenshot("assign-" + fmt.Sprint(width))
-			a.Type("id:owner", "林川")
-			a.Type("id:days", "0.5")
-			a.Press("id:this-week")
-			a.Press("id:save")
-			a.WaitUntil(time.Second, func() bool { return !a.Exists("id:editor-dialog") })
-			a.WaitFor("id:item-1 >> text:DingTalk", time.Second)
-			a.Screenshot("board-" + fmt.Sprint(width))
-			if width < 820 {
-				a.Press("id:lane-0")
-				a.WaitUntil(time.Second, func() bool { return !a.Exists("id:item-1") })
-				a.Press("id:lane-1")
-				a.WaitFor("id:item-1", time.Second)
-			}
-			a.Press("id:settings")
-			a.WaitFor("id:settings-dialog", time.Second)
-			a.Screenshot("settings-" + fmt.Sprint(width))
-			if width < 820 {
-				a.Press("id:settings-appearance")
-			}
-			for _, key := range []string{"indigo", "violet", "graphite", "coral"} {
-				a.Press("id:logo-" + key)
-				a.WaitUntil(time.Second, func() bool { return a.Find("id:logo-" + key).Props.Selected })
-			}
-			a.Press("id:lang-en")
-			a.WaitFor("text:Appearance", time.Second)
-			a.Press("id:theme-indigo")
-			a.Press("id:mode-dark")
-			// Check the actual native button face, not just the settings value.
-			a.WaitUntil(2*time.Second, func() bool { return a.Find("id:new").Children[0].Style.Background == core.RGB(0xb6b1ff) })
-			if width == 1180 || width == 320 {
-				a.Screenshot("settings-dark-" + fmt.Sprint(width))
-			}
-			if width < 820 {
-				a.Press("id:settings-back")
-			}
-			a.Press("id:close-settings")
-			a.WaitFor("id:item-1", time.Second)
-			a.Screenshot("indigo-" + fmt.Sprint(width))
-			a.Press("id:settings")
-			if width < 820 {
-				a.Press("id:settings-appearance")
-			}
-			a.WaitFor("text:Appearance", time.Second)
-			a.WaitUntil(time.Second, func() bool { return a.Find("id:logo-coral").Props.Selected })
-			a.Press("id:lang-zh")
-			a.WaitFor("text:外观", time.Second)
-			a.Press("id:logo-teal")
-			a.WaitUntil(time.Second, func() bool { return a.Find("id:logo-teal").Props.Selected })
-			a.Press("id:theme-teal")
-			a.WaitUntil(2*time.Second, func() bool { return a.Find("id:new").Children[0].Style.Background == core.RGB(0x69debf) })
-			a.Press("id:mode-system")
-			if width < 820 {
-				a.Press("id:settings-back")
-			}
-			a.Press("id:close-settings")
-			selectSection(a, 2)
-			a.Press("id:span-2")
-			a.WaitFor("id:period-1", time.Second)
-			checkTimelineAlignment(t, a)
-			a.Screenshot("year-" + fmt.Sprint(width))
-			a.Press("id:period-1")
-			a.Press("id:period-1")
-			a.Press("id:today")
-			a.Press("id:item-1")
-			a.Press("id:toggle")
-			a.WaitUntil(time.Second, func() bool { return !a.Exists("id:editor-dialog") })
-			selectSection(a, 3)
-			for _, u := range []string{"0", "1", "2"} {
-				a.Press("id:span-" + u)
-				a.WaitFor("id:report-1", time.Second)
-				checkTimelineAlignment(t, a)
-			}
-			a.Press("id:report-1")
-			a.Press("id:toggle")
-			a.WaitUntil(time.Second, func() bool { return !a.Exists("id:editor-dialog") })
-			selectSection(a, 3)
-			if a.Exists("id:report-1") {
-				t.Fatal("reopened task in report")
-			}
-			selectSection(a, 1)
-			a.WaitFor("id:item-1", time.Second)
-		})
-	}
-}
+// board
+func TestBoardActions(t *testing.T)             { board.Actions(t, App, 1180) }
+func TestBoardActionsPhone(t *testing.T)        { board.Actions(t, App, 320) }
+func TestBoardActionsDependencies(t *testing.T) { board.ActionDependencies(t, App) }
+func TestBoardInspectAndMove(t *testing.T)      { board.InspectAndMove(t, App) }
+func TestBoardFiltersAndDay(t *testing.T)       { board.FiltersAndDay(t, App) }
+func TestDisplayModes(t *testing.T)             { board.DisplayModes(t, App) }
 
-// TestPhone runs as its own target, since a real backend owns one app per test.
-func TestPhone(t *testing.T) {
-	env := core.Environment{OS: core.OSAndroid, Idiom: core.IdiomPhone, Locale: "zh-CN"}
-	a := nsgotest.Start(t, App, nsgotest.Size(390, 844), nsgotest.Environment(env))
-	a.WaitFor("id:new", 3*time.Second)
-	a.Resize(390, 844)
-	a.Press("id:new")
-	expandNew(a)
-	a.Type("id:text", "工单追溯增加班次筛选")
-	a.Type("id:project", "制造")
-	a.Type("id:owner", "林川")
-	a.Type("id:days", "1.5")
-	a.Press("id:this-week")
-	a.Press("id:save")
-	a.WaitFor("id:item-1", time.Second)
-	a.Screenshot("phone-board")
-	a.Press("id:settings")
-	a.Press("id:settings-appearance")
-	a.Resize(320, 740)
-	a.WaitFor("id:logo-graphite", time.Second)
-	a.Press("id:logo-graphite")
-	a.WaitUntil(time.Second, func() bool { return a.Find("id:logo-graphite").Props.Selected })
-	a.Screenshot("phone-logo")
-	a.Resize(390, 844)
-	a.Press("id:theme-indigo")
-	a.Press("id:mode-dark")
-	a.Press("id:lang-en")
-	a.WaitFor("text:Appearance", time.Second)
-	a.Press("id:settings-back")
-	a.Press("id:close-settings")
-	a.Resize(320, 740)
-	a.Press("id:span-1")
-	checkTimelineAlignment(t, a)
-	a.Screenshot("phone-month")
-	a.Press("id:span-2")
-	checkTimelineAlignment(t, a)
-	a.Screenshot("phone-year")
-	selectSection(a, 2)
-	a.Press("id:span-0")
-	a.WaitFor("id:item-1", time.Second)
-	checkTimelineAlignment(t, a)
-	a.Screenshot("phone-load")
-	a.Press("id:item-1")
-	a.WaitFor("text:"+planner.Monday(time.Now()).Format(time.DateOnly), time.Second)
-	a.Screenshot("phone-editor")
-	a.Resize(1180, 780)
-	a.WaitFor("id:toggle", time.Second)
-	a.WaitFor("text:"+planner.Monday(time.Now()).Format(time.DateOnly), time.Second)
-	a.Screenshot("wide-editor")
-	a.Press("id:save")
-	// The same card stays mounted behind the editor. Wait for the modal to
-	// release the navigation controls before switching back to the board.
-	a.WaitUntil(3*time.Second, func() bool { return !a.Exists("id:editor-dialog") })
-	a.Advance(500 * time.Millisecond)
-	if a.Exists("id:shell") {
-		a.WaitFor("id:nav-1", 2*time.Second)
-	}
-	selectSection(a, 1)
-	a.WaitFor("id:board-more-1", 2*time.Second)
-	a.WaitFor("id:item-1", time.Second)
-}
+// people
+func TestPeopleLayoutPhone(t *testing.T)   { people.Layout(t, App, 320, 640) }
+func TestPeopleLayoutTablet(t *testing.T)  { people.Layout(t, App, 768, 900) }
+func TestPeopleLayoutDesktop(t *testing.T) { people.Layout(t, App, 1380, 820) }
+func TestScheduleViews(t *testing.T)       { people.ScheduleViews(t, App, 1180) }
+func TestScheduleViewsPhone(t *testing.T)  { people.ScheduleViews(t, App, 320) }
+func TestTeamCapacity(t *testing.T)        { people.TeamCapacity(t, App) }
+func TestMatrixAssignment(t *testing.T)    { people.MatrixAssignment(t, App) }
 
-// TestWindowShell checks the responsive breakpoint on the same desktop window.
-func TestWindowShell(t *testing.T) {
-	env := core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "zh-CN"}
-	a := nsgotest.Start(t, App, nsgotest.Size(1180, 780), nsgotest.Environment(env))
-	a.WaitFor("id:new", 3*time.Second)
-	a.Resize(1180, 780)
-	a.WaitFor("id:shell", time.Second)
-	a.Screenshot("desktop-inbox")
-	toggle := "role:button 展开或收起侧栏"
-	if a.Exists("role:button Toggle sidebar") {
-		toggle = "role:button Toggle sidebar"
-	}
-	a.Press(toggle)
-	a.Advance(500 * time.Millisecond)
-	// The animated shell keeps sidebar rows mounted on live targets while clipping the slot.
-	a.WaitUntil(2*time.Second, func() bool { return a.Find("id:content-header").Bounds().Size.Width > 1140 })
-	a.Screenshot("desktop-collapsed")
-	a.Press("id:settings")
-	a.WaitFor("id:settings-dialog", time.Second)
-	a.Press("id:close-settings")
-	a.WaitUntil(time.Second, func() bool {
-		return !a.Exists("id:settings-dialog") &&
-			a.Find("id:content-header").Bounds().Size.Width > 1140
-	})
-	a.Press("id:new")
-	expandNew(a)
-	a.WaitFor("id:editor-dialog", time.Second)
-	a.Press("id:cancel")
-	a.WaitUntil(time.Second, func() bool {
-		return !a.Exists("id:editor-dialog") &&
-			a.Find("id:content-header").Bounds().Size.Width > 1140
-	})
+// reports
+func TestReportPreview(t *testing.T)      { reports.Preview(t, App, 1180) }
+func TestReportPreviewPhone(t *testing.T) { reports.Preview(t, App, 320) }
+func TestReportAI(t *testing.T)           { reports.AI(t, App, 1180) }
+func TestReportAIPhone(t *testing.T)      { reports.AI(t, App, 320) }
 
-	a.Press(toggle)
-	a.Advance(500 * time.Millisecond)
-	a.WaitUntil(2*time.Second, func() bool { return a.Find("id:content-header").Bounds().Size.Width < 980 })
-	selectSection(a, 1)
-	a.Resize(780, 680)
-	// Navigation IDs occur in both shells. Wait for the compact entry point before sending pointer input.
-	a.WaitUntil(2*time.Second, func() bool { return !a.Exists("id:shell") && a.Exists("id:nav-2") })
-	a.Advance(100 * time.Millisecond)
-	a.Press("id:new")
-	expandNew(a)
-	a.WaitFor("id:text", time.Second)
-	a.Type("id:text", "跟踪库存变动")
-	a.Resize(1180, 780)
-	a.WaitFor("id:shell", time.Second)
-	a.WaitFor("id:editor-dialog", time.Second)
-	a.Advance(150 * time.Millisecond)
-	a.WaitFor("id:save", time.Second)
-	a.Press("id:save")
-	a.WaitUntil(3*time.Second, func() bool { return !a.Exists("id:editor-dialog") })
-	a.WaitFor("id:item-1", time.Second)
-	a.WaitFor("id:shell", time.Second)
-	a.Screenshot("desktop-detail")
-}
+// editor
+func TestCompactCreate(t *testing.T)                  { editor.CompactCreate(t, App) }
+func TestEditorSaveWithSearch(t *testing.T)           { editor.SaveWithSearch(t, App) }
+func TestEditorChoices(t *testing.T)                  { editor.Choices(t, App, 1180) }
+func TestEditorChoicesPhone(t *testing.T)             { editor.Choices(t, App, 320) }
+func TestEditorChoicesPortrait(t *testing.T)          { editor.Choices(t, App, 768) }
+func TestEditorChoicesLandscape(t *testing.T)         { editor.Choices(t, App, 1024) }
+func TestDrafts(t *testing.T)                         { editor.Drafts(t, App, 1180) }
+func TestDraftsPhone(t *testing.T)                    { editor.Drafts(t, App, 320) }
+func TestDraftListPositionAndParentOnly(t *testing.T) { editor.DraftListPositionAndParentOnly(t, App) }
+func TestDraftIsolation(t *testing.T)                 { editor.DraftIsolation(t, App) }
+func TestDraftConflict(t *testing.T)                  { editor.DraftConflict(t, App) }
+func TestAdvice(t *testing.T)                         { editor.Advice(t, App, 1180) }
+func TestAdvicePhone(t *testing.T)                    { editor.Advice(t, App, 320) }
+func TestSplitFlow(t *testing.T)                      { editor.SplitFlow(t, App) }
 
-func TestDirectory(t *testing.T) {
-	for _, width := range []int{1180, 320} {
-		t.Run(fmt.Sprint(width), func(t *testing.T) {
-			env := core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "zh-CN"}
-			if width < 820 {
-				env.OS = core.OSAndroid
-				env.Idiom = core.IdiomPhone
-			}
-			a := nsgotest.Start(t, App, nsgotest.Size(core.Points(width), 780), nsgotest.Environment(env))
-			a.WaitFor("id:new", 3*time.Second)
-			a.Resize(core.Points(width), 780)
-			open := func(index int, id, title string) {
-				if index != 0 {
-					selectSection(a, index)
-				}
-				a.WaitFor("id:"+id, time.Second)
-				a.Press("id:" + id)
-				a.WaitFor("id:directory-dialog", time.Second)
-				a.WaitFor("id:directory-dialog >> text:"+title, time.Second)
-				if a.Exists("id:persons") || a.Exists("id:projects") {
-					t.Fatal("unexpected directory switch")
-				}
-			}
-			open(0, "manage-projects", "项目维护")
-			add := func(name string) {
-				a.Type("id:directory-name", name)
-				a.Press("id:directory-save")
-				a.WaitFor("id:rename-"+name, time.Second)
-			}
-			add("制造")
-			add("电商")
-			add("临时项目")
-			a.Screenshot(fmt.Sprintf("directory-%d", width))
-			a.Press("id:remove-临时项目")
-			a.Press("id:confirm-remove")
-			a.WaitUntil(time.Second, func() bool { return !a.Exists("id:confirm-remove") })
-			if a.Exists("id:rename-临时项目") {
-				t.Fatal("unused project still present")
-			}
-			a.Press("id:modules-电商")
-			add("商城")
-			a.Press("id:back-projects")
-			a.Press("id:modules-制造")
-			if a.Exists("id:rename-商城") {
-				t.Fatal("module from another project")
-			}
-			add("临时模块")
-			a.Press("id:remove-临时模块")
-			a.Press("id:confirm-remove")
-			a.WaitUntil(time.Second, func() bool { return !a.Exists("id:confirm-remove") })
-			add("仓储")
-			a.Screenshot(fmt.Sprintf("modules-%d", width))
-			a.Press("id:back-projects")
-			a.Press("id:close-directory")
-			a.WaitFor("id:manage-projects", time.Second)
-			open(2, "manage-people", "人员维护")
-			add("林川")
-			a.Screenshot(fmt.Sprintf("people-%d", width))
-			a.Press("id:close-directory")
-			a.WaitFor("id:manage-people", time.Second)
-			selectSection(a, 0)
-			a.Press("id:new")
-			expandNew(a)
-			a.Type("id:text", "同步库存")
-			a.Press("id:suggest-project-电商")
-			a.WaitFor("id:suggest-module-商城", time.Second)
-			if a.Exists("id:suggest-module-仓储") {
-				t.Fatal("wrong module list")
-			}
-			a.Press("id:suggest-module-商城")
-			a.Press("id:suggest-project-制造")
-			a.WaitFor("id:suggest-module-仓储", time.Second)
-			if a.Exists("id:suggest-module-商城") {
-				t.Fatal("previous module suggestions leaked")
-			}
-			a.Press("id:suggest-module-仓储")
-			a.Screenshot(fmt.Sprintf("select-module-%d", width))
-			a.Press("id:pick-林川")
-			a.Type("id:days", "1")
-			a.Press("id:save")
-			a.WaitUntil(time.Second, func() bool { return !a.Exists("id:editor-dialog") })
-			selectSection(a, 0)
-			open(0, "manage-projects", "项目维护")
-			a.WaitFor("text:关联 1 条需求", time.Second)
-			a.Press("id:modules-制造")
-			a.WaitFor("id:rename-仓储", time.Second)
-			a.WaitFor("text:关联 1 条需求", time.Second)
-			a.Press("id:rename-仓储")
-			a.Type("id:directory-name", "组")
-			a.Press("id:directory-save")
-			a.WaitFor("id:rename-仓储组", time.Second)
-			a.Press("id:back-projects")
-			a.Press("id:rename-制造")
-			a.Type("id:directory-name", "中心")
-			a.Press("id:directory-save")
-			a.WaitFor("id:rename-制造中心", time.Second)
-			a.Press("id:close-directory")
-			a.WaitFor("id:manage-projects", time.Second)
-			open(2, "manage-people", "人员维护")
-			a.Press("id:rename-林川")
-			a.Type("id:directory-name", "新")
-			a.Press("id:directory-save")
-			a.WaitFor("id:rename-林川新", time.Second)
-			a.Press("id:close-directory")
-			a.WaitFor("id:manage-people", time.Second)
-			for _, index := range []int{1, 3} {
-				selectSection(a, index)
-				if a.Exists("id:manage-projects") || a.Exists("id:manage-people") {
-					t.Fatal("unexpected maintenance action")
-				}
-			}
-			selectSection(a, 0)
-			open(0, "manage-projects", "项目维护")
-			a.WaitFor("id:modules-制造中心", time.Second)
-			a.Press("id:modules-制造中心")
-			a.WaitFor("id:rename-仓储组", time.Second)
-			if a.Exists("id:rename-临时模块") {
-				t.Fatal("deleted module was restored")
-			}
-			a.Press("id:back-projects")
-			a.WaitFor("id:modules-制造中心", time.Second)
-			a.Press("id:close-directory")
-			a.WaitFor("id:manage-projects", time.Second)
-			open(2, "manage-people", "人员维护")
-			a.WaitFor("id:rename-林川新", time.Second)
-			a.Press("id:close-directory")
-		})
-	}
-}
+// studio
+func TestStudio(t *testing.T)                 { studio.Workbench(t, App) }
+func TestStudioReader(t *testing.T)           { studio.Reader(t, App) }
+func TestStudioGeneration(t *testing.T)       { studio.Generation(t, App, false) }
+func TestStudioGenerationPhone(t *testing.T)  { studio.Generation(t, App, true) }
+func TestStudioMinimized(t *testing.T)        { studio.Minimized(t, App, 320) }
+func TestStudioMinimizedTablet(t *testing.T)  { studio.Minimized(t, App, 768) }
+func TestStudioMinimizedDesktop(t *testing.T) { studio.Minimized(t, App, 1180) }
+func TestStudioHistory(t *testing.T)          { studio.History(t, App, 1180) }
+func TestStudioHistoryPhone(t *testing.T)     { studio.History(t, App, 320) }
+
+// directory
+func TestDirectory(t *testing.T)               { directory.Maintenance(t, App) }
+func TestDirectoryBackProtection(t *testing.T) { directory.BackProtection(t, App) }
+
+// settings
+func TestSettingsGroups(t *testing.T)          { settings.Groups(t, App, 1180) }
+func TestSettingsGroupsPhone(t *testing.T)     { settings.Groups(t, App, 320) }
+func TestSystemMotionPreference(t *testing.T)  { settings.SystemMotionPreference(t, App) }
+func TestTabletSettingsResize(t *testing.T)    { settings.TabletResize(t, App) }
+func TestAISettings(t *testing.T)              { settings.AI(t, App) }
+func TestAISettingsNarrowDesktop(t *testing.T) { settings.AINarrowDesktop(t, App) }
+func TestAIModelDiscovery(t *testing.T)        { settings.AIModelDiscovery(t, App) }
+func TestBackupSettings(t *testing.T)          { settings.Backup(t, App, 1180) }
+func TestBackupSettingsPhone(t *testing.T)     { settings.Backup(t, App, 320) }
+func TestBackupSettingsTablet(t *testing.T)    { settings.Backup(t, App, 768) }
+func TestBackupDiffAndRollback(t *testing.T)   { settings.BackupDiffAndRollback(t, App) }
+func TestBackupScheduleControls(t *testing.T)  { settings.BackupScheduleControls(t, App) }
+func TestBackupFieldSearch(t *testing.T)       { settings.BackupFieldSearch(t, App) }
+func TestWebDAVSettingsRoundTrip(t *testing.T) { settings.WebDAVRoundTrip(t, App) }

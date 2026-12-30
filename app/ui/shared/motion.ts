@@ -1,5 +1,5 @@
 import { createMotion, effect, LayoutAnimation } from "nsgo";
-import type { State } from "../state";
+import type { State } from "../state/workspace";
 
 // Keep native fields, selection and scroll positions intact during a transition.
 export function fadeOnChange(s: State, source: () => unknown, feedback = false) {
