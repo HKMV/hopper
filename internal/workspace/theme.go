@@ -2,6 +2,11 @@ package workspace
 
 import "github.com/nsgo-dev/nsgo/core"
 
+// HasFinePointer distinguishes a narrow browser with a mouse from a touch device.
+func (w *Workspace) HasFinePointer() bool {
+	return w.scope.Env().Pointer() == core.PointerFine
+}
+
 // ApplyTheme runs on the UI thread. A Button's Tint only colors its icon.
 // The native controls, their focus rings and hover states read the palette.
 func (w *Workspace) ApplyTheme() {

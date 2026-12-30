@@ -51,15 +51,43 @@ func ControlTargets(t *testing.T, root uitest.View, width int) {
 	if !a.Exists("text:Only unused entries can be deleted.") || a.Exists(detail) {
 		t.Fatalf("unexpected initial state: %v", a.Texts())
 	}
-	if width == 1180 {
+	// Resizing a desktop browser does not turn its mouse into a touchscreen.
+	desktop := env.Idiom == core.IdiomDesktop
+	switch nsgotest.Target() {
+	case "web", "windows", "linux", "macos":
+		desktop = true
+	case "android", "ios", "ios_simulator":
+		desktop = false
+	}
+	if desktop {
+		if icon := a.Find(help); icon.Events.Pressable() || !icon.Props.Focusable {
+			t.Fatal("desktop help must be focusable without a press action")
+		}
 		a.Advance(400 * time.Millisecond)
 		a.Hover(help)
 		a.Advance(750 * time.Millisecond)
 		a.WaitFor(detail, 2*time.Second)
-		a.Screenshot("controls-tooltip")
+		if width == 1180 {
+			a.Screenshot("controls-tooltip")
+		}
+		a.MouseDown(help, core.MouseButtonLeft)
+		a.MouseUp(help, core.MouseButtonLeft)
+		a.Settle()
+		if a.Exists("id:directory-detail") {
+			t.Fatal("desktop click expanded inline help")
+		}
 		a.HoverOut()
 		a.Advance(250 * time.Millisecond)
 		a.WaitUntil(2*time.Second, func() bool { return !a.Exists(detail) })
+		if nsgotest.Target() == "" {
+			for i := 0; i < 10 && !a.Find(help).Focused; i++ {
+				a.Key("tab")
+			}
+			a.WaitFor(detail, time.Second)
+			a.Key("tab")
+			a.WaitUntil(time.Second, func() bool { return !a.Exists(detail) })
+		}
+		return
 	}
 	a.Press(help)
 	a.WaitFor("id:directory-detail", time.Second)

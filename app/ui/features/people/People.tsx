@@ -4,7 +4,7 @@ import { Button, IconButton, Meter, ResizablePanelGroup, Select, Tabs } from "ns
 import { t } from "nsgo/i18n";
 import type { group } from "hopper/native";
 import type { State } from "../../state/workspace";
-import { Heading, Note } from "../../shared/Typography";
+import { Heading, HelpIcon, Note } from "../../shared/Typography";
 import { ScheduleMatrix } from "./ScheduleMatrix";
 import { Cards } from "../../shared/tasks/TaskCards";
 import { PeriodOverview } from "../../shared/schedule/Timeline";
@@ -126,16 +126,14 @@ export function People({ s }: { s: State }) {
             </If>
           </View>
         </Row>
-        <IconButton
-          testID="capacity-help"
-          icon="circle-alert"
-          iconSize={17}
+        <HelpIcon
+          s={s}
+          id="capacity-help"
           size={rowAction.height}
-          accessibilityLabel={t("peopleNext.capacityHint")}
-          selected={rules()}
-          tint={rules() ? c().accent : c().muted}
-          tooltip={rules() ? "" : t("team.workDays", { days: s.data().capacity })}
-          onPress={() => rules.update((v) => !v)}
+          detail={t("team.workDays", { days: s.data().capacity })}
+          label={t("peopleNext.capacityHint")}
+          expanded={rules()}
+          toggle={() => rules.update((v) => !v)}
         />
       </If>
     );

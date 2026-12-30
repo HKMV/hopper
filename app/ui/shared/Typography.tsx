@@ -1,5 +1,5 @@
-import { signal, Text, View } from "nsgo";
-import { IconButton } from "nsgo/ui";
+import { cleanup, platform, signal, Text, View, windowSize } from "nsgo";
+import { Icon, IconButton, Tooltip } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { actionStyle } from "./controls";
 import { type State } from "../state/workspace";
@@ -16,8 +16,69 @@ export function Note(p: { s: State; text: string }) {
   return <Text style={{ color: p.s.colors().muted, fontSize: 13 }}>{p.text}</Text>;
 }
 
-// Hover and keyboard focus use the native tooltip. Press to keep the same
-// information readable inline, including on devices without a pointer.
+// Narrow desktop windows still use hover and keyboard focus.
+export function HelpIcon(p: {
+  s: State;
+  id: string;
+  size: number;
+  detail: string;
+  label: string;
+  expanded: boolean;
+  toggle: () => void;
+}) {
+  const c = p.s.colors;
+  const webMouse = platform.os === "web" && p.s.go.hasFinePointer();
+  if (platform.idiom === "desktop" || platform.idiom === "mac" || webMouse) {
+    const open = signal(false);
+    // nsgo disables automatic hover below 600px on the web, even with a mouse.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function cancelHover() {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+    }
+    cleanup(cancelHover);
+    function hover() {
+      if (!webMouse || windowSize().width >= 600) return;
+      cancelHover();
+      timer = setTimeout(() => open.set(true), 500);
+    }
+    return (
+      <Tooltip
+        text={p.detail}
+        open={open()}
+        onOpenChange={(e) => open.set(e.open)}
+        trigger={
+          <View
+            testID={p.id}
+            role="image"
+            accessibilityLabel={p.detail}
+            focusable
+            onMouseEnter={hover}
+            onMouseLeave={cancelHover}
+            class="items-center justify-center"
+            style={{ width: p.size, height: p.size, cursor: "default" }}
+          >
+            <Icon name="circle-alert" size={17} color={c().muted} />
+          </View>
+        }
+      />
+    );
+  }
+  return (
+    <IconButton
+      testID={p.id}
+      icon="circle-alert"
+      size={p.size}
+      iconSize={17}
+      tint={p.expanded ? c().accent : c().muted}
+      selected={p.expanded}
+      accessibilityLabel={p.label}
+      tooltip={p.expanded ? "" : p.detail}
+      onPress={p.toggle}
+    />
+  );
+}
+
 export function HelpNote(p: { s: State; id: string; summary: string; detail: string }) {
   const expanded = signal(false);
   const c = p.s.colors;
@@ -25,16 +86,14 @@ export function HelpNote(p: { s: State; id: string; summary: string; detail: str
     <View>
       <View class="flex-row items-center gap-1">
         <Text style={{ color: c().muted, fontSize: 13, flexShrink: 1, minWidth: 0 }}>{p.summary}</Text>
-        <IconButton
-          testID={p.id + "-help"}
-          icon="circle-alert"
+        <HelpIcon
+          s={p.s}
+          id={p.id + "-help"}
           size={actionStyle(p.s).height}
-          iconSize={17}
-          tint={expanded() ? c().accent : c().muted}
-          selected={expanded()}
-          accessibilityLabel={t(expanded() ? "common.hideHelp" : "common.showHelp", { text: p.summary })}
-          tooltip={expanded() ? "" : p.detail}
-          onPress={() => expanded.update((value) => !value)}
+          detail={p.detail}
+          label={t(expanded() ? "common.hideHelp" : "common.showHelp", { text: p.summary })}
+          expanded={expanded()}
+          toggle={() => expanded.update((value) => !value)}
         />
       </View>
       <If when={expanded()}>

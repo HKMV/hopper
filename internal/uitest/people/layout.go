@@ -59,6 +59,9 @@ func Layout(t *testing.T, root uitest.View, width, height core.Points) {
 		}
 	}
 	a.Screenshot(fmt.Sprintf("people-layout-%.0f", width))
+	if width > 900 && a.Find("id:capacity-help").Events.Pressable() {
+		t.Fatal("desktop capacity hint must not be pressable")
+	}
 	press("people-capacity-rules")
 	press("people-capacity-rules")
 	if width >= 768 {
