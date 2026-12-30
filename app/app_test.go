@@ -12,14 +12,19 @@ import (
 
 func TestMain(m *testing.M) { nsgotest.Main(m) }
 
-// TabShell uses a system tab bar on mobile and drawn tabs on desktop and web.
-func selectSection(a *nsgotest.App, index int) {
-	selector := fmt.Sprintf("id:nav-%d", index)
-	if a.Exists(selector) {
-		a.Press(selector)
-		return
+// The center command opens a short form on narrow screens. Tests of advanced
+// editing explicitly follow the same transition as the user.
+func expandNew(a *nsgotest.App) {
+	a.WaitFor("id:text", 3*time.Second)
+	if a.Exists("id:editor-expand") {
+		a.Advance(350 * time.Millisecond)
+		a.Press("id:editor-expand")
+		a.WaitUntil(3*time.Second, func() bool { return !a.Exists("id:editor-expand") && a.Exists("id:open-studio") })
 	}
-	a.SelectTab("id:tab-bar", index)
+}
+
+func selectSection(a *nsgotest.App, index int) {
+	a.Press(fmt.Sprintf("id:nav-%d", index))
 }
 
 func checkTimelineAlignment(t *testing.T, a *nsgotest.App) {
@@ -46,6 +51,7 @@ func TestWorkflow(t *testing.T) {
 			a.WaitFor("id:new", 3*time.Second)
 			a.Resize(core.Points(width), 780)
 			a.Press("id:new")
+			expandNew(a)
 			a.WaitFor("id:editor-dialog", time.Second)
 			a.Screenshot("create-" + fmt.Sprint(width))
 			a.Press("id:save")
@@ -82,6 +88,9 @@ func TestWorkflow(t *testing.T) {
 			a.Press("id:settings")
 			a.WaitFor("id:settings-dialog", time.Second)
 			a.Screenshot("settings-" + fmt.Sprint(width))
+			if width < 820 {
+				a.Press("id:settings-appearance")
+			}
 			for _, key := range []string{"indigo", "violet", "graphite", "coral"} {
 				a.Press("id:logo-" + key)
 				a.WaitUntil(time.Second, func() bool { return a.Find("id:logo-" + key).Props.Selected })
@@ -95,10 +104,16 @@ func TestWorkflow(t *testing.T) {
 			if width == 1180 || width == 320 {
 				a.Screenshot("settings-dark-" + fmt.Sprint(width))
 			}
+			if width < 820 {
+				a.Press("id:settings-back")
+			}
 			a.Press("id:close-settings")
 			a.WaitFor("id:item-1", time.Second)
 			a.Screenshot("indigo-" + fmt.Sprint(width))
 			a.Press("id:settings")
+			if width < 820 {
+				a.Press("id:settings-appearance")
+			}
 			a.WaitFor("text:Appearance", time.Second)
 			a.WaitUntil(time.Second, func() bool { return a.Find("id:logo-coral").Props.Selected })
 			a.Press("id:lang-zh")
@@ -108,6 +123,9 @@ func TestWorkflow(t *testing.T) {
 			a.Press("id:theme-teal")
 			a.WaitUntil(2*time.Second, func() bool { return a.Find("id:new").Children[0].Style.Background == core.RGB(0x69debf) })
 			a.Press("id:mode-system")
+			if width < 820 {
+				a.Press("id:settings-back")
+			}
 			a.Press("id:close-settings")
 			selectSection(a, 2)
 			a.Press("id:span-2")
@@ -146,6 +164,7 @@ func TestPhone(t *testing.T) {
 	a.WaitFor("id:new", 3*time.Second)
 	a.Resize(390, 844)
 	a.Press("id:new")
+	expandNew(a)
 	a.Type("id:text", "工单追溯增加班次筛选")
 	a.Type("id:project", "制造")
 	a.Type("id:owner", "林川")
@@ -155,6 +174,7 @@ func TestPhone(t *testing.T) {
 	a.WaitFor("id:item-1", time.Second)
 	a.Screenshot("phone-board")
 	a.Press("id:settings")
+	a.Press("id:settings-appearance")
 	a.Resize(320, 740)
 	a.WaitFor("id:logo-graphite", time.Second)
 	a.Press("id:logo-graphite")
@@ -165,6 +185,7 @@ func TestPhone(t *testing.T) {
 	a.Press("id:mode-dark")
 	a.Press("id:lang-en")
 	a.WaitFor("text:Appearance", time.Second)
+	a.Press("id:settings-back")
 	a.Press("id:close-settings")
 	a.Resize(320, 740)
 	a.Press("id:span-1")
@@ -223,6 +244,7 @@ func TestWindowShell(t *testing.T) {
 			a.Find("id:content-header").Bounds().Size.Width > 1140
 	})
 	a.Press("id:new")
+	expandNew(a)
 	a.WaitFor("id:editor-dialog", time.Second)
 	a.Press("id:cancel")
 	a.WaitUntil(time.Second, func() bool {
@@ -239,6 +261,7 @@ func TestWindowShell(t *testing.T) {
 	a.WaitUntil(2*time.Second, func() bool { return !a.Exists("id:shell") && a.Exists("id:nav-2") })
 	a.Advance(100 * time.Millisecond)
 	a.Press("id:new")
+	expandNew(a)
 	a.WaitFor("id:text", time.Second)
 	a.Type("id:text", "跟踪库存变动")
 	a.Resize(1180, 780)
@@ -315,6 +338,7 @@ func TestDirectory(t *testing.T) {
 			a.WaitFor("id:manage-people", time.Second)
 			selectSection(a, 0)
 			a.Press("id:new")
+			expandNew(a)
 			a.Type("id:text", "同步库存")
 			a.Press("id:suggest-project-电商")
 			a.WaitFor("id:suggest-module-商城", time.Second)

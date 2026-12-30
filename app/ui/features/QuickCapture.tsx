@@ -1,3 +1,4 @@
+import { sharedRowAction } from "../shared/ActionFooter";
 import { animateDisclosure, fadeOnChange } from "../shared/motion";
 import { Clipboard, signal, Text, View, type YNode } from "nsgo";
 import { Button, IconButton, Input } from "nsgo/ui";
@@ -96,6 +97,7 @@ export function QuickCapture(p: { s: State; onSaved: () => void }) {
         <If when={!s.quickText()}>
           <Button
             testID="quick-paste"
+            style={s.phone() ? { height: 44 } : {}}
             text={t("capture.paste")}
             size={s.phone() ? "default" : "small"}
             variant="tinted"
@@ -105,19 +107,20 @@ export function QuickCapture(p: { s: State; onSaved: () => void }) {
             <IconButton
               testID="expand-quick"
               size={s.phone() ? 44 : 34}
-              icon={expanded() ? "x" : "plus"}
+              icon={expanded() ? (s.phone() ? "chevron-down" : "x") : "plus"}
               accessibilityLabel={t(expanded() ? "inbox.minimize" : "inbox.expand")}
               onPress={() => {
                 animateDisclosure(s);
                 expanded.set(!expanded());
                 if (expanded()) input?.focus();
+                else if (s.phone()) input?.blur();
               }}
             />
           </If>
         </If>
       </View>
       <If when={full()}>
-        <View class="flex-row flex-wrap items-center gap-2">
+        <View class="flex-row items-center gap-2">
           <If when={!s.phone()}>
             <Text class="flex-1" style={{ fontSize: 12, color: c().muted }}>
               {t("inbox.shortcut")}
@@ -126,6 +129,7 @@ export function QuickCapture(p: { s: State; onSaved: () => void }) {
           <If when={!!s.quickText().trim()}>
             <Button
               testID="quick-split"
+              style={s.phone() ? sharedRowAction : {}}
               variant="outline"
               size="small"
               disabled={saving()}
@@ -135,6 +139,7 @@ export function QuickCapture(p: { s: State; onSaved: () => void }) {
           </If>
           <Button
             testID="capture"
+            style={s.phone() ? sharedRowAction : {}}
             variant="secondary"
             size="small"
             disabled={saving()}
@@ -143,6 +148,7 @@ export function QuickCapture(p: { s: State; onSaved: () => void }) {
           />
           <Button
             testID="quick-save"
+            style={s.phone() ? sharedRowAction : {}}
             variant="primary"
             text={t("inbox.collect")}
             busy={saving()}

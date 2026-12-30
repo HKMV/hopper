@@ -1,3 +1,4 @@
+import { ActionFooter } from "../shared/ActionFooter";
 import { BackHandler } from "nsgo/mobile";
 import { Clipboard, keymap, cleanup, computed, effect, signal, Text, untracked, View } from "nsgo";
 import { Button, Icon, IconButton } from "nsgo/ui";
@@ -42,7 +43,13 @@ export function Report({ s }: { s: State }) {
     else return false;
     return true;
   }
-  keymap.bind("escape", back);
+  // A keymap binding consumes Escape even if its callback returns false.
+  // Leave it to the active sheet or dialog while the report is behind it.
+  effect(() => {
+    if (s.page() === "home" && !s.panelOpen() && (preview() || error() || expanded() >= 0)) {
+      return keymap.bind("escape", back);
+    }
+  });
   cleanup(BackHandler.onBackPress(back, { ignoreEscape: true }));
   // Keep a reviewed result while inspecting a task. A save or period change
   // invalidates it. Leaving home also cancels any pending model request.
@@ -120,28 +127,36 @@ export function Report({ s }: { s: State }) {
         borderWidth: 1,
       }}
     >
-      <View class="flex-row flex-wrap gap-3 items-center">
+      <View class={s.phone() ? "gap-3" : "flex-row flex-wrap gap-3 items-center"}>
         <View class="gap-1 min-w-0" style={{ flexGrow: 1 }}>
           <Heading s={s} title={title()} />
           <Note s={s} text={s.data().count ? totals() : t("report.empty")} />
         </View>
-        <View class="flex-row flex-wrap gap-2">
-          <ReportPreview s={s} header={header} details={detailText} brief={briefText} />
-          <If when={s.data().count}>
-            <Button
-              testID="copy"
-              variant="outline"
-              text={t(copied() === "full" ? "report.copied" : "report.copy")}
-              onPress={() => copy(false)}
-            />
-            <If when={!preview()}>
+        <View class={s.phone() ? "gap-2" : "flex-row flex-wrap gap-2"}>
+          <View class="flex-row gap-2">
+            <ReportPreview s={s} header={header} details={detailText} brief={briefText} />
+            <If when={s.data().count}>
               <Button
-                testID="report-prepare"
-                variant="primary"
-                text={t(items().length ? "report.regenerate" : "report.brief")}
-                onPress={prepare}
+                testID="copy"
+                variant="outline"
+                style={s.phone() ? { height: 44, borderRadius: 12, flexBasis: 0, flexGrow: 1 } : {}}
+                text={t(
+                  copied() === "full" ? (s.phone() ? "studio.copied" : "report.copied") : "report.copy",
+                )}
+                onPress={() => copy(false)}
               />
             </If>
+          </View>
+          <If when={!!s.data().count && !preview()}>
+            <ActionFooter
+              s={s}
+              inline
+              primary={{
+                id: "report-prepare",
+                text: t(items().length ? "report.regenerate" : "report.brief"),
+                press: prepare,
+              }}
+            />
           </If>
         </View>
       </View>
@@ -154,30 +169,31 @@ export function Report({ s }: { s: State }) {
           <If when={(preview()?.calls || 0) > 1}>
             <Note s={s} text={t("report.batches", { count: preview()?.calls })} />
           </If>
-          <View class="flex-row flex-wrap items-center gap-2">
-            <If when={!busy()} else={<Note s={s} text={t("studio.generating")} />}>
-              <Button
-                testID="report-send"
-                text={t(error() ? "studio.retry" : "studio.send")}
-                variant="primary"
-                onPress={send}
-              />
-            </If>
-            <Button testID="report-cancel" text={t("common.cancel")} variant="outline" onPress={stop} />
-            <If when={!busy()}>
-              <Button
-                testID="report-inspect"
-                text={t(inspecting() ? "report.hide" : "studio.inspect")}
-                variant="tinted"
-                onPress={() => inspecting.set(!inspecting())}
-              />
-            </If>
-          </View>
+          <If when={!busy()} else={<Note s={s} text={t("studio.generating")} />}>
+            <Button
+              testID="report-inspect"
+              style={s.phone() ? { height: 44, borderRadius: 12 } : { alignSelf: "flex-start" }}
+              text={t(inspecting() ? "report.hide" : "studio.inspect")}
+              variant="tinted"
+              onPress={() => inspecting.set(!inspecting())}
+            />
+          </If>
+          <ActionFooter
+            s={s}
+            inline
+            secondary={{ id: "report-cancel", text: t("common.cancel"), variant: "outline", press: stop }}
+            primary={{
+              id: "report-send",
+              text: t(error() ? "studio.retry" : "studio.send"),
+              disabled: busy(),
+              press: send,
+            }}
+          />
           <If when={inspecting()}>
             <If when={(preview()?.payloads?.length || 0) > 1}>
               <View class="flex-row flex-wrap items-center gap-2">
                 <IconButton
-                  size={40}
+                  size={s.phone() ? 44 : 40}
                   icon="chevron-left"
                   accessibilityLabel={t("period.previous")}
                   disabled={!batch()}
@@ -188,7 +204,7 @@ export function Report({ s }: { s: State }) {
                   text={t("report.batch", { index: batch() + 1, count: preview()?.payloads?.length })}
                 />
                 <IconButton
-                  size={40}
+                  size={s.phone() ? 44 : 40}
                   icon="chevron-right"
                   accessibilityLabel={t("period.next")}
                   disabled={batch() + 1 >= (preview()?.payloads?.length || 0)}
@@ -206,9 +222,7 @@ export function Report({ s }: { s: State }) {
         <Text testID="report-error" style={{ fontSize: 14, color: c().warn }}>
           {t(error())}
         </Text>
-        <If
-          when={["ai.secret", "ai.disabled", "ai.auth", "ai.endpoint", "ai.connection"].includes(error())}
-        >
+        <If when={["ai.secret", "ai.disabled", "ai.auth", "ai.endpoint", "ai.connection"].includes(error())}>
           <Button
             testID="report-setup"
             text={t("studio.configureAI")}

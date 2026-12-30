@@ -13,7 +13,7 @@ import { t } from "nsgo/i18n";
 import type { card } from "hopper/native";
 import { stages, type State } from "../state";
 import { Heading, Note } from "../shared/Typography";
-import { BoardActions } from "./BoardActions";
+import { BoardActions, boardDraft } from "./BoardActions";
 
 const gutter = 12;
 
@@ -39,13 +39,13 @@ export function Board({ s }: { s: State }) {
   const done = () => groups()[2].scheduled.length;
   const percent = () => (count() ? Math.round((done() * 100) / count()) : 0);
   const stageColor = (i: number) => (i === 0 ? c().amber : i === 1 ? c().accent : c().muted);
-  const action = signal<{ item: card; target: number } | null>(null);
+  const action = signal<ReturnType<typeof boardDraft> | null>(null);
   effect(() => {
     if (s.page() !== "home") action.set(null);
   });
   const open = (item: card, target = -1) => {
     s.notice.set("");
-    action.set({ item, target });
+    action.set(boardDraft(s, item, target));
   };
 
   // Claim only a deliberate horizontal drag. Taps still open the editor, and
@@ -113,7 +113,7 @@ export function Board({ s }: { s: State }) {
                 ? [{ translateX: drag()?.dx || 0 }, { translateY: drag()?.dy || 0 }]
                 : [],
               backgroundColor: c().surface,
-              borderWidth: 1,
+              borderWidth: s.phone() ? 0 : 1,
               borderColor: moving(item().id) ? c().accent : c().line,
             }}
           >
@@ -123,10 +123,16 @@ export function Board({ s }: { s: State }) {
               class="rounded-xl active:opacity-75"
               style={{
                 padding: s.dense() ? 10 : 12,
-                gap: s.dense() ? 4 : 8,
+                gap: s.dense() ? 4 : s.phone() ? 6 : 8,
                 cursor: narrow() ? "pointer" : "grab",
               }}
-              onPress={() => s.edit(item().id)}
+              accessibilityHint={t("actions.hold")}
+              onLongPress={() => {
+                if (!drag()) open(item());
+              }}
+              onPress={() => {
+                if (!action()) s.edit(item().id);
+              }}
             >
               <View class="flex-row items-center gap-2" style={{ paddingRight: s.phone() ? 40 : 32 }}>
                 <Text style={{ fontSize: 12, color: c().muted }}>{"#" + item().id}</Text>
@@ -138,7 +144,14 @@ export function Board({ s }: { s: State }) {
                 </Text>
               </View>
               <Text
-                style={{ fontSize: 15, lineHeight: 21, fontWeight: 600, color: c().text, numberOfLines: 3 }}
+                style={{
+                  fontSize: 15,
+                  lineHeight: 21,
+                  fontWeight: 600,
+                  color: c().text,
+                  numberOfLines: 3,
+                  paddingRight: s.phone() ? 38 : 0,
+                }}
               >
                 {item().title}
               </Text>
@@ -265,7 +278,7 @@ export function Board({ s }: { s: State }) {
                 class="flex-1 min-w-0 rounded-xl"
                 testID={"board-column-" + i()}
                 style={{
-                  gap: s.dense() ? 8 : 12,
+                  gap: s.dense() ? 6 : s.phone() ? 8 : 12,
                   padding: narrow() ? 0 : s.dense() ? 6 : 9,
                   backgroundColor: narrow() ? undefined : highlight(i()) ? c().tint : c().track,
                   borderWidth: narrow() ? 0 : 1,
@@ -329,7 +342,7 @@ export function Board({ s }: { s: State }) {
         </Each>
       </View>
       <If when={!!action() && s.page() === "home"}>
-        <BoardActions s={s} item={action()!.item} target={action()!.target} close={() => action.set(null)} />
+        <BoardActions s={s} draft={action()!} close={() => action.set(null)} />
       </If>
     </View>
   );

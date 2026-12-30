@@ -1,16 +1,20 @@
+import { ActionFooter } from "../shared/ActionFooter";
 import { animateDisclosure, fadeOnChange } from "../shared/motion";
 import { batch, computed, keyboardFrame, Scroll, signal, Text, View, type YNode } from "nsgo";
-import { Button, Icon, IconButton, Input, Select } from "nsgo/ui";
+import { Button, Icon, IconButton, Input } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { card } from "hopper/native";
 import { stages, type State } from "../state";
 import { Note } from "../shared/Typography";
+import { ActionPanel } from "../shared/ActionPanel";
 import { Cards } from "../shared/TaskCards";
+import { PoolFilter } from "./PoolFilter";
 import { DraftTray } from "./DraftTray";
 import { Assignment } from "./Assignment";
 import { QuickCapture } from "./QuickCapture";
 
 const scopes = ["pending", "today", "uncategorized", "unscheduled", "review", "all"];
+const orders = ["defaultOrder", "planned", "effort", "number"];
 const eligible = (r: card) => !r.container && !r.done;
 const stage = (r: card) => (r.done ? 2 : r.owner && !r.container ? 1 : 0);
 
@@ -22,6 +26,8 @@ export function Pool({ s }: { s: State }) {
     project = signal(""),
     source = signal(""),
     status = signal("");
+  const order = signal(orders[0]),
+    expanded = signal("");
   const filters = signal(false),
     multi = signal(false),
     chosen = signal<number[]>([]),
@@ -46,7 +52,7 @@ export function Pool({ s }: { s: State }) {
   );
   const filtered = computed(() => {
     const q = s.search().trim().toLowerCase();
-    return rows().filter((r) => {
+    const matches = rows().filter((r) => {
       if (
         (project() && r.project !== project()) ||
         (source() && r.source !== source()) ||
@@ -70,6 +76,20 @@ export function Pool({ s }: { s: State }) {
           return true;
       }
     });
+    // Sort the view only, before grouping. Children stay under their parent.
+    switch (order()) {
+      case "number":
+        return matches.sort((a, b) => a.id - b.id);
+      case "effort":
+        return matches.sort((a, b) => Number(b.days || 0) - Number(a.days || 0));
+      case "planned":
+        return matches.sort((a, b) => {
+          if (!a.plan || !b.plan) return Number(!!b.plan) - Number(!!a.plan);
+          return a.plan === b.plan ? 0 : a.plan < b.plan ? -1 : 1;
+        });
+      default:
+        return matches;
+    }
   });
   // A matching child stays visible even when its parent is filtered out.
   const children = computed(() => {
@@ -98,7 +118,8 @@ export function Pool({ s }: { s: State }) {
   const available = computed(() => visible().filter(eligible));
   const checked = computed(() => new Set(chosen()));
   const selection = computed(() => available().filter((r) => checked().has(r.id)));
-  const activeFilters = () => scope() !== "pending" || !!project() || !!source() || !!status();
+  const activeFilters = () =>
+    order() !== orders[0] || scope() !== "pending" || !!project() || !!source() || !!status();
   let listNode: YNode | undefined;
   function reset() {
     batch(() => {
@@ -107,6 +128,8 @@ export function Pool({ s }: { s: State }) {
       source.set("");
       status.set("");
       filters.set(false);
+      order.set(orders[0]);
+      expanded.set("");
       s.search.set("");
       chosen.set([]);
       multi.set(false);
@@ -126,6 +149,9 @@ export function Pool({ s }: { s: State }) {
     if (phone()) s.edit(id);
     else s.selected.set(id);
   }
+  function assign(row: card) {
+    if (!multi() && !editing().length && eligible(row)) editing.set([row]);
+  }
   function done(count: number) {
     batch(() => {
       editing.set([]);
@@ -136,55 +162,77 @@ export function Pool({ s }: { s: State }) {
     });
   }
   function filterMenu() {
+    const expand = (id: string) => expanded.set(id);
     return (
       <View
         class="gap-2 rounded-xl p-3"
-        style={{ backgroundColor: c().surface, borderWidth: 1, borderColor: c().line }}
+        style={{ backgroundColor: c().surface, borderWidth: phone() ? 0 : 1, borderColor: c().line }}
       >
-        <Select
-          testID="pool-scope"
-          accessibilityLabel={t("inbox.view")}
+        <PoolFilter
+          s={s}
+          id="pool-scope"
+          title={t("inbox.view")}
           value={scope()}
+          expanded={expanded() === "pool-scope"}
+          expand={expand}
           options={scopes.map((value) => ({ value, label: t("inbox." + value) }))}
-          onChange={({ value }) => {
+          change={(value) => {
             scope.set(value);
             status.set("");
             folded.set([]);
           }}
         />
-        <Select
-          testID="pool-project"
+        <PoolFilter
+          s={s}
+          id="pool-sort"
+          title={t("actions.sort")}
+          value={order()}
+          expanded={expanded() === "pool-sort"}
+          expand={expand}
+          options={orders.map((value) => ({ value, label: t("actions." + value) }))}
+          change={(value) => order.set(value)}
+        />
+        <PoolFilter
+          s={s}
+          id="pool-project"
+          title={t("editor.project")}
           searchable
-          accessibilityLabel={t("editor.project")}
-          placeholder={t("inbox.anyProject")}
+          empty={t("inbox.anyProject")}
           value={project()}
+          expanded={expanded() === "pool-project"}
+          expand={expand}
           options={projects().map((name) => ({ value: name, label: name }))}
-          onChange={({ value }) => project.set(value)}
-          onClear={() => project.set("")}
+          change={(value) => project.set(value)}
         />
-        <Select
-          testID="pool-source"
+        <PoolFilter
+          s={s}
+          id="pool-source"
+          title={t("editor.sourceApp")}
           searchable
-          accessibilityLabel={t("editor.sourceApp")}
-          placeholder={t("inbox.anySource")}
+          empty={t("inbox.anySource")}
           value={source()}
+          expanded={expanded() === "pool-source"}
+          expand={expand}
           options={sources().map((name) => ({ value: name, label: name }))}
-          onChange={({ value }) => source.set(value)}
-          onClear={() => source.set("")}
+          change={(value) => source.set(value)}
         />
-        <Select
-          testID="pool-status"
-          accessibilityLabel={t("inbox.anyStatus")}
-          placeholder={t("inbox.anyStatus")}
+        <PoolFilter
+          s={s}
+          id="pool-status"
+          title={t("actions.status")}
+          empty={t("inbox.anyStatus")}
           value={status()}
+          expanded={expanded() === "pool-status"}
+          expand={expand}
           options={stages.map((key, i) => ({ value: String(i), label: t(key) }))}
-          onChange={({ value }) => {
+          change={(value) => {
             status.set(value);
-            if (scope() === "pending") scope.set("all");
+            if (value && scope() === "pending") scope.set("all");
           }}
-          onClear={() => status.set("")}
         />
-        <Button testID="filters-reset" text={t("inbox.reset")} variant="secondary" onPress={reset} />
+        <If when={!phone()}>
+          <Button testID="filters-reset" text={t("inbox.reset")} variant="secondary" onPress={reset} />
+        </If>
       </View>
     );
   }
@@ -204,13 +252,26 @@ export function Pool({ s }: { s: State }) {
             }}
           />
         </If>
-        <If when={narrow() && !!row() && !row()?.container && !row()?.done}>
+        <If when={phone() && !!row() && !row()?.container && !row()?.done}>
+          <View style={{ position: "absolute", right: 2, top: 2 }}>
+            <IconButton
+              testID={"direct-" + id}
+              icon="users"
+              iconSize={18}
+              size={44}
+              accessibilityLabel={t("actions.assign", { title: row()?.title || "" })}
+              tint={c().accent}
+              onPress={() => assign(row()!)}
+            />
+          </View>
+        </If>
+        <If when={narrow() && !phone() && !!row() && !row()?.container && !row()?.done}>
           <Button
             testID={"direct-" + id}
             size="small"
             variant="tinted"
             text={t("inbox.quick")}
-            onPress={() => editing.set([row()!])}
+            onPress={() => assign(row()!)}
           />
         </If>
         <If when={narrow() && !phone() && s.selected() === id}>
@@ -231,6 +292,7 @@ export function Pool({ s }: { s: State }) {
           </Text>
           <Button
             testID="manage-projects"
+            style={phone() ? { height: 44 } : {}}
             text={t("directory.projects")}
             icon="inbox"
             size="small"
@@ -260,7 +322,7 @@ export function Pool({ s }: { s: State }) {
                 testID="clear-search"
                 icon="x"
                 accessibilityLabel={t("work.reset")}
-                size={34}
+                size={phone() ? 44 : 34}
                 iconSize={16}
                 onPress={() => {
                   chosen.set([]);
@@ -270,11 +332,14 @@ export function Pool({ s }: { s: State }) {
             </If>
             <Button
               testID="pool-filters"
+              style={phone() ? { height: 44 } : {}}
               text={t("inbox.filters")}
+              accessibilityLabel={t("actions.filters")}
               size="small"
               variant={filters() || activeFilters() ? "tinted" : "secondary"}
               onPress={() => {
-                animateDisclosure(s);
+                if (!phone()) animateDisclosure(s);
+                expanded.set("");
                 multi.set(false);
                 chosen.set([]);
                 filters.set(!filters());
@@ -283,6 +348,7 @@ export function Pool({ s }: { s: State }) {
             />
             <Button
               testID="pool-multi"
+              style={phone() ? { height: 44 } : {}}
               text={t(multi() ? "common.cancel" : "inbox.multi")}
               size="small"
               variant="outline"
@@ -297,7 +363,13 @@ export function Pool({ s }: { s: State }) {
           <If when={!filters() && activeFilters()}>
             <View class="flex-row items-center gap-2">
               <Text class="flex-1" style={{ fontSize: 13, color: c().accent, numberOfLines: 2 }}>
-                {[t("inbox." + scope()), project(), source(), status() ? t(stages[Number(status())]) : ""]
+                {[
+                  t("inbox." + scope()),
+                  project(),
+                  source(),
+                  status() ? t(stages[Number(status())]) : "",
+                  order() !== orders[0] ? t("actions." + order()) : "",
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </Text>
@@ -310,7 +382,7 @@ export function Pool({ s }: { s: State }) {
               />
             </View>
           </If>
-          <If when={multi()}>
+          <If when={multi() && !phone()}>
             <View class="flex-row flex-wrap gap-2 items-center">
               <Button
                 size="small"
@@ -328,6 +400,8 @@ export function Pool({ s }: { s: State }) {
                 onPress={() => editing.set(selection())}
               />
             </View>
+          </If>
+          <If when={multi()}>
             <Note s={s} text={t("inbox.handoff")} />
           </If>
         </If>
@@ -434,7 +508,10 @@ export function Pool({ s }: { s: State }) {
   return (
     <View
       class="flex-1"
-      style={{ backgroundColor: c().canvas, paddingBottom: phone() ? keyboardFrame().height : 0 }}
+      style={{
+        backgroundColor: c().canvas,
+        paddingBottom: phone() && !editing().length && !filters() ? keyboardFrame().height : 0,
+      }}
     >
       <View
         class="flex-1 self-center"
@@ -448,19 +525,38 @@ export function Pool({ s }: { s: State }) {
         }}
       >
         <View>
-          <If when={!multi() && !editing().length}>
+          <If when={!multi() && (phone() || !editing().length)}>
             <QuickCapture s={s} onSaved={reset} />
+          </If>
+          <If when={phone() && multi()}>
+            <View class="px-1">
+              <ActionFooter
+                s={s}
+                inline
+                secondary={{
+                  id: "pool-all",
+                  text: t("actions.all"),
+                  press: () => chosen.set(available().map((r) => r.id)),
+                }}
+                primary={{
+                  id: "pool-batch",
+                  text: t("inbox.batch") + " (" + selection().length + ")",
+                  disabled: !selection().length,
+                  press: () => editing.set(selection()),
+                }}
+              />
+            </View>
           </If>
         </View>
         <View class="flex-1 flex-row gap-4">
-          <If when={!narrow() || !editing().length}>
+          <If when={phone() || !narrow() || !editing().length}>
             <View
               class="gap-3 min-w-0"
               style={{
                 width: narrow() || !visible().length || (multi() && !editing().length) ? "100%" : "44%",
               }}
             >
-              <If when={!editing().length}>{toolbar()}</If>
+              <If when={phone() || !editing().length}>{toolbar()}</If>
               <Scroll
                 class="flex-1"
                 ref={(node) => {
@@ -470,7 +566,7 @@ export function Pool({ s }: { s: State }) {
               >
                 <View class="gap-2 pb-4">
                   <DraftTray s={s} />
-                  <If when={filters()}>{filterMenu()}</If>
+                  <If when={filters() && !phone()}>{filterMenu()}</If>
                   <If
                     when={!!rows().length}
                     else={
@@ -502,6 +598,7 @@ export function Pool({ s }: { s: State }) {
                         activeID={current()?.id}
                         checked={multi() ? (id) => checked().has(id) : undefined}
                         onSelect={select}
+                        onAssign={assign}
                         actions={actions}
                       />
                     </If>
@@ -518,17 +615,34 @@ export function Pool({ s }: { s: State }) {
               </If>
             }
           >
-            <Scroll class="flex-1" keyboardShouldPersistTaps="handled">
-              <View
-                class="rounded-xl p-4"
-                style={{ backgroundColor: c().surface, borderWidth: 1, borderColor: c().line }}
-              >
-                <Assignment s={s} tasks={editing()} cancel={() => editing.set([])} done={done} />
-              </View>
-            </Scroll>
+            <Assignment s={s} tasks={editing()} cancel={() => editing.set([])} done={done} />
           </If>
         </View>
       </View>
+      <If when={phone() && filters() && s.page() === "home"}>
+        <ActionPanel
+          s={s}
+          id="pool-filters-panel"
+          title={t("actions.filters")}
+          height={500}
+          close={() => filters.set(false)}
+          footer={
+            <ActionFooter
+              s={s}
+              secondary={{ id: "filters-reset", text: t("inbox.reset"), press: reset }}
+              primary={{
+                id: "filters-results",
+                text: t("actions.results", { count: filtered().length }),
+                press: () => filters.set(false),
+              }}
+            />
+          }
+        >
+          <Scroll class="flex-1" keyboardShouldPersistTaps="handled">
+            {filterMenu()}
+          </Scroll>
+        </ActionPanel>
+      </If>
     </View>
   );
 }

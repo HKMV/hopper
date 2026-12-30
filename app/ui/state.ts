@@ -24,18 +24,32 @@ export function createState(go: Workspace) {
     lane = signal(0);
   // AI settings use a separate dialog size. Retain the originating category
   // across native dialog reconstruction until the user exits settings.
-  const settingsGroup = signal("appearance");
+  const settingsGroup = signal("");
+  const closeDirectory = { request: undefined as (() => void) | undefined };
+  const instantSettings = signal(false);
+  const panelOpen = signal(false);
+  const assigning = signal(false);
   const splitPage = signal("");
   const studio = signal(false),
     aiSetup = signal(false);
   const page = signal("home"),
     selected = signal(0),
     notice = signal("");
+  // Block the native selection shortcut while an action owns the foreground.
+  // Clearing this also releases a capture that raced with the panel opening.
+  let previousPanel = false;
+  effect(() => {
+    const open = panelOpen() || assigning();
+    if (previousPanel === open) return;
+    previousPanel = open;
+    untracked(() => {
+      if (page() === "home") go.editing(open);
+    });
+  });
   const planning = signal(false);
   const composing = signal(false);
   const quickText = signal("");
   const search = signal("");
-  const closeEditor = { request: undefined as (() => void) | undefined };
   const resumeID = signal(-1);
   const sidebarOpen = signal(windowSize().width >= 1100);
   const sidebarWidth = signal(226);
@@ -129,6 +143,18 @@ export function createState(go: Workspace) {
     });
     return pending;
   }
+  function openSettings(keyboard = false) {
+    if (page() !== "home" || panelOpen() || data().failed) return;
+    instantSettings.set(keyboard);
+    page.set("settings");
+  }
+  function backSettings() {
+    if (aiSetup()) {
+      aiSetup.set(false);
+      if (phone()) settingsGroup.set("");
+    } else if (phone() && settingsGroup()) settingsGroup.set("");
+    else navigate(tab());
+  }
   function navigate(index: number) {
     notice.set("");
     planning.set(false);
@@ -136,7 +162,8 @@ export function createState(go: Workspace) {
     splitPage.set("");
     studio.set(false);
     aiSetup.set(false);
-    settingsGroup.set("appearance");
+    settingsGroup.set("");
+    instantSettings.set(false);
     page.set("home");
   }
   const capture = signal<{ text?: string; source?: string } | null>(null);
@@ -164,7 +191,7 @@ export function createState(go: Workspace) {
     if (!request.active) return;
     untracked(() =>
       batch(() => {
-        const editing = ["edit", "project", "person"].includes(page());
+        const editing = panelOpen() || assigning() || ["edit", "project", "person"].includes(page());
         if (editing || data().failed) go.editing(editing);
         else edit(0, { text: request.text || "", source: request.source || "" });
       }),
@@ -175,11 +202,12 @@ export function createState(go: Workspace) {
     span.set(unit);
     anchor.set(start);
   }
+  keymap.bind("mod+,", () => openSettings(true));
   keymap.bind("mod+b", () => {
-    if (!phone() && page() === "home") sidebarOpen.update((value) => !value);
+    if (!panelOpen() && !phone() && page() === "home") sidebarOpen.update((value) => !value);
   });
   keymap.bind("mod+n", () => {
-    if (page() === "home" && !data().failed) edit(0, null, true);
+    if (!panelOpen() && page() === "home" && !data().failed) edit(0, null, true);
   });
   return {
     go,
@@ -196,6 +224,12 @@ export function createState(go: Workspace) {
     studio,
     aiSetup,
     settingsGroup,
+    backSettings,
+    openSettings,
+    instantSettings,
+    closeDirectory,
+    assigning,
+    panelOpen,
     page,
     selected,
     notice,
@@ -213,7 +247,6 @@ export function createState(go: Workspace) {
     reduced,
     setMotion,
     instantEditor,
-    closeEditor,
     resumeID,
     resume,
     revision,

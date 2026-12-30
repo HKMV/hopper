@@ -1,3 +1,7 @@
+import { ActionFooter, touchAction, sharedRowAction } from "../shared/ActionFooter";
+import { ActionPanel } from "../shared/ActionPanel";
+import { PageDialog } from "../shared/PageDialog";
+import { RequestFields, NameOptions, type NameField } from "./RequestFields";
 import type { Section } from "./design";
 import { BackHandler } from "nsgo/mobile";
 import { Advice } from "./Advice";
@@ -5,7 +9,7 @@ import { Split } from "./Split";
 import { keepLocalDraft, loadLocalDraft, removeLocalDraft } from "./DraftTray";
 import type { draft as RequestDraft, splitRow } from "hopper/native";
 import { Studio } from "./Studio";
-import { Clipboard, cleanup, keymap, computed, keyboardFrame, signal, Scroll, Text, View } from "nsgo";
+import { Clipboard, Keyboard, cleanup, keymap, computed, signal, Scroll, Text, View } from "nsgo";
 import { Button, DatePicker, Icon, IconButton, Input } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { type State } from "../state";
@@ -13,6 +17,15 @@ import { PanelHeader } from "../shared/PanelHeader";
 
 export function Editor({ s }: { s: State }) {
   const c = s.colors;
+  const detailed = signal(
+    !s.phone() || !!s.selected() || s.resumeID() >= 0 || !!s.splitPage() || s.instantEditor(),
+  );
+  const short = () => !detailed() && s.phone() && !s.splitPage() && !s.studio() && !s.planning();
+  const picker = signal<NameField | null>(null);
+  function choose(id: NameField | null) {
+    Keyboard.dismiss();
+    picker.set(id);
+  }
   let localID = s.resumeID();
   let original = s.go.edit(localID >= 0 ? 0 : s.selected());
   const draft = signal<RequestDraft>({
@@ -99,7 +112,6 @@ export function Editor({ s }: { s: State }) {
   }
   cleanup(() => {
     mounted = false;
-    s.closeEditor.request = undefined;
     s.resumeID.set(-1);
     s.splitPage.set("");
     s.studio.set(false);
@@ -111,6 +123,10 @@ export function Editor({ s }: { s: State }) {
   });
   function cancel() {
     if (busy()) return;
+    if (picker()) {
+      choose(null);
+      return;
+    }
     if (dialog() === "loading" || dialog() === "failed") {
       s.navigate(s.tab());
       return;
@@ -140,23 +156,13 @@ export function Editor({ s }: { s: State }) {
     }
     if (picks().length || localID >= 0 || JSON.stringify(draft()) !== initial) {
       s.notice.set("");
+      Keyboard.dismiss();
       dialog.set("exit");
       return;
     }
     s.navigate(s.tab());
   }
-  s.closeEditor.request = cancel;
-  cleanup(
-    BackHandler.onBackPress(
-      () => {
-        cancel();
-        return true;
-      },
-      { ignoreEscape: true },
-    ),
-  );
   keymap.bind("mod+enter", () => save(!!draft().finished));
-  keymap.bind("escape", cancel);
   async function leave(keep: boolean) {
     if (busy()) return;
     busy.set(true);
@@ -207,6 +213,7 @@ export function Editor({ s }: { s: State }) {
         <View class="gap-2">
           <Button
             testID="open-advice"
+            style={s.phone() ? { height: 44, borderRadius: 12 } : {}}
             disabled={busy()}
             icon="calendar-days"
             text={t("advice.open")}
@@ -255,6 +262,16 @@ export function Editor({ s }: { s: State }) {
           <Text class="flex-1" style={{ color: c().text, fontWeight: 600, fontSize: 13 }}>
             {t("editor." + name)}
           </Text>
+          <If when={s.phone() && (id === "project" || id === "module" || id === "owner")}>
+            <IconButton
+              icon="chevron-right"
+              size={36}
+              iconSize={15}
+              accessibilityLabel={t("nav.choose", { field: t("editor." + name) })}
+              testID={"choose-" + id}
+              onPress={() => choose(id as NameField)}
+            />
+          </If>
           <If when={(id === "project" || id === "module" || id === "owner") && !!draft()[id]}>
             <IconButton
               testID={"clear-" + id}
@@ -266,7 +283,14 @@ export function Editor({ s }: { s: State }) {
             />
           </If>
           <If when={id === "text" && !draft().text}>
-            <Button testID="paste" size="small" variant="tinted" text={t("capture.paste")} onPress={paste} />
+            <Button
+              testID="paste"
+              style={s.phone() ? { height: 44, borderRadius: 12 } : {}}
+              size="small"
+              variant="tinted"
+              text={t("capture.paste")}
+              onPress={paste}
+            />
           </If>
         </View>
         <Input
@@ -378,7 +402,7 @@ export function Editor({ s }: { s: State }) {
     }
   }
   function save(finished: boolean, again = false) {
-    if (busy() || dialog() || s.planning() || s.studio() || s.splitPage()) return;
+    if (busy() || picker() || dialog() || s.planning() || s.studio() || s.splitPage()) return;
     if (picks().length) {
       pendingFinish = finished;
       addNext = again;
@@ -392,10 +416,18 @@ export function Editor({ s }: { s: State }) {
     return (
       <Scroll class="flex-1" contentStyle={{ flexGrow: 1, justifyContent: "center" }}>
         <View
-          class="self-center gap-4"
+          class="self-center gap-3"
           style={{ padding: s.phone() ? 20 : 32, width: "100%", maxWidth: 480 }}
         >
-          <Text role="header" style={{ fontSize: 20, fontWeight: 700, color: c().text }}>
+          <Text
+            role="header"
+            style={{
+              fontSize: 20,
+              fontWeight: 700,
+              color: c().text,
+              textAlign: s.phone() ? "center" : "left",
+            }}
+          >
             {t(
               dialog() === "exit"
                 ? "uxedit.unsaved"
@@ -412,6 +444,7 @@ export function Editor({ s }: { s: State }) {
           <If when={dialog() === "exit"}>
             <Text style={{ fontSize: 14, lineHeight: 22, color: c().muted }}>{t("uxedit.unsavedHint")}</Text>
             <Button
+              style={s.phone() ? touchAction : {}}
               testID="draft-keep"
               variant="primary"
               text={t("uxedit.leave")}
@@ -419,6 +452,7 @@ export function Editor({ s }: { s: State }) {
               onPress={() => leave(true)}
             />
             <Button
+              style={s.phone() ? touchAction : {}}
               testID="draft-continue"
               variant="outline"
               text={t("uxedit.resume")}
@@ -426,6 +460,7 @@ export function Editor({ s }: { s: State }) {
               onPress={cancel}
             />
             <Button
+              style={s.phone() ? touchAction : {}}
               testID="draft-discard"
               variant="danger"
               text={t("uxedit.discard")}
@@ -441,6 +476,7 @@ export function Editor({ s }: { s: State }) {
             <Text style={{ fontSize: 14, lineHeight: 22, color: c().muted }}>{t("uxedit.stagedHint")}</Text>
             <If when={!pendingFinish}>
               <Button
+                style={s.phone() ? touchAction : {}}
                 testID="save-with-tasks"
                 variant="primary"
                 disabled={busy() || !!staged()?.error || !staged()?.count}
@@ -449,6 +485,7 @@ export function Editor({ s }: { s: State }) {
               />
             </If>
             <Button
+              style={s.phone() ? touchAction : {}}
               testID="save-review"
               variant="outline"
               text={t("uxedit.review")}
@@ -459,6 +496,7 @@ export function Editor({ s }: { s: State }) {
               }}
             />
             <Button
+              style={s.phone() ? touchAction : {}}
               testID="save-parent"
               variant="secondary"
               text={t("uxedit.parentOnly")}
@@ -466,6 +504,7 @@ export function Editor({ s }: { s: State }) {
               onPress={() => commit(pendingFinish, undefined, addNext)}
             />
             <Button
+              style={s.phone() ? touchAction : {}}
               testID="save-back"
               variant="secondary"
               text={t("uxedit.backToForm")}
@@ -474,7 +513,13 @@ export function Editor({ s }: { s: State }) {
             />
           </If>
           <If when={dialog() === "failed"}>
-            <Button testID="draft-back" variant="outline" text={t("common.close")} onPress={cancel} />
+            <Button
+              style={s.phone() ? touchAction : {}}
+              testID="draft-back"
+              variant="outline"
+              text={t("common.close")}
+              onPress={cancel}
+            />
           </If>
         </View>
       </Scroll>
@@ -485,11 +530,121 @@ export function Editor({ s }: { s: State }) {
     previous.set(null);
     draft.set({ ...draft(), plan: day });
   }
-  return (
-    <View class="flex-1" style={{ paddingBottom: s.phone() ? keyboardFrame().height : 0 }}>
-      <If
-        when={!!dialog()}
-        else={
+  function weeks() {
+    return (
+      <View class="flex-row flex-wrap gap-1">
+        <Button
+          testID="this-week"
+          size="small"
+          variant={draft().plan === s.go.monday(0) ? "tinted" : "outline"}
+          text={t("period.currentWeek")}
+          onPress={() => plan(s.go.monday(0))}
+        />
+        <Button
+          testID="next-week"
+          size="small"
+          variant={draft().plan === s.go.monday(1) ? "tinted" : "outline"}
+          text={t("period.nextWeek")}
+          onPress={() => plan(s.go.monday(1))}
+        />
+        <Button
+          testID="later-week"
+          size="small"
+          variant={draft().plan === s.go.monday(2) ? "tinted" : "outline"}
+          text={t("capture.later")}
+          onPress={() => plan(s.go.monday(2))}
+        />
+        <Button
+          testID="clear-week"
+          size="small"
+          variant={!draft().plan ? "tinted" : "outline"}
+          text={t("task.unscheduled")}
+          onPress={() => plan("")}
+        />
+      </View>
+    );
+  }
+  const title = () => t(s.selected() ? "editor.edit" : s.capture() ? "capture.title" : "editor.new");
+  const pickTitle = () => t("nav.choose", { field: t("editor." + (picker() || "project")) });
+  function names() {
+    return (
+      <NameOptions
+        s={s}
+        field={picker() || "project"}
+        names={
+          picker() === "project" ? projects() : picker() === "module" ? modules() : s.data().people || []
+        }
+        selected={draft()[picker() || "project"] || ""}
+        choose={(value) => {
+          const id = picker();
+          if (id) setField(id, value);
+          choose(null);
+        }}
+      />
+    );
+  }
+  function quick() {
+    return (
+      <ActionPanel
+        s={s}
+        id="editor-dialog"
+        height={578}
+        title={picker() ? pickTitle() : title()}
+        close={cancel}
+        footer={
+          <If when={!picker()}>
+            <ActionFooter
+              s={s}
+              secondary={{
+                id: "editor-expand",
+                text: t("inbox.full"),
+                disabled: busy(),
+                press: () => {
+                  Keyboard.dismiss();
+                  detailed.set(true);
+                },
+              }}
+              primary={{ id: "save", text: t("editor.saveNew"), busy: busy(), press: () => save(false) }}
+            />
+          </If>
+        }
+      >
+        <If
+          when={!!picker()}
+          else={
+            <Scroll class="flex-1" keyboardShouldPersistTaps="handled">
+              <View class="gap-2 px-4 py-2">
+                <If when={!!s.notice()}>
+                  <Text style={{ color: c().warn, fontSize: 13 }}>{t(s.notice())}</Text>
+                </If>
+                {field("text", "requirement", "sourceHint")}
+                <RequestFields s={s} task={draft()} choose={choose} />
+                <Text class="pt-1" style={{ fontSize: 13, color: c().muted }}>
+                  {t("editor.planDate") + (draft().plan ? " · " + draft().plan : "")}
+                </Text>
+                {weeks()}
+              </View>
+            </Scroll>
+          }
+        >
+          {names()}
+        </If>
+      </ActionPanel>
+    );
+  }
+  function details() {
+    return (
+      <PageDialog
+        s={s}
+        id={s.capture() ? "capture-dialog" : "editor-dialog"}
+        title={title()}
+        instant={s.instantEditor()}
+        close={cancel}
+        width={1016}
+        height={s.studio() || s.splitPage() ? 792 : 674}
+      >
+        <View class="flex-1">
+          <EditorBack cancel={cancel} />
           <If
             when={s.planning()}
             else={
@@ -505,6 +660,7 @@ export function Editor({ s }: { s: State }) {
                           title={t(draft().id ? "editor.edit" : s.capture() ? "capture.title" : "editor.new")}
                           onClose={cancel}
                           saveText={t(draft().id || s.phone() ? "common.save" : "editor.saveNew")}
+                          busy={busy()}
                           onSave={() => save(!!draft().finished)}
                         />
                         <Scroll class="flex-1" keyboardShouldPersistTaps="handled">
@@ -537,19 +693,23 @@ export function Editor({ s }: { s: State }) {
                               <View class="flex-row flex-wrap gap-2">
                                 <Button
                                   testID="open-studio"
+                                  style={s.phone() ? sharedRowAction : {}}
                                   disabled={busy()}
                                   icon="file-text"
                                   variant="tinted"
-                                  text={t("studio.title")}
+                                  text={t(s.phone() ? "actions.design" : "studio.title")}
+                                  accessibilityLabel={t("studio.title")}
                                   onPress={() => s.studio.set(true)}
                                 />
                                 <If when={!draft().parentID && !draft().finished}>
                                   <Button
                                     testID="open-split"
+                                    style={s.phone() ? sharedRowAction : {}}
                                     disabled={busy()}
                                     icon="columns-3"
                                     variant="outline"
-                                    text={t("split.title")}
+                                    text={t(s.phone() ? "studioFlow.split" : "split.title")}
+                                    accessibilityLabel={t("split.title")}
                                     onPress={() => s.splitPage.set("raw")}
                                   />
                                 </If>
@@ -565,6 +725,7 @@ export function Editor({ s }: { s: State }) {
                                   {stagedSummary()}
                                   <Button
                                     testID="staged-review"
+                                    style={s.phone() ? { height: 44, borderRadius: 12 } : {}}
                                     variant="outline"
                                     text={t("uxedit.review")}
                                     onPress={() => s.splitPage.set("raw")}
@@ -707,36 +868,7 @@ export function Editor({ s }: { s: State }) {
                                     dateFormat="%Y-%m-%d"
                                     onChange={(e) => plan(typeof e.value === "string" ? e.value : "")}
                                   />
-                                  <View class="flex-row flex-wrap gap-1">
-                                    <Button
-                                      testID="this-week"
-                                      size="small"
-                                      variant={draft().plan === s.go.monday(0) ? "tinted" : "outline"}
-                                      text={t("period.currentWeek")}
-                                      onPress={() => plan(s.go.monday(0))}
-                                    />
-                                    <Button
-                                      testID="next-week"
-                                      size="small"
-                                      variant={draft().plan === s.go.monday(1) ? "tinted" : "outline"}
-                                      text={t("period.nextWeek")}
-                                      onPress={() => plan(s.go.monday(1))}
-                                    />
-                                    <Button
-                                      testID="later-week"
-                                      size="small"
-                                      variant={draft().plan === s.go.monday(2) ? "tinted" : "outline"}
-                                      text={t("capture.later")}
-                                      onPress={() => plan(s.go.monday(2))}
-                                    />
-                                    <Button
-                                      testID="clear-week"
-                                      size="small"
-                                      variant={!draft().plan ? "tinted" : "outline"}
-                                      text={t("task.unscheduled")}
-                                      onPress={() => plan("")}
-                                    />
-                                  </View>
+                                  {weeks()}
                                 </View>
 
                                 <View class="rounded-lg p-3" style={{ backgroundColor: c().tint }}>
@@ -755,6 +887,7 @@ export function Editor({ s }: { s: State }) {
                                 <If when={!!draft().id}>
                                   <Button
                                     testID="toggle"
+                                    style={s.phone() ? touchAction : {}}
                                     variant="tinted"
                                     text={t(draft().finished ? "editor.reopen" : "editor.complete")}
                                     onPress={() => save(!draft().finished)}
@@ -765,18 +898,16 @@ export function Editor({ s }: { s: State }) {
                           </View>
                         </Scroll>
                         <If when={!draft().id}>
-                          <View
-                            class="flex-row justify-end px-4 py-2"
-                            style={{ backgroundColor: c().surface, borderTopWidth: 1, borderColor: c().line }}
-                          >
-                            <Button
-                              testID="save-next"
-                              variant="tinted"
-                              disabled={busy() || !draft().text?.trim()}
-                              text={t("uxedit.saveAgain")}
-                              onPress={() => save(false, true)}
-                            />
-                          </View>
+                          <ActionFooter
+                            s={s}
+                            primary={{
+                              id: "save-next",
+                              variant: "tinted",
+                              disabled: busy() || !draft().text?.trim(),
+                              text: t("uxedit.saveAgain"),
+                              press: () => save(false, true),
+                            }}
+                          />
                         </If>
                       </View>
                     }
@@ -810,10 +941,51 @@ export function Editor({ s }: { s: State }) {
           >
             <Advice s={s} task={draft} apply={accept} close={() => s.planning.set(false)} />
           </If>
-        }
+          <If when={!!picker()}>
+            <ActionPanel s={s} id="name-options" title={pickTitle()} height={440} close={cancel}>
+              {names()}
+            </ActionPanel>
+          </If>
+        </View>
+      </PageDialog>
+    );
+  }
+  return (
+    <If
+      when={!!dialog()}
+      else={
+        <If when={short()} else={details()}>
+          {quick()}
+        </If>
+      }
+    >
+      <PageDialog
+        s={s}
+        id="editor-dialog"
+        confirm
+        title={title()}
+        close={cancel}
+        width={480}
+        height={dialog() === "save" ? 440 : 365}
       >
+        <EditorBack cancel={cancel} />
         {prompt()}
-      </If>
-    </View>
+      </PageDialog>
+    </If>
   );
+}
+
+// Register after the native dialog to consume back at the innermost step.
+function EditorBack({ cancel }: { cancel: () => void }) {
+  keymap.bind("escape", cancel);
+  cleanup(
+    BackHandler.onBackPress(
+      () => {
+        cancel();
+        return true;
+      },
+      { ignoreEscape: true },
+    ),
+  );
+  return <View />;
 }

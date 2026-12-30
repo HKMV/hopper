@@ -7,8 +7,31 @@ import { ScheduleCalendar } from "./ScheduleCalendar";
 export function Timeline({ s }: { s: State }) {
   const c = s.colors;
   return (
-    <View class="gap-3">
-      <View class="items-center gap-2 rounded-xl" style={{ borderWidth:1,borderColor:c().line,padding:s.phone()?6:11,backgroundColor:c().surface, flexDirection: s.phone() ? "column" : "row" }}>
+    <View
+      class="gap-3"
+      testID="timeline"
+      panActivation={{ activeOffsetX: 16, failOffsetY: 12 }}
+      onPanEnd={({ cancelled, translation, velocity }) => {
+        const { x, y } = translation;
+        if (
+          cancelled ||
+          Math.abs(x) < 2 * Math.abs(y) ||
+          (Math.abs(x) < 48 && (Math.abs(x) < 20 || Math.abs(velocity.x) < 550))
+        )
+          return;
+        s.period(s.span(), (x < 0 ? s.data().next : s.data().previous) || "");
+      }}
+    >
+      <View
+        class="items-center gap-2 rounded-xl"
+        style={{
+          borderWidth: 1,
+          borderColor: c().line,
+          padding: s.phone() ? 6 : 11,
+          backgroundColor: c().surface,
+          flexDirection: s.phone() ? "column" : "row",
+        }}
+      >
         <View class="flex-row items-center gap-1">
           <IconButton
             testID="previous"
@@ -18,7 +41,7 @@ export function Timeline({ s }: { s: State }) {
             accessibilityLabel={t("period.previous")}
             onPress={() => s.period(s.span(), s.data().previous || "")}
           />
-          <Text style={{ fontSize: s.phone() ? 15 : 18, color: c().text, fontWeight: 600 }}>
+          <Text testID="period-label" style={{ fontSize: s.phone() ? 15 : 18, color: c().text, fontWeight: 600 }}>
             {s.data().label}
           </Text>
           <IconButton

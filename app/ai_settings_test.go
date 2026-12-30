@@ -64,12 +64,12 @@ func exerciseManualModels(t *testing.T, a *nsgotest.App, shot string) {
 	a.ScrollIntoView("id:ai-remove-second")
 	a.Press("id:ai-remove-second")
 	a.WaitUntil(time.Second, func() bool { return !a.Exists("id:ai-model-second") && a.Find("id:ai-model-first").Props.Checked })
-	a.Press("id:ai-cancel")
+	a.Press("id:ai-back")
 	a.WaitFor("id:open-ai", time.Second)
 	a.Press("id:open-ai")
 	a.WaitFor("id:ai-model-second", time.Second)
 	a.WaitUntil(time.Second, func() bool { return a.Find("id:ai-model-second").Props.Checked })
-	a.Press("id:ai-cancel")
+	a.Press("id:ai-back")
 }
 
 // TestAIModelDiscovery runs in js/wasm too, where httptest cannot open a loopback socket.

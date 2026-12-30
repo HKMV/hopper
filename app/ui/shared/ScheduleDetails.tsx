@@ -37,10 +37,10 @@ export function ScheduleDetails(p: {
         </If>
         <IconButton
           testID={p.prefix + "-close"}
-          icon="x"
-          size={36}
+          icon={s.phone() ? "chevron-up" : "x"}
+          size={s.phone() ? 44 : 36}
           iconSize={16}
-          accessibilityLabel={t("scheduleViews.dismiss")}
+          accessibilityLabel={t(s.phone() ? "scheduleViews.collapse" : "preferences.close")}
           onPress={p.dismiss}
         />
       </View>

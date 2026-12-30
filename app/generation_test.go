@@ -88,13 +88,20 @@ func runGeneration(t *testing.T, phone bool) {
 	a.WaitFor("id:open-ai", 3*time.Second)
 	a.Press("id:close-settings")
 	a.Press("id:new")
+	expandNew(a)
 	a.WaitFor("id:text", time.Second)
 	a.Type("id:text", "Filter by batch")
 	a.Press("id:open-studio")
 	press := func(id string) {
 		t.Helper()
 		a.WaitFor("id:"+id, 3*time.Second)
-		if id != "studio-ui" && id != "studio-back" && id != "studio-split" && id != "split-back" {
+		switch id {
+		case "studio-ui", "studio-back", "studio-split", "split-back":
+		case "studio-prepare", "studio-send", "studio-adopt", "studio-confirm", "split-prepare", "split-send":
+			if !phone {
+				a.ScrollIntoView("id:" + id)
+			}
+		default:
 			a.ScrollIntoView("id:" + id)
 		}
 		a.Press("id:" + id)

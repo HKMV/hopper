@@ -1,6 +1,6 @@
 import { fadeOnChange } from "../shared/motion";
-import { Scroll, Text, View } from "nsgo";
-import { Button, Icon, IconButton, SidebarShell, TabShell } from "nsgo/ui";
+import { Scroll, Text, View, safeAreaInsets, keyboardFrame } from "nsgo";
+import { Button, Icon, IconButton, SidebarShell } from "nsgo/ui";
 import { Button as NavItem } from "nsgo/base";
 import { t } from "nsgo/i18n";
 import { tabs, type State } from "../state";
@@ -48,27 +48,30 @@ function Home({ s }: { s: State }) {
   );
 }
 
-function Tools({ s }: { s: State }) {
+function SettingsButton({ s }: { s: State }) {
   return (
-    <View class="flex-row items-center gap-2">
-      <IconButton
-        testID="settings"
-        icon="settings"
-        accessibilityLabel={t("nav.settings")}
-        tooltip={t("nav.settings")}
-        size={s.phone() ? 44 : 32}
-        iconSize={17}
-        onPress={() => s.page.set("settings")}
-      />
-      <Button
-        testID="new"
-        icon="plus"
-        size={s.phone() ? "default" : "small"}
-        text={t("editor.new")}
-        variant="primary"
-        onPress={() => s.edit(0)}
-      />
-    </View>
+    <IconButton
+      testID="settings"
+      icon="settings"
+      accessibilityLabel={t("nav.settings")}
+      tooltip={t("nav.settings")}
+      size={s.phone() ? 44 : 32}
+      iconSize={17}
+      onPress={() => s.openSettings()}
+    />
+  );
+}
+
+function NewButton({ s }: { s: State }) {
+  return (
+    <Button
+      testID="new"
+      icon="plus"
+      size="small"
+      text={t("editor.new")}
+      variant="primary"
+      onPress={() => s.edit(0)}
+    />
   );
 }
 
@@ -155,6 +158,16 @@ export function Desktop({ s }: { s: State }) {
             <Icon name="users" size={16} color={s.colors().muted} />
             <Text style={{ fontSize: 13, color: s.colors().muted }}>{t("directory.people")}</Text>
           </NavItem>
+          <NavItem
+            testID={open() ? "settings" : "hidden-settings"}
+            accessibilityLabel={t("nav.settings")}
+            class="flex-row items-center px-3 gap-3 rounded-lg active:opacity-75"
+            style={{ minHeight: 40 }}
+            onPress={() => s.openSettings()}
+          >
+            <Icon name="settings" size={16} color={s.colors().muted} />
+            <Text style={{ fontSize: 13, color: s.colors().muted }}>{t("nav.settings")}</Text>
+          </NavItem>
         </View>,
       ]}
       header={[
@@ -176,13 +189,18 @@ export function Desktop({ s }: { s: State }) {
                 />
               )}
             </Each>
+            <SettingsButton s={s} />
           </View>
         </If>,
         <Text role="header" style={{ fontSize: 16, fontWeight: 700, color: s.colors().text }}>
           {t(tabs[s.tab()])}
         </Text>,
       ]}
-      actions={[<Tools s={s} />]}
+      actions={[
+        <View class="pr-3">
+          <NewButton s={s} />
+        </View>,
+      ]}
       content={[<Home s={s} />]}
     />
   );
@@ -194,7 +212,7 @@ export function Compact({ s, showLogo }: { s: State; showLogo: boolean }) {
       <View
         class="flex-row items-center px-3 gap-1"
         style={{
-          minHeight: 58,
+          minHeight: 52,
           borderBottomWidth: 1,
           borderColor: s.colors().line,
           backgroundColor: s.colors().surface,
@@ -211,19 +229,78 @@ export function Compact({ s, showLogo }: { s: State; showLogo: boolean }) {
         >
           {t(tabs[s.tab()])}
         </Text>
-        <Tools s={s} />
+        <SettingsButton s={s} />
       </View>
-      <TabShell
-        edge="bottom"
-        selected={s.tab()}
-        onChange={({ index }) => s.navigate(index)}
-        tabs={tabs.map((key, i) => ({
-          textFunc: () => t(key),
-          icon: icons[i],
-          testID: `nav-${i}`,
-          content: <Home s={s} />,
-        }))}
-      />
+      <Home s={s} />
+      <If when={!keyboardFrame().height || s.page() !== "home"}>
+        <CompactBar s={s} />
+      </If>
+    </View>
+  );
+}
+
+// The center item is a command, never a selected tab. Keep one mounted Home
+// so opening it leaves the current scroll position, filters and tab intact.
+function CompactBar({ s }: { s: State }) {
+  const safe = safeAreaInsets(),
+    c = s.colors;
+  function tab(i: number) {
+    const selected = () => s.tab() === i;
+    const color = () => (selected() ? c().accent : c().muted);
+    return (
+      <NavItem
+        testID={"nav-" + i}
+        role="tab"
+        selected={selected()}
+        accessibilityLabel={t(tabs[i])}
+        class="flex-1 items-center justify-center gap-1 active:opacity-70"
+        style={{ minHeight: 56 }}
+        onPress={() => s.navigate(i)}
+      >
+        <View
+          class="items-center justify-center rounded-full"
+          style={{ width: 44, height: 26, backgroundColor: selected() ? c().tint : "transparent" }}
+        >
+          <Icon name={icons[i]} size={18} color={color()} />
+        </View>
+        <Text style={{ fontSize: 11, fontWeight: selected() ? 700 : 500, color: color(), numberOfLines: 1 }}>
+          {t(tabs[i])}
+        </Text>
+      </NavItem>
+    );
+  }
+  return (
+    <View
+      testID="tab-bar"
+      style={{
+        backgroundColor: c().surface,
+        borderTopWidth: 1,
+        borderColor: c().line,
+        paddingBottom: safe().bottom,
+      }}
+    >
+      <View class="flex-row items-center self-center" style={{ width: "100%", maxWidth: 580, minHeight: 64 }}>
+        {tab(0)}
+        {tab(1)}
+        <NavItem
+          testID="new"
+          class="flex-1 items-center justify-center gap-1 active:opacity-75"
+          accessibilityLabel={t("editor.new")}
+          style={{ minHeight: 62 }}
+          onPress={() => s.edit(0)}
+        >
+          <View
+            class="items-center justify-center rounded-full"
+            testID="new-face"
+            style={{ width: 46, height: 46, marginTop: -10, backgroundColor: c().accent }}
+          >
+            <Icon name="plus" size={25} color={c().dark ? c().canvas : "#FFFFFF"} />
+          </View>
+          <Text style={{ fontSize: 11, fontWeight: 600, color: c().accent }}>{t("nav.create")}</Text>
+        </NavItem>
+        {tab(2)}
+        {tab(3)}
+      </View>
     </View>
   );
 }

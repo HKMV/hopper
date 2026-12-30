@@ -1,9 +1,15 @@
+import { ActionFooter } from "../shared/ActionFooter";
+import { PageHeader } from "../shared/PageHeader";
+import { ConfirmDialog } from "../shared/ConfirmDialog";
 import {
   Clipboard,
   Scroll,
   Text,
   View,
   computed,
+  cleanup,
+  keymap,
+  platform,
   effect,
   keyboardFrame,
   safeAreaInsets,
@@ -11,8 +17,9 @@ import {
   Storage,
   windowSize,
 } from "nsgo";
-import { Dialog } from "nsgo/base";
+import { PageDialog } from "../shared/PageDialog";
 import { language, t } from "nsgo/i18n";
+import { BackHandler } from "nsgo/mobile";
 import { Button, IconButton, Input, Tabs } from "nsgo/ui";
 import type { State } from "../state";
 
@@ -93,10 +100,7 @@ export function ReportPreview(p: {
           if (!saved || !formats.some((format) => saved[format])) throw new Error();
           for (const format of formats) {
             const entry = saved[format];
-            if (
-              entry !== undefined &&
-              (typeof entry?.source !== "string" || typeof entry.text !== "string")
-            )
+            if (entry !== undefined && (typeof entry?.source !== "string" || typeof entry.text !== "string"))
               throw new Error();
           }
           drafts.set(saved);
@@ -147,12 +151,16 @@ export function ReportPreview(p: {
     }
   }
   const insets = safeAreaInsets();
-  const available = () =>
-    windowSize().height - insets().top - Math.max(insets().bottom, keyboardFrame().height);
-  const width = () =>
-    Math.min(750, windowSize().width - insets().left - insets().right - (s.phone() ? 16 : 48));
-  const height = () => Math.min(720, available() - (s.phone() ? 16 : 48));
-  const padding = () => (s.phone() ? 12 : 22);
+  const desktop = ["windows", "macos", "linux"].includes(platform.os);
+  const top = () => insets().top + (s.phone() && desktop ? 48 : 0);
+  const available = () => windowSize().height - top() - Math.max(insets().bottom, keyboardFrame().height);
+  const padding = () => (s.phone() ? 16 : 22);
+  const short = () => available() < 320;
+  function back() {
+    if (editing() && s.phone()) editing.set(false);
+    else close();
+    return true;
+  }
   const status = () => {
     if (state() === "failed") return "uxedit.localError";
     if (state() === "unreadable") return "uxedit.unavailable";
@@ -165,116 +173,131 @@ export function ReportPreview(p: {
     <If when={open() || !!s.data().count || hasDraft() || state() === "failed" || state() === "unreadable"}>
       <Button
         testID="report-preview"
+        style={s.phone() ? { height: 44, borderRadius: 12, flexBasis: 0, flexGrow: 1 } : {}}
         variant="tinted"
         disabled={state() === "loading"}
         text={t(hasDraft() ? "reportPreview.resume" : "reportPreview.open")}
         onPress={show}
       />
       <If when={open()}>
-        <Dialog
-          open
-          animation={s.reduced() ? "none" : "fade"}
-          testID="report-preview-dialog"
-          accessibilityLabel={t("reportPreview.title")}
-          onOpenChange={({ open }) => {
-            if (!open) {
-              if (confirming()) confirming.set(false);
-              else close();
-            }
-          }}
-          backdropStyle={{ backgroundColor: "#0C222D65" }}
-          style={{
-            width: width(),
-            height: height(),
-            marginLeft: insets().left + (windowSize().width - insets().left - insets().right - width()) / 2,
-            marginTop: insets().top + (available() - height()) / 2,
-            borderRadius: 16,
-            overflow: "hidden",
-            backgroundColor: c().surface,
-          }}
+        <PageDialog
+          s={s}
+          id="report-preview-dialog"
+          title={t("reportPreview.title")}
+          width={750}
+          height={720}
+          close={back}
         >
-          <View
-            class="flex-row items-center gap-2"
-            style={{
-              paddingHorizontal: padding(),
-              minHeight: s.phone() ? 54 : 64,
-              borderBottomWidth: 1,
-              borderColor: c().line,
-            }}
-          >
-            <Text
-              role="header"
-              class="flex-1"
-              style={{ fontSize: s.phone() ? 17 : 19, fontWeight: 700, color: c().text }}
-            >
-              {t("reportPreview.title")}
-            </Text>
-            <If when={!!draft() && !confirming()}>
-              <Button
-                testID="report-preview-reset"
-                text={t("reportPreview.reset")}
-                variant="secondary"
-                onPress={() => confirming.set(true)}
-              />
-            </If>
-            <IconButton
-              testID="report-preview-close"
-              icon="x"
-              size={40}
-              accessibilityLabel={t("common.close")}
-              onPress={close}
-            />
-          </View>
-          <If
-            when={confirming()}
-            else={
-              <View class="flex-1">
-                <If when={choices().length > 1}>
-                  <View style={{ paddingHorizontal: padding(), paddingTop: 10 }}>
-                    <Tabs
-                      variant="segmented"
-                      size={s.phone() ? "small" : "default"}
-                      value={format()}
-                      accessibilityLabel={t("reportPreview.title")}
-                      options={choices().map((value) => ({
-                        value,
-                        label: t("reportPreview." + value),
-                        testID: "report-format-" + value,
-                      }))}
-                      onChange={({ value }) => changeFormat(value as Format)}
-                    />
-                  </View>
-                </If>
-                <If
-                  when={editing()}
-                  else={
-                    <Scroll class="flex-1">
-                      <ReportPaper s={s} text={text} header={p.header} />
-                    </Scroll>
-                  }
-                >
-                  <View class="flex-1 min-h-0" style={{ padding: padding() }}>
-                    <Input
-                      testID="report-preview-input"
-                      multiline
-                      scrollbar
-                      accessibilityLabel={t("reportPreview.title")}
-                      placeholder={t("reportPreview.empty")}
-                      value={text()}
-                      style={{ flexGrow: 1, flexBasis: 0 }}
-                      onChange={({ value }) => save({ text: value, source: draft()?.source ?? source() })}
-                    />
-                  </View>
-                </If>
+          <View class="flex-1">
+            <ReportBack s={s} onBack={back} />
+            <If
+              when={s.phone()}
+              else={
                 <View
-                  class="gap-2"
+                  class="flex-row items-center gap-2"
                   style={{
                     paddingHorizontal: padding(),
-                    paddingVertical: 10,
-                    borderTopWidth: 1,
+                    minHeight: short() ? 44 : s.phone() ? 54 : 64,
+                    borderBottomWidth: 1,
                     borderColor: c().line,
-                    backgroundColor: c().rail,
                   }}
+                >
+                  <Text
+                    role="header"
+                    class="flex-1"
+                    style={{ fontSize: s.phone() ? 17 : 19, fontWeight: 700, color: c().text }}
+                  >
+                    {t("reportPreview.title")}
+                  </Text>
+                  <If when={!!draft()}>
+                    <Button
+                      testID="report-preview-reset"
+                      text={t("reportPreview.reset")}
+                      variant="secondary"
+                      onPress={() => confirming.set(true)}
+                    />
+                  </If>
+                  <IconButton
+                    testID="report-preview-close"
+                    icon="x"
+                    size={s.phone() ? 44 : 40}
+                    accessibilityLabel={t("preferences.close")}
+                    onPress={close}
+                  />
+                </View>
+              }
+            >
+              <PageHeader
+                s={s}
+                title={t("reportPreview.title")}
+                backID="report-preview-close"
+                back={back}
+                action={
+                  draft()
+                    ? {
+                        id: "report-preview-reset",
+                        text: t("reportPreview.reset"),
+                        press: () => confirming.set(true),
+                      }
+                    : undefined
+                }
+              />
+            </If>
+            <View class="flex-1">
+              <If when={choices().length > 1 && !(short() && editing())}>
+                <View style={{ paddingHorizontal: padding(), paddingTop: 10 }}>
+                  <Tabs
+                    variant="segmented"
+                    size={s.phone() ? "small" : "default"}
+                    value={format()}
+                    accessibilityLabel={t("reportPreview.title")}
+                    options={choices().map((value) => ({
+                      value,
+                      label: t("reportPreview." + value),
+                      testID: "report-format-" + value,
+                    }))}
+                    onChange={({ value }) => changeFormat(value as Format)}
+                  />
+                </View>
+              </If>
+              <If
+                when={editing()}
+                else={
+                  <Scroll class="flex-1">
+                    <ReportPaper s={s} text={text} header={p.header} />
+                  </Scroll>
+                }
+              >
+                <View class="flex-1 min-h-0" style={{ padding: short() ? 4 : padding() }}>
+                  <Input
+                    testID="report-preview-input"
+                    multiline
+                    scrollbar
+                    accessibilityLabel={t("reportPreview.title")}
+                    placeholder={t("reportPreview.empty")}
+                    value={text()}
+                    style={{ flexGrow: 1, flexBasis: 0 }}
+                    onChange={({ value }) => save({ text: value, source: draft()?.source ?? source() })}
+                  />
+                </View>
+              </If>
+              <View
+                class="gap-2"
+                style={{
+                  paddingHorizontal: padding(),
+                  paddingVertical: short() ? 2 : 12,
+                  borderTopWidth: 1,
+                  borderColor: c().line,
+                  backgroundColor: c().rail,
+                }}
+              >
+                <If
+                  when={
+                    !short() ||
+                    state() === "failed" ||
+                    state() === "unreadable" ||
+                    feedback() === "report.copyError"
+                  }
                 >
                   <View class="flex-row items-center gap-2">
                     <Text
@@ -298,58 +321,59 @@ export function ReportPreview(p: {
                       <Button text={t("studio.retry")} variant="outline" onPress={() => save(draft())} />
                     </If>
                   </View>
-                  <View class="flex-row flex-wrap items-center gap-2">
-                    <View class="flex-1" />
-                    <Button
-                      testID="report-preview-edit"
-                      disabled={state() === "unreadable"}
-                      variant="outline"
-                      text={t(editing() ? "reportPreview.open" : "reportPreview.edit")}
-                      onPress={() => editing.set(!editing())}
-                    />
-                    <Button
-                      testID="report-preview-copy"
-                      variant="primary"
-                      text={t(feedback() === "studio.copied" ? feedback() : "reportPreview.copy")}
-                      disabled={!text().trim()}
-                      onPress={copy}
-                    />
-                  </View>
-                </View>
+                </If>
+                <ActionFooter
+                  s={s}
+                  inline
+                  secondary={{
+                    id: "report-preview-edit",
+                    disabled: state() === "unreadable",
+                    variant: "outline",
+                    text: t(editing() ? "reportPreview.open" : "reportPreview.edit"),
+                    press: () => editing.set(!editing()),
+                  }}
+                  primary={{
+                    id: "report-preview-copy",
+                    text: t(feedback() === "studio.copied" ? feedback() : "reportPreview.copy"),
+                    disabled: !text().trim(),
+                    press: copy,
+                  }}
+                />
               </View>
-            }
-          >
-            <Scroll class="flex-1">
-              <View class="gap-4" style={{ padding: padding() }}>
-                <Text style={{ fontSize: 16, lineHeight: 24, color: c().text }}>
-                  {t("reportPreview.confirm")}
-                </Text>
-                <View class="flex-row gap-2 flex-wrap">
-                  <Button
-                    testID="report-preview-cancel"
-                    text={t("common.cancel")}
-                    variant="outline"
-                    onPress={() => confirming.set(false)}
-                  />
-                  <Button
-                    testID="report-preview-confirm"
-                    text={t("reportPreview.reset")}
-                    variant="primary"
-                    onPress={() => {
-                      confirming.set(false);
-                      editing.set(false);
-                      save();
-                      if (!p.brief()) changeFormat("details");
-                    }}
-                  />
-                </View>
-              </View>
-            </Scroll>
-          </If>
-        </Dialog>
+            </View>
+            <If when={confirming()}>
+              <ConfirmDialog
+                s={s}
+                id="report-preview-discard"
+                title={t("reportPreview.reset")}
+                description={t("reportPreview.confirm")}
+                cancelID="report-preview-cancel"
+                cancel={() => confirming.set(false)}
+                confirmID="report-preview-confirm"
+                confirmText={t("reportPreview.reset")}
+                confirm={() => {
+                  confirming.set(false);
+                  editing.set(false);
+                  save();
+                  if (!p.brief()) changeFormat("details");
+                }}
+              />
+            </If>
+          </View>
+        </PageDialog>
       </If>
     </If>
   );
+}
+
+// Register inside the modal. An editor back should reveal the preview without
+// dismissing the native dialog or interfering with the confirmation above it.
+function ReportBack({ s, onBack }: { s: State; onBack: () => boolean }) {
+  s.panelOpen.set(true);
+  cleanup(() => s.panelOpen.set(false));
+  keymap.bind("escape", onBack);
+  cleanup(BackHandler.onBackPress(onBack, { ignoreEscape: true }));
+  return <View />;
 }
 
 // Keep one text node per paragraph, even in large annual reports. The plain

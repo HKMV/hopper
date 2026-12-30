@@ -23,7 +23,47 @@ func checkSettingsGroups(t *testing.T, width int) {
 	press := func(key string) { t.Helper(); wait(key); a.Press("id:" + key) }
 	wait("settings")
 	a.Resize(core.Points(width), 740)
+	compact := width < 820
+	groups := []string{"settings-appearance", "settings-interaction", "settings-captureTab", "open-ai"}
+	checkBounds := func(keys ...string) {
+		t.Helper()
+		for _, key := range keys {
+			wait(key)
+			box := a.Find("id:" + key).WindowFrame()
+			if box.Origin.X < 0 || box.Origin.X+box.Size.Width > core.Points(width+1) || box.Size.Width < 32 || box.Origin.Y < 0 || box.Origin.Y+box.Size.Height > 741 {
+				t.Fatalf("%s out of bounds: %+v", key, box)
+			}
+		}
+	}
+	back := func() {
+		t.Helper()
+		if compact {
+			if a.Exists("id:close-settings") {
+				t.Fatal("unexpected second exit from mobile settings")
+			}
+			press("settings-back")
+			wait("settings-groups")
+		}
+	}
 	press("settings")
+	checkBounds(groups...)
+	if compact {
+		wait("settings-groups")
+		if a.Exists("id:display-options") {
+			t.Fatal("phone settings should open at the list of groups")
+		}
+		var bottom core.Points
+		for _, key := range groups {
+			box := a.Find("id:" + key).WindowFrame()
+			// Adjacent float32 edges can differ by a few ulps at fractional DPI.
+			if box.Size.Height < 44 || box.Origin.Y < bottom-0.001 || box.Size.Width < core.Points(width-48) {
+				t.Fatalf("%s should be a full-width, separate touch row: %+v", key, box)
+			}
+			bottom = box.Origin.Y + box.Size.Height
+		}
+		a.Screenshot(fmt.Sprintf("groups-%d", width))
+		press("settings-appearance")
+	}
 	wait("display-options")
 	a.Settle()
 	a.Screenshot(fmt.Sprintf("display-%d", width))
@@ -32,13 +72,14 @@ func checkSettingsGroups(t *testing.T, width int) {
 	press("lang-en")
 	a.WaitFor("text:Appearance", 2*time.Second)
 	a.Settle()
-	for _, key := range []string{"settings-appearance", "settings-interaction", "settings-captureTab", "open-ai", "logo-graphite", "lang-en"} {
-		box := a.Find("id:" + key).WindowFrame()
-		if box.Origin.X < 0 || box.Origin.X+box.Size.Width > core.Points(width+1) || box.Size.Width < 32 || box.Origin.Y < 0 || box.Origin.Y+box.Size.Height > 741 {
-			t.Fatalf("%s out of bounds: %+v", key, box)
-		}
-	}
+	checkBounds("logo-graphite", "lang-en")
 	a.Screenshot(fmt.Sprintf("display-dark-%d", width))
+	if compact && nsgotest.Target() == "" {
+		a.Back()
+		wait("settings-groups")
+	} else {
+		back()
+	}
 	press("settings-interaction")
 	wait("reduce-motion")
 	press("density-compact")
@@ -57,11 +98,26 @@ func checkSettingsGroups(t *testing.T, width int) {
 	press("reduce-motion")
 	checkMotion(true, "reduced")
 	a.Screenshot(fmt.Sprintf("interaction-%d", width))
+	back()
 	press("settings-captureTab")
 	wait("capture-options")
+	back()
 	press("open-ai")
-	press("ai-cancel")
-	wait("capture-options")
+	if compact {
+		press("ai-back")
+		wait("settings-groups")
+		press("open-ai")
+		wait("ai-endpoint")
+		if nsgotest.Target() == "" {
+			a.Back()
+		} else {
+			press("ai-back")
+		}
+		wait("settings-groups")
+	} else {
+		press("ai-cancel")
+		wait("capture-options")
+	}
 	press("close-settings")
 	press("settings")
 	press("settings-interaction")
@@ -69,9 +125,11 @@ func checkSettingsGroups(t *testing.T, width int) {
 	checkMotion(true, "reduced")
 	press("reduce-motion")
 	checkMotion(false, "system")
+	back()
 	press("settings-appearance")
 	press("lang-zh")
 	a.WaitFor("text:外观", time.Second)
+	back()
 	press("close-settings")
 }
 
@@ -85,4 +143,58 @@ func TestSystemMotionPreference(t *testing.T) {
 	if !a.Find("id:reduce-motion").Props.Checked {
 		t.Fatal("device preference must override normal animations")
 	}
+}
+
+// A tablet can cross the compact breakpoint without leaving the active settings group.
+func TestTabletSettingsResize(t *testing.T) {
+	if nsgotest.Target() != "" {
+		t.Skip("uses a simulated tablet environment")
+	}
+	env := core.Environment{OS: core.OSAndroid, Idiom: core.IdiomTablet, Locale: "en", SafeArea: core.Edges{Top: 24, Bottom: 18}}
+	a := nsgotest.Start(t, App, nsgotest.Size(768, 1024), nsgotest.Environment(env))
+	wait := func(key string) { t.Helper(); a.WaitFor("id:"+key, 3*time.Second) }
+	press := func(key string) { t.Helper(); wait(key); a.Press("id:" + key) }
+	press("settings")
+	wait("settings-groups")
+	press("settings-interaction")
+	wait("interaction-options")
+	a.Resize(1024, 768)
+	wait("settings-appearance")
+	wait("close-settings")
+	wait("interaction-options")
+	if a.Exists("id:settings-groups") || a.Exists("id:settings-back") {
+		t.Fatal("wide tablet should use the settings sidebar")
+	}
+	a.Resize(768, 1024)
+	wait("settings-back")
+	if a.Exists("id:close-settings") {
+		t.Fatal("tablet kept duplicate close after rotating to portrait")
+	}
+	wait("interaction-options")
+	a.Back()
+	wait("settings-groups")
+	press("open-ai")
+	wait("ai-endpoint")
+	const endpoint = "https://example.invalid/v1"
+	a.Type("id:ai-endpoint", endpoint)
+	a.WaitFor("text:"+endpoint, time.Second)
+	a.Resize(1024, 768)
+	typing := env
+	typing.KeyboardHeight = 280
+	a.SetEnvironment(typing)
+	a.Settle()
+	save := a.Find("id:ai-save").WindowFrame()
+	if save.Origin.Y+save.Size.Height > 768-typing.KeyboardHeight || save.Size.Height < 24 {
+		t.Fatalf("landscape tablet keyboard obscured save: %+v", save)
+	}
+	a.SetEnvironment(env)
+	a.Resize(768, 1024)
+	wait("ai-back")
+	if got := a.Find("id:ai-endpoint").Text; got != endpoint {
+		t.Fatalf("rotating the tablet lost the unsaved endpoint, got %q", got)
+	}
+	a.Back()
+	wait("settings-groups")
+	a.Back()
+	a.WaitUntil(time.Second, func() bool { return !a.Exists("id:settings-dialog") })
 }

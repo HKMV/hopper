@@ -1,10 +1,12 @@
 import { Button as SelectRow } from "nsgo/base";
-import { computed, cleanup, signal, Scroll, Text, View } from "nsgo";
+import { computed, cleanup, Keyboard, signal, Scroll, Text, View } from "nsgo";
 import { Button, DatePicker, Input, Switch } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { draft, splitRow, splitSource, splitPlan } from "hopper/native";
 import type { State } from "../state";
 import { AISettings } from "./AISettings";
+import { ConfirmDialog } from "../shared/ConfirmDialog";
+import { ActionFooter } from "../shared/ActionFooter";
 import { PanelHeader } from "../shared/PanelHeader";
 import { confirmed, readBook, sections, type Section } from "./design";
 
@@ -41,6 +43,7 @@ export function Split(p: ReviewProps) {
   function back() {
     if (saving()) return;
     if (clearing()) clearing.set(false);
+    else if (pending()) stop();
     else if (inDetail()) editing.set(false);
     else {
       stop();
@@ -188,6 +191,32 @@ export function Split(p: ReviewProps) {
   const excerpt = computed(() =>
     Array.from(sourceText().split("\n").slice(0, 4).join("\n")).slice(0, 100).join(""),
   );
+  const localAction = () => ({
+    id: "split-local",
+    text: t("split.local"),
+    disabled: frozen(),
+    press: () => append(s.go.splitLines(material())),
+  });
+  const aiAction = () => ({
+    id: "split-prepare",
+    text: t("split.generate"),
+    disabled: frozen(),
+    variant: "tinted" as const,
+    press: () => {
+      Keyboard.dismiss();
+      error.set("");
+      pending.set(true);
+    },
+  });
+  function disclosure() {
+    return (
+      <View class="gap-2 rounded-xl p-3" style={{ backgroundColor: c().tint }}>
+        {note((config().endpoint || "") + " · " + (config().model || ""))}
+        {note(t("split.disclosure"))}
+        <Text style={{ color: c().text, fontSize: 12 }}>{preview()}</Text>
+      </View>
+    );
+  }
   function sources() {
     return (
       <View class="gap-3" style={{ padding: s.phone() ? 12 : 16 }}>
@@ -195,7 +224,7 @@ export function Split(p: ReviewProps) {
           <View class="flex-1">{label("source")}</View>
           <If when={sourceText().length > excerpt().length}>
             <Button
-              size="small"
+              size={s.phone() ? "default" : "small"}
               variant="secondary"
               text={t(expanded() ? "studio.back" : "aiSettings.more")}
               onPress={() => expanded.set(!expanded())}
@@ -207,7 +236,7 @@ export function Split(p: ReviewProps) {
             {(id) => (
               <Button
                 testID={"split-source-" + id()}
-                size="small"
+                size={s.phone() ? "default" : "small"}
                 variant={source() === id() ? "tinted" : "outline"}
                 disabled={frozen()}
                 text={t(id() === "raw" ? "split.raw" : "studio." + id())}
@@ -237,50 +266,18 @@ export function Split(p: ReviewProps) {
           </Each>
         </If>
         {note(t("split.localHint"))}
-        <View class="flex-row flex-wrap gap-2">
-          <Button
-            testID="split-local"
-            variant="tinted"
-            disabled={frozen()}
-            text={t("split.local")}
-            onPress={() => append(s.go.splitLines(material()))}
+        <If when={!s.phone() || !!p.rows().length}>
+          <ActionFooter
+            s={s}
+            inline
+            equal
+            secondary={s.phone() ? aiAction() : localAction()}
+            primary={s.phone() ? { ...localAction(), variant: "outline" } : aiAction()}
           />
-          <Button
-            testID="split-prepare"
-            variant="outline"
-            disabled={frozen()}
-            text={t("split.generate")}
-            onPress={() => {
-              error.set("");
-              pending.set(true);
-            }}
-          />
-        </View>
-        <If when={pending()}>
-          <View class="gap-2 rounded-xl p-3" style={{ backgroundColor: c().tint }}>
-            <If
-              when={!!config().enabled}
-              else={
-                <Button
-                  variant="secondary"
-                  text={t("studio.configureAI")}
-                  onPress={() => s.aiSetup.set(true)}
-                />
-              }
-            >
-              {note((config().endpoint || "") + " · " + (config().model || ""))}
-              {note(t("split.disclosure"))}
-              <Text style={{ color: c().text, fontSize: 12 }}>{preview()}</Text>
-              <Button
-                testID="split-send"
-                variant="primary"
-                disabled={!preview() || busy()}
-                text={t(busy() ? "studio.generating" : "studio.send")}
-                onPress={generate}
-              />
-            </If>
-            <Button testID="split-cancel" variant="secondary" text={t("common.cancel")} onPress={stop} />
-          </View>
+        </If>
+        <If when={pending() && !s.phone()}>
+          <If when={!!config().enabled}>{disclosure()}</If>
+          {sendBar()}
         </If>
       </View>
     );
@@ -296,7 +293,7 @@ export function Split(p: ReviewProps) {
           <If when={!!p.rows().length}>
             <Button
               testID="split-clear"
-              size="small"
+              size={s.phone() ? "default" : "small"}
               variant="secondary"
               text={t("split.remove")}
               disabled={frozen()}
@@ -305,7 +302,7 @@ export function Split(p: ReviewProps) {
           </If>
           <Button
             testID="split-add"
-            size="small"
+            size={s.phone() ? "default" : "small"}
             variant="outline"
             text={t("split.add")}
             disabled={frozen()}
@@ -315,26 +312,6 @@ export function Split(p: ReviewProps) {
             }}
           />
         </View>
-        <If when={clearing()}>
-          <View class="gap-2 rounded-lg p-3" style={{ backgroundColor: c().amberTint }}>
-            <Text style={{ fontSize: 14, color: c().warn }}>{t("uxedit.clearTitle")}</Text>
-            <View class="flex-row flex-wrap gap-2 justify-end">
-              <Button
-                testID="split-clear-cancel"
-                variant="secondary"
-                text={t("common.cancel")}
-                onPress={() => clearing.set(false)}
-              />
-              <Button
-                testID="split-clear-confirm"
-                variant="danger"
-                disabled={frozen()}
-                text={t("uxedit.clearConfirm")}
-                onPress={clear}
-              />
-            </View>
-          </View>
-        </If>
         <Each of={p.rows()} key="index">
           {(item, i) => (
             <View
@@ -449,7 +426,7 @@ export function Split(p: ReviewProps) {
               >
                 {(code) => (
                   <Button
-                    size="small"
+                    size={s.phone() ? "default" : "small"}
                     testID={(row().needs?.includes(code()) ? "split-linked-" : "split-need-") + code()}
                     variant={row().needs?.includes(code()) ? "primary" : "outline"}
                     text={(row().needs?.includes(code()) ? "✓ " : "") + code()}
@@ -462,7 +439,7 @@ export function Split(p: ReviewProps) {
             <Each of={(row().needs || []).filter((n) => !p.rows().some((r) => r.code === n))} key="index">
               {(id) => (
                 <Button
-                  size="small"
+                  size={s.phone() ? "default" : "small"}
                   variant="secondary"
                   text={t("split.removeNeed") + " " + id()}
                   onPress={() => toggle(id())}
@@ -478,11 +455,38 @@ export function Split(p: ReviewProps) {
     const next = p.rows()[focus() + offset];
     if (next?.code) select(next.code);
   }
+  function sendBar() {
+    return (
+      <ActionFooter
+        s={s}
+        inline
+        secondary={{ id: "split-cancel", text: t("common.cancel"), press: stop }}
+        primary={
+          config().enabled
+            ? {
+                id: "split-send",
+                text: t(busy() ? "studio.generating" : "studio.send"),
+                disabled: !preview() || busy(),
+                press: generate,
+              }
+            : { id: "split-config", text: t("studio.configureAI"), press: () => s.aiSetup.set(true) }
+        }
+      />
+    );
+  }
+  const createAction = () => ({
+    id: "split-save",
+    text: t("split.confirm"),
+    busy: saving(),
+    disabled: !!review().error || !review().count || pending() || clearing() || frozen(),
+    press: commit,
+  });
   const screen = () => (
     <View class="flex-1">
       <PanelHeader
         s={s}
         title={inDetail() ? active() + " · " + (focus() + 1) + " / " + p.rows().length : t("split.title")}
+        backID={s.phone() ? (inDetail() ? "split-list" : "split-back") : undefined}
         onClose={back}
       />
       <If
@@ -505,112 +509,142 @@ export function Split(p: ReviewProps) {
         }
       >
         <If
-          when={editing()}
+          when={pending()}
           else={
-            <Scroll
-              class="flex-1"
-              testID="split-scroll"
-              contentOffset={{ y: listY }}
-              onScroll={({ offset }) => {
-                if (!editing()) listY = Math.max(0, offset.y);
-              }}
+            <If
+              when={editing()}
+              else={
+                <Scroll
+                  class="flex-1"
+                  testID="split-scroll"
+                  contentOffset={{ y: listY }}
+                  onScroll={({ offset }) => {
+                    if (!editing()) listY = Math.max(0, offset.y);
+                  }}
+                >
+                  <View style={{ backgroundColor: c().canvas }}>
+                    {sources()}
+                    {candidates()}
+                  </View>
+                </Scroll>
+              }
             >
-              <View style={{ backgroundColor: c().canvas }}>
-                {sources()}
-                {candidates()}
-              </View>
-            </Scroll>
+              <Each of={[active()]} key={(code) => code}>
+                {() => (
+                  <Scroll class="flex-1" testID="split-detail" keyboardShouldPersistTaps="handled">
+                    {details()}
+                  </Scroll>
+                )}
+              </Each>
+            </If>
           }
         >
-          <Each of={[active()]} key={(code) => code}>
-            {() => (
-              <Scroll class="flex-1" testID="split-detail" keyboardShouldPersistTaps="handled">
-                {details()}
-              </Scroll>
-            )}
-          </Each>
+          <Scroll class="flex-1" keyboardShouldPersistTaps="handled">
+            <View class="gap-3 p-4">
+              {label("generate")}
+              <If when={!!config().enabled} else={note(t("ai.disabled"))}>
+                {disclosure()}
+              </If>
+            </View>
+          </Scroll>
         </If>
       </If>
       <View
         class="gap-2"
         style={{
-          padding: s.phone() ? 12 : 16,
+          paddingHorizontal: 16,
+          paddingVertical: 12,
           borderTopWidth: 1,
           borderColor: c().line,
           backgroundColor: c().surface,
         }}
       >
-        <If when={error() || (p.rows().length && review().error)}>
+        <If when={error() || (!pending() && p.rows().length && review().error)}>
           <Text testID="split-error" style={{ color: c().warn, fontSize: 13 }}>
             {t(error() || review().error || "split.nothing")}
           </Text>
         </If>
         <If
-          when={inDetail()}
+          when={pending() && s.phone()}
           else={
-            <View class="gap-2">
-              {note(t("split.scope"))}
-              <View class="flex-row flex-wrap items-center gap-2">
-                <Text
-                  testID={review().error ? "split-problem" : "split-ready"}
-                  class="flex-1"
-                  style={{ fontSize: 13, color: c().text }}
+            <If
+              when={inDetail()}
+              else={
+                <If
+                  when={s.phone() && !p.rows().length}
+                  else={
+                    <View class="gap-2">
+                      {note(t("split.scope"))}
+                      <View class={s.phone() ? "gap-2" : "flex-row items-center gap-2"}>
+                        <Text
+                          testID={review().error ? "split-problem" : "split-ready"}
+                          style={{ fontSize: 13, color: c().text, flexGrow: s.phone() ? 0 : 1 }}
+                        >
+                          {String(review().count || 0) +
+                            " " +
+                            t("split.count") +
+                            " · " +
+                            (review().total || "0") +
+                            " " +
+                            t("split.days")}
+                        </Text>
+                        <ActionFooter
+                          s={s}
+                          inline
+                          primary={createAction()}
+                          secondary={
+                            s.phone()
+                              ? undefined
+                              : { id: "split-back", text: t("studio.back"), disabled: saving(), press: back }
+                          }
+                        />
+                      </View>
+                    </View>
+                  }
                 >
-                  {String(review().count || 0) +
-                    " " +
-                    t("split.count") +
-                    " · " +
-                    (review().total || "0") +
-                    " " +
-                    t("split.days")}
-                </Text>
-                <Button
-                  testID="split-back"
-                  size="small"
-                  variant="secondary"
-                  disabled={saving()}
-                  text={t("studio.back")}
-                  onPress={back}
-                />
-                <Button
-                  testID="split-save"
-                  size="small"
-                  variant="primary"
-                  text={t("split.confirm")}
-                  disabled={!!review().error || !review().count || !!pending() || frozen()}
-                  onPress={commit}
-                />
-              </View>
-            </View>
+                  <ActionFooter s={s} inline equal primary={localAction()} secondary={aiAction()} />
+                </If>
+              }
+            >
+              <ActionFooter
+                s={s}
+                inline
+                equal
+                secondary={{
+                  id: "split-prev",
+                  variant: "outline",
+                  text: t("uxedit.prev"),
+                  disabled: focus() <= 0,
+                  press: () => step(-1),
+                }}
+                primary={{
+                  id: "split-next",
+                  variant: "tinted",
+                  text: t("uxedit.next"),
+                  disabled: focus() >= p.rows().length - 1,
+                  press: () => step(1),
+                }}
+              />
+            </If>
           }
         >
-          <View class="flex-row flex-wrap items-center justify-center gap-2">
-            <Button
-              testID="split-prev"
-              size="small"
-              variant="outline"
-              text={t("uxedit.prev")}
-              disabled={focus() <= 0}
-              onPress={() => step(-1)}
-            />
-            <Button
-              testID="split-list"
-              size="small"
-              variant="tinted"
-              text={t("uxedit.list")}
-              onPress={back}
-            />
-            <Button
-              testID="split-next"
-              size="small"
-              variant="outline"
-              text={t("uxedit.next")}
-              disabled={focus() >= p.rows().length - 1}
-              onPress={() => step(1)}
-            />
-          </View>
+          {sendBar()}
         </If>
       </View>
+      <If when={clearing()}>
+        <ConfirmDialog
+          s={s}
+          id="split-clear-dialog"
+          title={t("uxedit.clearTitle")}
+          description={t("split.removeHint")}
+          cancelID="split-clear-cancel"
+          cancel={() => clearing.set(false)}
+          confirmID="split-clear-confirm"
+          confirmText={t("uxedit.clearConfirm")}
+          confirm={clear}
+          busy={frozen()}
+        />
+      </If>
     </View>
   );
   return (

@@ -1,9 +1,12 @@
-import { computed, signal, Text, View } from "nsgo";
+import { ActionFooter } from "../shared/ActionFooter";
+import { cleanup, computed, Scroll, signal, Text, View } from "nsgo";
 import { Button, DatePicker, Input } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { State } from "../state";
 import type { card } from "hopper/native";
 import { Note } from "../shared/Typography";
+import { ActionPanel } from "../shared/ActionPanel";
+import { DiscardChanges } from "./DiscardChanges";
 
 type Field = "project" | "module" | "owner" | "plan";
 export function Assignment(p: {
@@ -14,12 +17,25 @@ export function Assignment(p: {
 }) {
   const s = p.s,
     c = s.colors;
+  s.assigning.set(true);
+  cleanup(() => s.assigning.set(false));
   const tasks = p.tasks.slice();
   const base = tasks.length === 1 ? tasks[0] : undefined;
   const changed = signal<Partial<Record<Field, string>>>({});
   const value = (field: Field) => changed()[field] ?? base?.[field] ?? "";
   const busy = signal(false),
     error = signal("");
+  const confirming = signal(false);
+  const dirty = () =>
+    Object.keys(changed()).some((name) => {
+      const field = name as Field;
+      return !base || value(field) !== (base[field] || "");
+    });
+  function close() {
+    if (busy()) return;
+    if (s.phone() && dirty()) confirming.set(true);
+    else p.cancel();
+  }
   function set(field: Field, text: string) {
     if (busy()) return;
     const next = { ...changed(), [field]: text };
@@ -90,7 +106,7 @@ export function Assignment(p: {
                   testID={"direct-" + field + "-" + name()}
                   text={name()}
                   variant={value(field) === name() ? "tinted" : "secondary"}
-                  size="small"
+                  size={s.phone() ? "default" : "small"}
                   onPress={() => set(field, name())}
                 />
               )}
@@ -100,87 +116,124 @@ export function Assignment(p: {
       </View>
     );
   }
-  return (
-    <View class="gap-3">
-      <Text style={{ color: c().text, fontSize: 17, fontWeight: 700 }}>
-        {base ? base.title : t("inbox.selected", { count: tasks.length })}
-      </Text>
-      <If when={!base}>
-        <Note s={s} text={t("inbox.unchanged")} />
-      </If>
-      <If when={!!base}>
-        <View class="flex-row gap-2">
-          {names("project")}
-          {names("module")}
-        </View>
-      </If>
-      {names("owner")}
-      <View class="gap-2">
-        <Text style={{ color: c().text, fontWeight: 600, fontSize: 13 }}>{t("editor.planDate")}</Text>
-        <DatePicker
-          testID="direct-date"
-          accessibilityLabel={t("editor.planDate")}
-          value={value("plan") || null}
-          cleanable
-          style={{ width: "100%" }}
-          firstDayOfWeek={1}
-          dateFormat="%Y-%m-%d"
-          placeholder={t(!base && changed().plan === undefined ? "inbox.mixed" : "editor.noDate")}
-          onChange={({ value }) => set("plan", typeof value === "string" ? value : "")}
-        />
-        <View class="flex-row flex-wrap gap-2">
-          <Button
-            testID="direct-week"
-            size="small"
-            variant="outline"
-            text={t("period.currentWeek")}
-            onPress={() => set("plan", s.go.monday(0))}
+  function form() {
+    return (
+      <View class="gap-3">
+        <Text style={{ color: c().text, fontSize: 17, fontWeight: 700, numberOfLines: 2 }}>
+          {base ? base.title : t("inbox.selected", { count: tasks.length })}
+        </Text>
+        <If when={!base}>
+          <Note s={s} text={t("inbox.unchanged")} />
+        </If>
+        <If when={!!base}>
+          <View class="flex-row gap-2">
+            {names("project")}
+            {names("module")}
+          </View>
+        </If>
+        {names("owner")}
+        <View class="gap-2">
+          <Text style={{ color: c().text, fontWeight: 600, fontSize: 13 }}>{t("editor.planDate")}</Text>
+          <DatePicker
+            testID="direct-date"
+            accessibilityLabel={t("editor.planDate")}
+            value={value("plan") || null}
+            cleanable
+            style={{ width: "100%" }}
+            firstDayOfWeek={1}
+            dateFormat="%Y-%m-%d"
+            placeholder={t(!base && changed().plan === undefined ? "inbox.mixed" : "editor.noDate")}
+            onChange={({ value }) => set("plan", typeof value === "string" ? value : "")}
           />
-          <Button
-            testID="direct-next"
-            size="small"
-            variant="outline"
-            text={t("period.nextWeek")}
-            onPress={() => set("plan", s.go.monday(1))}
-          />
-          <Button
-            testID="direct-no-date"
-            size="small"
-            variant={changed().plan === "" ? "tinted" : "outline"}
-            text={t("inbox.clearPlan")}
-            onPress={() => set("plan", "")}
-          />
-          <If when={!base || !!base.owner}>
+          <View class="flex-row flex-wrap gap-2">
             <Button
-              testID="direct-no-owner"
-              size="small"
-              variant={changed().owner === "" ? "tinted" : "outline"}
-              text={t("inbox.clearOwner")}
-              onPress={() => set("owner", "")}
+              testID="direct-week"
+              size={s.phone() ? "default" : "small"}
+              variant={value("plan") === s.go.monday(0) ? "tinted" : "outline"}
+              text={t("period.currentWeek")}
+              onPress={() => set("plan", s.go.monday(0))}
             />
-          </If>
+            <Button
+              testID="direct-next"
+              size={s.phone() ? "default" : "small"}
+              variant={value("plan") === s.go.monday(1) ? "tinted" : "outline"}
+              text={t("period.nextWeek")}
+              onPress={() => set("plan", s.go.monday(1))}
+            />
+            <Button
+              testID="direct-no-date"
+              size={s.phone() ? "default" : "small"}
+              variant={changed().plan === "" ? "tinted" : "outline"}
+              text={t("inbox.clearPlan")}
+              onPress={() => set("plan", "")}
+            />
+            <If when={!base || !!base.owner}>
+              <Button
+                testID="direct-no-owner"
+                size={s.phone() ? "default" : "small"}
+                variant={changed().owner === "" ? "tinted" : "outline"}
+                text={t("inbox.clearOwner")}
+                onPress={() => set("owner", "")}
+              />
+            </If>
+          </View>
         </View>
       </View>
-      <If when={!!error()}>
-        <Text style={{ fontSize: 13, color: c().warn }}>{t(error())}</Text>
-      </If>
-      <View class="flex-row justify-end items-center gap-2 pt-2">
-        <Button
-          testID="direct-cancel"
-          text={t("common.cancel")}
-          variant="secondary"
-          disabled={busy()}
-          onPress={p.cancel}
-        />
-        <Button
-          testID="direct-apply"
-          text={t("inbox.apply")}
-          variant="primary"
-          busy={busy()}
-          disabled={busy() || !Object.keys(changed()).length}
-          onPress={save}
+    );
+  }
+  function actions() {
+    return (
+      <View class="gap-2">
+        <If when={!!error()}>
+          <Text class={s.phone() ? "px-4 pt-2" : ""} style={{ fontSize: 13, color: c().warn }}>
+            {t(error())}
+          </Text>
+        </If>
+        <ActionFooter
+          s={s}
+          inline={!s.phone()}
+          secondary={s.phone() ? undefined : { id: "direct-cancel", text: t("common.cancel"), press: close }}
+          primary={{
+            id: "direct-apply",
+            text: t(s.phone() ? "actions.confirmAssignment" : "inbox.apply"),
+            busy: busy(),
+            disabled: !dirty(),
+            press: save,
+          }}
         />
       </View>
-    </View>
+    );
+  }
+  return (
+    <If
+      when={s.phone()}
+      else={
+        <Scroll class="flex-1" keyboardShouldPersistTaps="handled">
+          <View
+            class="gap-3 rounded-xl p-4"
+            style={{ backgroundColor: c().surface, borderWidth: 1, borderColor: c().line }}
+          >
+            {form()}
+            {actions()}
+          </View>
+        </Scroll>
+      }
+    >
+      <ActionPanel
+        s={s}
+        id="assignment-panel"
+        title={t(base ? "inbox.quick" : "inbox.batch")}
+        height={base ? 620 : 510}
+        close={close}
+        footer={actions()}
+      >
+        <Scroll class="flex-1" keyboardShouldPersistTaps="handled">
+          <View class="p-4">{form()}</View>
+        </Scroll>
+        <If when={confirming()}>
+          <DiscardChanges s={s} keep={() => confirming.set(false)} discard={p.cancel} />
+        </If>
+      </ActionPanel>
+    </If>
   );
 }

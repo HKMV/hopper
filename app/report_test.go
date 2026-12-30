@@ -73,6 +73,7 @@ func checkReportAI(t *testing.T, width int) {
 		t.Fatal("offered to send an empty report")
 	}
 	a.Press("id:new")
+	expandNew(a)
 	wait("text")
 	a.Type("id:text", "Batch filter")
 	a.Type("id:owner", "PrivateOwner")

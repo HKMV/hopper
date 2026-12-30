@@ -27,7 +27,11 @@ func runStudioHistory(t *testing.T, width int) {
 		t.Helper()
 		a.WaitFor("id:"+id, 2*time.Second)
 		switch id {
-		case "studio-history", "studio-confirm", "studio-undo", "studio-A-1", "studio-B-2", "studio-restore-apply", "studio-restore-cancel":
+		case "studio-confirm", "studio-restore-apply", "studio-restore-cancel":
+			if width >= 820 {
+				a.ScrollIntoView("id:" + id)
+			}
+		case "studio-history", "studio-undo", "studio-A-1", "studio-B-2":
 			a.ScrollIntoView("id:" + id)
 		}
 		a.Press("id:" + id)
@@ -49,6 +53,7 @@ func runStudioHistory(t *testing.T, width int) {
 		}
 	}
 	press("new")
+	expandNew(a)
 	a.WaitFor("id:text", time.Second)
 	a.Type("id:text", "Check order")
 	press("open-studio")

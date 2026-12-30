@@ -1,16 +1,7 @@
-import {
-  batch,
-  cleanup,
-  computed,
-  keyboardFrame,
-  safeAreaInsets,
-  Scroll,
-  signal,
-  Text,
-  View,
-  windowSize,
-} from "nsgo";
-import { Dialog } from "nsgo/base";
+import { ActionFooter } from "../shared/ActionFooter";
+import { batch, computed, Scroll, signal, Text, View } from "nsgo";
+import { ActionPanel } from "../shared/ActionPanel";
+import { DiscardChanges } from "./DiscardChanges";
 import { Button, DatePicker, Input } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { card } from "hopper/native";
@@ -18,24 +9,24 @@ import { stages, type State } from "../state";
 
 // Dragging to a lane proposes a change. Until confirmation the owner, dates and
 // current lane stay untouched, including when a dependency blocks the change.
-export function BoardActions(p: { s: State; item: card; target: number; close: () => void }) {
-  const s = p.s,
-    c = s.colors,
-    item = p.item,
-    target = p.target;
+export function boardDraft(s: State, item: card, target: number) {
   const before = s.go.edit(item.id);
-  s.go.editing(true);
-  cleanup(() => {
-    if (s.page() === "home") s.go.editing(false);
-  });
-  const owner = signal(before.owner || ""),
-    plan = signal(before.plan || "");
-  const busy = signal(false),
-    error = signal("");
-  const insets = safeAreaInsets();
-  const width = () => Math.min(450, windowSize().width - insets().left - insets().right - 24);
-  const area = () => windowSize().height - insets().top - Math.max(keyboardFrame().height, insets().bottom);
-  const height = () => Math.min(target === 0 ? 255 : 510, Math.max(156, area() - 20));
+  return {
+    item,
+    target,
+    before,
+    owner: signal(before.owner || ""),
+    plan: signal(before.plan || ""),
+    busy: signal(false),
+    error: signal(""),
+    confirming: signal(false),
+  };
+}
+
+export function BoardActions(p: { s: State; draft: ReturnType<typeof boardDraft>; close: () => void }) {
+  const s = p.s,
+    c = s.colors;
+  const { item, target, before, owner, plan, busy, error, confirming } = p.draft;
   const names = computed(() => {
     const people = s.data().people || [];
     const term = owner().trim().toLowerCase();
@@ -45,7 +36,10 @@ export function BoardActions(p: { s: State; item: card; target: number; close: (
     return choices.slice(0, 5);
   });
   function close() {
-    if (!busy()) p.close();
+    if (busy()) return;
+    if (s.phone() && (owner() !== (before.owner || "") || plan() !== (before.plan || ""))) {
+      confirming.set(true);
+    } else p.close();
   }
   async function save(finished: boolean) {
     if (busy()) return;
@@ -68,7 +62,7 @@ export function BoardActions(p: { s: State; item: card; target: number; close: (
     busy.set(true);
     error.set("");
     try {
-      const result = await s.go.save({ ...latest, owner: name, plan: plan(), finished }, 1);
+      const result = await s.go.save({ ...latest, owner: name, plan: plan(), finished }, s.tab());
       if (result.error) {
         error.set(result.error);
         return;
@@ -88,30 +82,40 @@ export function BoardActions(p: { s: State; item: card; target: number; close: (
     }
   }
   return (
-    <Dialog
-      open
-      animation={s.reduced() ? "none" : "fade"}
-      testID="board-actions"
-      accessibilityLabel={t("uxboard.actions")}
-      onOpenChange={({ open }) => {
-        if (!open) close();
-      }}
-      backdropStyle={{ backgroundColor: "#0C222D65" }}
-      style={{
-        width: width(),
-        height: height(),
-        marginLeft: insets().left + (windowSize().width - insets().left - insets().right - width()) / 2,
-        marginTop: insets().top + (area() - height()) / 2,
-        backgroundColor: c().surface,
-        borderRadius: 16,
-        overflow: "hidden",
-      }}
+    <ActionPanel
+      s={s}
+      id="board-actions"
+      title={t("uxboard.actions") + "  #" + item.id}
+      close={close}
+      height={target === 0 ? 265 : 540}
+      width={450}
+      footer={
+        <View class="gap-2">
+          <If when={!!error()}>
+            <Text
+              class="px-4 pt-2"
+              testID="board-error"
+              role="alert"
+              style={{ fontSize: 13, color: c().warn }}
+            >
+              {t(error())}
+            </Text>
+          </If>
+          <ActionFooter
+            s={s}
+            secondary={s.phone() ? undefined : { id: "board-cancel", text: t("common.cancel"), press: close }}
+            primary={{
+              id: "board-save",
+              busy: busy(),
+              text: target >= 0 ? t("uxboard.move", { stage: t(stages[target]) }) : t("common.save"),
+              press: () => save(target < 0 ? !!before.finished : target === 2),
+            }}
+          />
+        </View>
+      }
     >
-      <Scroll class="flex-1">
+      <Scroll class="flex-1" keyboardShouldPersistTaps="handled">
         <View style={{ padding: s.phone() ? 16 : 20 }} class="gap-3">
-          <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: c().accent }}>
-            {t("uxboard.actions") + "  #" + item.id}
-          </Text>
           <Text style={{ fontSize: 17, lineHeight: 23, fontWeight: 700, numberOfLines: 2, color: c().text }}>
             {item.title}
           </Text>
@@ -222,6 +226,7 @@ export function BoardActions(p: { s: State; item: card; target: number; close: (
                 <If when={target < 0}>
                   <Button
                     testID="board-toggle"
+                    style={s.phone() ? { height: 44, borderRadius: 12 } : {}}
                     text={t(before.finished ? "editor.reopen" : "editor.complete")}
                     variant="tinted"
                     disabled={busy()}
@@ -235,30 +240,9 @@ export function BoardActions(p: { s: State; item: card; target: number; close: (
           </If>
         </View>
       </Scroll>
-      <View class="gap-2 p-3" style={{ borderTopWidth: 1, borderColor: c().line }}>
-        <If when={!!error()}>
-          <Text testID="board-error" role="alert" style={{ fontSize: 13, color: c().warn }}>
-            {t(error())}
-          </Text>
-        </If>
-        <View class="flex-row items-center justify-end flex-wrap gap-2">
-          <Button
-            testID="board-cancel"
-            variant="secondary"
-            text={t("common.cancel")}
-            disabled={busy()}
-            onPress={close}
-          />
-          <Button
-            testID="board-save"
-            variant="primary"
-            disabled={busy()}
-            busy={busy()}
-            text={target >= 0 ? t("uxboard.move", { stage: t(stages[target]) }) : t("common.save")}
-            onPress={() => save(target < 0 ? !!before.finished : target === 2)}
-          />
-        </View>
-      </View>
-    </Dialog>
+      <If when={confirming()}>
+        <DiscardChanges s={s} keep={() => confirming.set(false)} discard={p.close} />
+      </If>
+    </ActionPanel>
   );
 }

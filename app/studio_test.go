@@ -20,6 +20,7 @@ func TestStudio(t *testing.T) {
 			a.WaitFor("id:new", 3*time.Second)
 			a.Resize(core.Points(width), 780)
 			a.Press("id:new")
+			expandNew(a)
 			a.WaitFor("id:editor-dialog", time.Second)
 
 			a.Type("id:text", "发货单增加批次筛选")

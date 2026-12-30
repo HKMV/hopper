@@ -29,12 +29,15 @@ func scheduleViews(t *testing.T, width int) {
 	a.Resize(core.Points(width), 780)
 	if phone {
 		click("settings")
+		click("settings-appearance")
 		click("lang-en")
 		click("theme-indigo")
 		click("mode-dark")
+		click("settings-back")
 		click("close-settings")
 	}
 	click("new")
+	expandNew(a)
 	wait("text")
 	a.Type("id:text", "跨日交付")
 	a.Type("id:owner", "林川")
@@ -53,6 +56,13 @@ func scheduleViews(t *testing.T, width int) {
 	click("matrix-0-1")
 	wait("matrix-item-1")
 	a.Screenshot(fmt.Sprintf("schedule-week-%d", width))
+	if phone && a.Find("id:matrix-close").WindowFrame().Size.Height < 43 {
+		t.Fatal("collapse button too small")
+	}
+	click("matrix-close")
+	a.WaitUntil(time.Second, func() bool { return !a.Exists("id:matrix-detail") })
+	click("matrix-0-1")
+	wait("matrix-item-1")
 	if phone {
 		click("matrix-next")
 		a.WaitUntil(time.Second, func() bool { return !a.Exists("id:matrix-detail") && !a.Exists("id:matrix-0-0") })

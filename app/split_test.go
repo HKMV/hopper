@@ -20,6 +20,7 @@ func TestSplitFlow(t *testing.T) {
 			a.WaitFor("id:new", 3*time.Second)
 			a.Resize(core.Points(width), 780)
 			a.Press("id:new")
+			expandNew(a)
 			a.WaitFor("id:editor-dialog", time.Second)
 
 			a.WaitFor("id:text", 3*time.Second)
@@ -31,7 +32,9 @@ func TestSplitFlow(t *testing.T) {
 			press := func(id string) {
 				t.Helper()
 				a.WaitFor("id:"+id, 3*time.Second)
-				a.ScrollIntoView("id:" + id)
+				if width >= 820 || id != "split-local" {
+					a.ScrollIntoView("id:" + id)
+				}
 				a.Press("id:" + id)
 			}
 			press("split-local")

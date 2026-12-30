@@ -35,5 +35,7 @@ func init() {
 		"clipboard-list":       lucide.ClipboardList,
 		"chevron-left":         lucide.ChevronLeft,
 		"chevron-right":        lucide.ChevronRight,
+		"chevron-up":           lucide.ChevronUp,
+		"chevron-down":         lucide.ChevronDown,
 	})
 }

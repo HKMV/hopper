@@ -28,10 +28,15 @@ func checkDrafts(t *testing.T, width int) {
 	wait("new")
 	a.Resize(core.Points(width), 780)
 	press("new")
+	expandNew(a)
 	wait("text")
 	a.Type("id:text", "核对订单；导出记录")
 	scroll("open-split")
-	scroll("split-local")
+	if phone {
+		press("split-local")
+	} else {
+		scroll("split-local")
+	}
 	wait("split-edit-T2")
 	if phone {
 		scroll("split-edit-T1")
@@ -51,7 +56,7 @@ func checkDrafts(t *testing.T, width int) {
 		press("split-list")
 	}
 	scroll("split-clear")
-	scroll("split-clear-cancel")
+	press("split-clear-cancel")
 	wait("split-edit-T2")
 	press("split-back")
 	wait("staged-count")
@@ -81,6 +86,7 @@ func checkDrafts(t *testing.T, width int) {
 	wait("item-1")
 	a.WaitUntil(3*time.Second, func() bool { return !a.Exists("id:draft-resume-0") })
 	press("new")
+	expandNew(a)
 	wait("text")
 	a.Type("id:text", "新增成品库位查询")
 	press("save-next")
@@ -102,6 +108,7 @@ func TestDraftListPositionAndParentOnly(t *testing.T) {
 	a := nsgotest.Start(t, App, nsgotest.Size(320, 780), nsgotest.Environment(core.Environment{OS: core.OSAndroid, Idiom: core.IdiomPhone, Locale: "en-US"}))
 	press := func(id string) { t.Helper(); a.WaitFor("id:"+id, 3*time.Second); a.Press("id:" + id) }
 	press("new")
+	expandNew(a)
 	a.WaitFor("id:text", 2*time.Second)
 	a.Type("id:text", "Receive orders;Audit orders;Export orders;Mark invoices;Import tickets;Sort returns;Display pricing;Load batches;Match serials;Check shelf life;Print labels;Check tracking")
 	a.ScrollIntoView("id:open-split")
@@ -142,6 +149,7 @@ func TestDraftIsolation(t *testing.T) {
 	press := func(id string) { t.Helper(); wait(id); a.Press("id:" + id) }
 	for _, text := range []string{"核对发货凭证", "打印收货单"} {
 		press("new")
+		expandNew(a)
 		wait("text")
 		a.Type("id:text", text)
 		press("cancel")
@@ -175,6 +183,7 @@ func TestDraftConflict(t *testing.T) {
 	press := func(id string) { t.Helper(); wait(id); a.Press("id:" + id) }
 	enter := func(value string) { t.Helper(); wait("text"); a.Clear("id:text"); a.Type("id:text", value) }
 	press("new")
+	expandNew(a)
 	enter("原始需求")
 	press("save")
 	wait("item-1")

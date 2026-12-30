@@ -1,4 +1,7 @@
-import { cleanup, computed, keyboardFrame, keymap, Scroll, signal, Text, View } from "nsgo";
+import { ActionFooter, touchAction } from "../shared/ActionFooter";
+import { PageHeader } from "../shared/PageHeader";
+import { cleanup, computed, keymap, Scroll, signal, Text, View } from "nsgo";
+import { BackHandler } from "nsgo/mobile";
 import { Button, Checkbox, Input, Radio, Switch } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { type State } from "../state";
@@ -28,13 +31,23 @@ export function AISettings({ s, close }: { s: State; close: () => void }) {
   const fetching = () => pending() === "discover";
   const busy = () => !!pending();
   const error = signal(saved.credentialError ? "ai.secret" : "");
-  const hasKey = () => !!(saved.hasKey || saved.credentialError) && !cleared() && endpoint().trim() === saved.endpoint;
+  const hasKey = () =>
+    !!(saved.hasKey || saved.credentialError) && !cleared() && endpoint().trim() === saved.endpoint;
   const clearStored = () => !hasKey() && !key().trim();
   let alive = true;
   function cancel() {
     if (pending() !== "save") close();
   }
   keymap.bind("escape", cancel);
+  cleanup(
+    BackHandler.onBackPress(
+      () => {
+        cancel();
+        return true;
+      },
+      { ignoreEscape: true },
+    ),
+  );
   cleanup(() => {
     alive = false;
     if (fetching()) s.go.cancelAI();
@@ -92,8 +105,12 @@ export function AISettings({ s, close }: { s: State; close: () => void }) {
     pending.set("save");
     try {
       const failure = await s.go.saveAI({
-        enabled: enabled(), endpoint: endpoint().trim(), model: model(), models: models(),
-        key: key().trim(), clear: clearStored(),
+        enabled: enabled(),
+        endpoint: endpoint().trim(),
+        model: model(),
+        models: models(),
+        key: key().trim(),
+        clear: clearStored(),
       });
       if (!alive) return;
       if (failure) error.set(failure);
@@ -108,117 +125,258 @@ export function AISettings({ s, close }: { s: State; close: () => void }) {
     <Text style={{ color: c().text, fontSize: 14, fontWeight: 600 }}>{t("aiSettings." + id)}</Text>
   );
   return (
-    <View class="flex-1" style={{ paddingBottom: s.phone() ? keyboardFrame().height : 0 }}>
-      <PanelHeader s={s} title={t("aiSettings.title")} onClose={cancel} />
-      <Scroll class="flex-1">
+    <View class="flex-1">
+      <If when={s.phone()} else={<PanelHeader s={s} title={t("aiSettings.title")} onClose={cancel} />}>
+        <PageHeader
+          s={s}
+          title={t("aiSettings.title")}
+          backID="ai-back"
+          back={cancel}
+          busy={pending() === "save"}
+          action={{
+            id: "ai-save",
+            text: t("common.save"),
+            press: save,
+            disabled: busy(),
+            busy: pending() === "save",
+          }}
+        />
+      </If>
+      <Scroll testID="ai-settings-body" class="flex-1">
         <View class="gap-4" style={{ padding: s.phone() ? 16 : 22 }}>
           <View class="gap-1 rounded-xl p-3" style={{ backgroundColor: enabled() ? c().tint : c().canvas }}>
             <View class="flex-row items-center gap-2">
               <View class="flex-1">{label("enable")}</View>
-              <Switch testID="ai-enabled" checked={enabled()} disabled={busy()} accessibilityLabel={t("aiSettings.enable")}
-                onChange={({ checked }) => enabled.set(checked)} />
+              <Switch
+                testID="ai-enabled"
+                checked={enabled()}
+                disabled={busy()}
+                accessibilityLabel={t("aiSettings.enable")}
+                onChange={({ checked }) => enabled.set(checked)}
+              />
             </View>
             <Note s={s} text={t("aiSettings.privacy")} />
           </View>
           <View class="gap-2">
             {label("endpoint")}
-            <Input testID="ai-endpoint" accessibilityLabel={t("aiSettings.endpoint")} disabled={busy()}
-              placeholder={t("aiSettings.example")} value={endpoint()} autoCorrect={false} autoCapitalize={1}
+            <Input
+              testID="ai-endpoint"
+              accessibilityLabel={t("aiSettings.endpoint")}
+              disabled={busy()}
+              placeholder={t("aiSettings.example")}
+              value={endpoint()}
+              autoCorrect={false}
+              autoCapitalize={1}
               onChange={({ value }) => {
                 endpoint.set(value);
                 key.set("");
                 resetList();
-              }} />
+              }}
+            />
           </View>
           <View class="gap-2">
             <View class="flex-row items-center gap-2">
               <View class="flex-1">{label("key")}</View>
               <If when={hasKey() || !!key()}>
-                <Button testID="ai-clear-key" size="small" variant="secondary" disabled={busy()}
-                  text={t("aiSettings.clear")} onPress={() => {
+                <Button
+                  testID="ai-clear-key"
+                  style={s.phone() ? { height: 44 } : {}}
+                  size="small"
+                  variant="secondary"
+                  disabled={busy()}
+                  text={t("aiSettings.clear")}
+                  onPress={() => {
                     key.set("");
                     cleared.set(true);
                     resetList();
-                  }} />
+                  }}
+                />
               </If>
             </View>
-            <Input masked autoComplete={1} testID="ai-key" accessibilityLabel={t("aiSettings.key")} disabled={busy()} autoCorrect={false} autoCapitalize={1}
-              placeholder={t(hasKey() ? "aiSettings.replace" : "aiSettings.optional")} value={key()}
+            <Input
+              masked
+              autoComplete={1}
+              testID="ai-key"
+              accessibilityLabel={t("aiSettings.key")}
+              disabled={busy()}
+              autoCorrect={false}
+              autoCapitalize={1}
+              placeholder={t(hasKey() ? "aiSettings.replace" : "aiSettings.optional")}
+              value={key()}
               onChange={({ value }) => {
                 key.set(value);
                 resetList();
-              }} />
-            <Note s={s} text={t(saved.hasKey && !hasKey() && !key() ? "aiSettings.cleared" : saved.persistentKey ? "aiSettings.protected" : "aiSettings.session")} />
+              }}
+            />
+            <Note
+              s={s}
+              text={t(
+                saved.hasKey && !hasKey() && !key()
+                  ? "aiSettings.cleared"
+                  : saved.persistentKey
+                    ? "aiSettings.protected"
+                    : "aiSettings.session",
+              )}
+            />
           </View>
           <View class="gap-2" style={{ borderTopWidth: 1, borderColor: c().line, paddingTop: 14 }}>
             <View class="flex-row flex-wrap items-center gap-2">
               <View class="flex-1">{label("models")}</View>
-              <If when={fetching()} else={
-                <Button testID="ai-discover" variant="tinted" text={t("aiSettings.fetch")} onPress={discover} disabled={busy()} />
-              }>
-                <Button testID="ai-stop" variant="secondary" text={t("aiSettings.stop")} onPress={() => s.go.cancelAI()} />
+              <If
+                when={fetching()}
+                else={
+                  <Button
+                    testID="ai-discover"
+                    style={s.phone() ? { height: 44 } : {}}
+                    variant="tinted"
+                    text={t("aiSettings.fetch")}
+                    onPress={discover}
+                    disabled={busy()}
+                  />
+                }
+              >
+                <Button
+                  testID="ai-stop"
+                  style={s.phone() ? { height: 44 } : {}}
+                  variant="secondary"
+                  text={t("aiSettings.stop")}
+                  onPress={() => s.go.cancelAI()}
+                />
               </If>
             </View>
             <If when={!!available().length}>
               <View class="gap-2 rounded-lg p-3" style={{ backgroundColor: c().canvas }}>
                 <If when={available().length > 8}>
-                  <Input testID="ai-search" value={search()} placeholder={t("aiSettings.search")} autoCorrect={false} autoCapitalize={1}
-                    accessibilityLabel={t("aiSettings.search")} onChange={({ value }) => {
+                  <Input
+                    testID="ai-search"
+                    value={search()}
+                    placeholder={t("aiSettings.search")}
+                    autoCorrect={false}
+                    autoCapitalize={1}
+                    accessibilityLabel={t("aiSettings.search")}
+                    onChange={({ value }) => {
                       search.set(value);
                       limit.set(8);
-                    }} />
+                    }}
+                  />
                 </If>
                 <If when={!results().length}>
                   <Note s={s} text={t(search() ? "aiSettings.noMatch" : "aiSettings.allAdded")} />
                 </If>
                 <Each of={results().slice(0, limit())} key={(id) => id}>
                   {(id) => (
-                    <Checkbox testID={"ai-found-" + id()} text={id()} accessibilityLabel={id()} disabled={busy()}
+                    <Checkbox
+                      testID={"ai-found-" + id()}
+                      text={id()}
+                      accessibilityLabel={id()}
+                      disabled={busy()}
                       checked={selection().includes(id())}
-                      onChange={({ checked }) => selection.set(checked ? [...selection(), id()] : selection().filter((name) => name !== id()))} />
+                      onChange={({ checked }) =>
+                        selection.set(
+                          checked ? [...selection(), id()] : selection().filter((name) => name !== id()),
+                        )
+                      }
+                    />
                   )}
                 </Each>
                 <If when={results().length > limit()}>
-                  <Button size="small" variant="ghost" text={t("aiSettings.more")} onPress={() => limit.update((n) => n + 8)} />
+                  <Button
+                    size="small"
+                    variant="ghost"
+                    text={t("aiSettings.more")}
+                    onPress={() => limit.update((n) => n + 8)}
+                  />
                 </If>
                 <If when={selection().length > 0}>
-                  <Button testID="ai-add-selected" variant="tinted" disabled={busy()}
-                    text={t("aiSettings.addSelected", { count: selection().length })} onPress={() => add(selection())} />
+                  <Button
+                    testID="ai-add-selected"
+                    style={s.phone() ? touchAction : {}}
+                    variant="tinted"
+                    disabled={busy()}
+                    text={t("aiSettings.addSelected", { count: selection().length })}
+                    onPress={() => add(selection())}
+                  />
                 </If>
               </View>
             </If>
             <View class="flex-row items-center gap-2">
-              <Input testID="ai-model-id" class="flex-1 min-w-0" disabled={busy()} value={manual()} autoCorrect={false} autoCapitalize={1}
-                accessibilityLabel={t("aiSettings.manual")} placeholder={t("aiSettings.manual")}
-                onChange={({ value }) => manual.set(value)} onSubmit={() => add([manual().trim()])} />
-              <Button testID="ai-add-model" disabled={busy() || !manual().trim() || models().includes(manual().trim())}
-                variant="secondary" text={t("aiSettings.add")} onPress={() => add([manual().trim()])} />
+              <Input
+                testID="ai-model-id"
+                class="flex-1 min-w-0"
+                disabled={busy()}
+                value={manual()}
+                autoCorrect={false}
+                autoCapitalize={1}
+                accessibilityLabel={t("aiSettings.manual")}
+                placeholder={t("aiSettings.manual")}
+                onChange={({ value }) => manual.set(value)}
+                onSubmit={() => add([manual().trim()])}
+              />
+              <Button
+                testID="ai-add-model"
+                style={s.phone() ? { height: 44 } : {}}
+                disabled={busy() || !manual().trim() || models().includes(manual().trim())}
+                variant="secondary"
+                text={t("aiSettings.add")}
+                onPress={() => add([manual().trim()])}
+              />
             </View>
             <If when={!!models().length}>
               <Note s={s} text={t("aiSettings.defaultModel")} />
             </If>
             <Each of={models()} key={(id) => id}>
               {(id) => (
-                <View class="flex-row items-center gap-2 rounded-lg px-2" style={{ minHeight: 44, backgroundColor: model() === id() ? c().tint : c().canvas }}>
-                  <Radio class="flex-1 min-w-0" testID={"ai-model-" + id()} checked={model() === id()} disabled={busy()}
-                    text={id()} accessibilityLabel={id()} onChange={() => model.set(id())} />
-                  <Button testID={"ai-remove-" + id()} size="small" variant="secondary" text={t("aiSettings.remove")}
-                    accessibilityLabel={t("aiSettings.removeModel", { model: id() })} disabled={busy()} onPress={() => remove(id())} />
+                <View
+                  class="flex-row items-center gap-2 rounded-lg px-2"
+                  style={{ minHeight: 44, backgroundColor: model() === id() ? c().tint : c().canvas }}
+                >
+                  <Radio
+                    class="flex-1 min-w-0"
+                    testID={"ai-model-" + id()}
+                    checked={model() === id()}
+                    disabled={busy()}
+                    text={id()}
+                    accessibilityLabel={id()}
+                    onChange={() => model.set(id())}
+                  />
+                  <Button
+                    testID={"ai-remove-" + id()}
+                    size="small"
+                    variant="secondary"
+                    text={t("aiSettings.remove")}
+                    accessibilityLabel={t("aiSettings.removeModel", { model: id() })}
+                    disabled={busy()}
+                    onPress={() => remove(id())}
+                  />
                 </View>
               )}
             </Each>
           </View>
         </View>
       </Scroll>
-      <View class="gap-2" style={{ borderTopWidth: 1, borderColor: c().line, padding: s.phone() ? 12 : 16 }}>
-        <If when={!!error()}>
-          <Text testID="ai-settings-error" style={{ color: c().warn, fontSize: 13 }}>{t(error())}</Text>
-        </If>
-        <View class="flex-row items-center justify-end gap-2">
-          <Button testID="ai-cancel" variant="secondary" disabled={pending() === "save"} text={t("common.cancel")} onPress={cancel} />
-          <Button testID="ai-save" variant="primary" disabled={busy()} busy={pending() === "save"} text={t("common.save")} onPress={save} />
-        </View>
-      </View>
+      <If when={!!error()}>
+        <Text
+          class="px-4 py-2"
+          role="alert"
+          testID="ai-settings-error"
+          style={{ color: c().warn, fontSize: 13 }}
+        >
+          {t(error())}
+        </Text>
+      </If>
+      <If when={!s.phone()}>
+        <ActionFooter
+          s={s}
+          secondary={{ id: "ai-cancel", text: t("common.cancel"), press: cancel }}
+          primary={{
+            id: "ai-save",
+            text: t("common.save"),
+            press: save,
+            disabled: busy(),
+            busy: pending() === "save",
+          }}
+        />
+      </If>
     </View>
   );
 }

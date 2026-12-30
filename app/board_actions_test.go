@@ -32,6 +32,7 @@ func boardActions(t *testing.T, width int) {
 	wait("new")
 	a.Resize(core.Points(width), 780)
 	click("new")
+	expandNew(a)
 	wait("text")
 	a.Type("id:text", "复核订单导出列")
 	a.Type("id:owner", "林川")
@@ -45,6 +46,16 @@ func boardActions(t *testing.T, width int) {
 	click("board-more-1")
 	wait("board-owner")
 	a.Screenshot(fmt.Sprintf("board-quick-%d", width))
+	if phone {
+		if a.Exists("id:board-actions-close") {
+			t.Fatal("redundant mobile board close")
+		}
+	} else {
+		click("board-actions-close")
+		closed()
+		click("board-more-1")
+		wait("board-owner")
+	}
 	press("board-clear-date")
 	click("board-save")
 	closed()

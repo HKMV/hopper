@@ -3,6 +3,7 @@ import { Button } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { State } from "../state";
 import { Note } from "../shared/Typography";
+import { ActionFooter } from "../shared/ActionFooter";
 import { PanelHeader } from "../shared/PanelHeader";
 import { revisionsOf, type Part, type Revision, type Section } from "./design";
 
@@ -35,7 +36,8 @@ export function StudioHistory(p: {
       <Button
         testID={"studio-" + side + "-" + item().version}
         text={side}
-        size="small"
+        size={s.phone() ? "default" : "small"}
+        style={{ minHeight: s.phone() ? 44 : 28, minWidth: s.phone() ? 44 : 28 }}
         accessibilityLabel={side + " · " + label(item())}
         variant={(side === "A" ? a() : b()).version === item().version ? "primary" : "outline"}
         onPress={() => choose(side, item())}
@@ -126,54 +128,49 @@ export function StudioHistory(p: {
       {diff("spec")}
     </View>
   );
-  function restore(item: () => Revision) {
-    return (
-      <If when={!locked && item().version > 0 && different(item())}>
-        <Button
-          testID={"studio-restore-" + item().version}
-          variant="tinted"
-          size="small"
-          text={t("studioFlow.restore", { version: item().version })}
-          onPress={() => p.select(item())}
-        />
-      </If>
-    );
-  }
+  const restorable = (item: Revision) => !locked && item.version > 0 && different(item);
+  const actions = computed(() =>
+    [a(), b()].filter(restorable).map((item) => ({
+      id: "studio-restore-" + item.version,
+      text: t("studioFlow.restore", { version: item.version }),
+      variant: "tinted" as const,
+      press: () => p.select(item),
+    })),
+  );
+  const confirmActions = () => (
+    <ActionFooter
+      s={s}
+      inline={!s.phone()}
+      secondary={{ id: "studio-restore-cancel", text: t("common.cancel"), press: p.close }}
+      primary={{ id: "studio-restore-apply", text: t("studioFlow.apply"), press: p.apply }}
+    />
+  );
   return (
     <View class="flex-1" style={{ backgroundColor: c().surface }}>
       <PanelHeader
         s={s}
         title={t("studio." + p.section) + " · " + t("studioFlow.history")}
+        backID={s.phone() ? "studio-history-back" : undefined}
         onClose={p.close}
       />
       <If
         when={!p.confirming}
         else={
-          <Scroll class="flex-1">
-            <View class="self-center gap-4 p-4" style={{ width: "100%", maxWidth: 500 }}>
-              <Text style={{ fontSize: 18, fontWeight: 600, color: c().text }}>
-                {t("studioFlow.question", { version: p.confirming?.version || 0 })}
-              </Text>
-              <Note s={s} text={t("studioFlow.warning")} />
-              <Text style={{ fontSize: 14, lineHeight: 21, color: c().text, numberOfLines: 4 }}>
-                {p.confirming?.body}
-              </Text>
-              <View class="flex-row flex-wrap gap-2 justify-end">
-                <Button
-                  testID="studio-restore-cancel"
-                  variant="secondary"
-                  text={t("common.cancel")}
-                  onPress={p.close}
-                />
-                <Button
-                  testID="studio-restore-apply"
-                  variant="primary"
-                  text={t("studioFlow.apply")}
-                  onPress={p.apply}
-                />
+          <View class="flex-1">
+            <Scroll class="flex-1">
+              <View class="self-center gap-4 p-4" style={{ width: "100%", maxWidth: 500 }}>
+                <Text style={{ fontSize: 18, fontWeight: 600, color: c().text }}>
+                  {t("studioFlow.question", { version: p.confirming?.version || 0 })}
+                </Text>
+                <Note s={s} text={t("studioFlow.warning")} />
+                <Text style={{ fontSize: 14, lineHeight: 21, color: c().text, numberOfLines: 4 }}>
+                  {p.confirming?.body}
+                </Text>
+                <If when={!s.phone()}>{confirmActions()}</If>
               </View>
-            </View>
-          </Scroll>
+            </Scroll>
+            <If when={s.phone()}>{confirmActions()}</If>
+          </View>
         }
       >
         <If
@@ -190,22 +187,48 @@ export function StudioHistory(p: {
             {comparison()}
           </Scroll>
         </If>
-        <View class="gap-2 p-3" style={{ borderTopWidth: 1, borderColor: c().line }}>
-          <If when={locked}>
+        <If when={locked}>
+          <View class="p-3">
             <Note s={s} text={t("studioFlow.locked")} />
-          </If>
-          <View class="flex-row flex-wrap justify-end gap-2">
-            <Button
-              testID="studio-history-back"
-              size="small"
-              variant="secondary"
-              text={t("studio.back")}
-              onPress={p.close}
-            />
-            {restore(a)}
-            {restore(b)}
           </View>
-        </View>
+        </If>
+        <If
+          when={s.phone()}
+          else={
+            <View
+              class="flex-row flex-wrap justify-end gap-2 p-3"
+              style={{ borderTopWidth: 1, borderColor: c().line }}
+            >
+              <Button
+                testID="studio-history-back"
+                size="small"
+                variant="secondary"
+                text={t("studio.back")}
+                onPress={p.close}
+              />
+              <Each of={actions()} key="index">
+                {(action) => (
+                  <Button
+                    testID={action().id}
+                    size="small"
+                    variant={action().variant}
+                    text={action().text}
+                    onPress={action().press}
+                  />
+                )}
+              </Each>
+            </View>
+          }
+        >
+          <If when={actions().length > 0}>
+            <ActionFooter
+              s={s}
+              equal
+              secondary={actions().length > 1 ? actions()[0] : undefined}
+              primary={actions()[actions().length - 1]}
+            />
+          </If>
+        </If>
       </If>
     </View>
   );

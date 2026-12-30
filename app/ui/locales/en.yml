@@ -2,6 +2,10 @@ app:
   name: "Hopper"
 
 nav:
+  create: "New"
+  adjustSheet: "Resize panel"
+  choose: "Choose %{field}"
+  useName: "Use this name"
   toggleSidebar: "Toggle sidebar"
   resizeSidebar: "Resize sidebar"
   pool: "Inbox"
@@ -547,6 +551,7 @@ reportPreview:
   combined: "Combined"
 
 scheduleViews:
+  collapse: "Collapse schedule details"
   weekdays: "Mo Tu We Th Fr Sa Su"
   partial: "Partial"
   matrix: "Schedule matrix"
@@ -566,7 +571,6 @@ scheduleViews:
   week: "View week"
   month: "View month"
   empty: "No tasks in this period."
-  dismiss: "Hide tasks"
   columns: "Columns %{first}–%{last} of %{count}"
 
 studioFlow:
@@ -595,3 +599,23 @@ studioFlow:
   locked: "Resolve the proposal or undo your last restore before restoring another version."
   recheck: "Review"
   empty: "Empty"
+
+actions:
+  design: "Scope & design"
+  confirmAssignment: "Confirm assignment"
+  all: "Select all"
+  filters: "Filter and sort"
+  sort: "Sort by"
+  defaultOrder: "Default order"
+  planned: "Earliest plan first"
+  effort: "Highest effort first"
+  number: "Lowest ID first"
+  results: "Show results (%{count})"
+  assign: "Assign %{title}"
+  discard: "Discard these changes?"
+  hold: "Press and hold for quick actions"
+  status: "Status"
+
+preferences:
+  close: "Close"
+  discardName: "Discard this unsaved name?"
