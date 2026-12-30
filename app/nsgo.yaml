@@ -22,6 +22,9 @@ dev:
 
 build:
   output: ../dist
+  # With the TSX plugin nsgo skips automatic pruning. Re-enable each
+  # feature here before using it in TSX or registering a WOFF font.
+  tags: [nsgo_noshader, nsgo_nowoff, nsgo_noscancode, nsgo_noauthsession, nsgo_nospeak, nsgo_nowebview]
   # true opens the output directory after building.
   open: false
   # Mobile and desktop share the responsive main view.

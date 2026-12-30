@@ -2,8 +2,6 @@
 package main
 
 import (
-	"embed"
-
 	_ "github.com/HKMV/hopper/internal/workspace"
 
 	"github.com/nsgo-dev/nsgo"
@@ -18,8 +16,5 @@ func main() {
 		nsgo.WindowTitleBar(core.TitleBarHidden, 48),
 	)
 }
-
-//go:embed ui nsgo.yaml
-var src embed.FS
 
 var App = compiler.App(src, "ui/App.tsx")

@@ -30,7 +30,7 @@ go tool nsgo build -target windows_x64,android_arm64 ./app
 
 ## 目录与职责
 
-- `app/main.go` 启动窗口，嵌入 `ui/` 和 `nsgo.yaml`，通过 `compiler.App` 加载 `ui/App.tsx`。`app/icons.go` 注册界面图标。
+- `app/main.go` 启动窗口，通过 `compiler.App` 加载 `ui/App.tsx`。`app/source.go` 嵌入完整 UI 供源码模式使用，预编译构建由 `app/source_bundled.go` 仅嵌入语言资源和配置。`app/icons.go` 注册界面图标。
 - `app/nsgo.yaml` 配置应用标识、热重载、构建目标、语言目录和 TSX 插件。`app/tsconfig.json` 继承 nsgo 生成的 TypeScript 配置。
 - `app/ui/App.tsx` 负责根视图、安全区和页面切换。`app/ui/state.ts` 管理信号、导航、快捷键、主题和语言。
 - `app/ui/shell/Workspace.tsx` 负责桌面无边框窗口的侧栏和紧凑布局的底部导航。手机和窄窗口共用紧凑布局，切换规则见 `state.ts`。
