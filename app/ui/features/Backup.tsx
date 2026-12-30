@@ -15,10 +15,11 @@ import { Button, Checkbox, Input, Select } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { backupResult } from "hopper/native";
 import type { State } from "../state";
-import { ActionFooter, sharedRowAction } from "../shared/ActionFooter";
+import { ActionFooter } from "../shared/ActionFooter";
 import { PageDialog } from "../shared/PageDialog";
 import { ConfirmDialog } from "../shared/ConfirmDialog";
-import { Note } from "../shared/Typography";
+import { HelpNote, Note } from "../shared/Typography";
+import { actionStyle } from "../shared/controls";
 
 const profile = "hopper.dav.v1";
 
@@ -333,7 +334,7 @@ export function Backup(p: { s: State; targetField?: string; locate?: (field: str
         <Button
           testID="backup-local"
           text={t("backup.local")}
-          style={sharedRowAction}
+          style={{ ...actionStyle(s), flexBasis: 0, flexGrow: 1 }}
           variant={remote() ? "secondary" : "tinted"}
           disabled={busy()}
           onPress={() => select(false)}
@@ -341,14 +342,18 @@ export function Backup(p: { s: State; targetField?: string; locate?: (field: str
         <Button
           testID="backup-dav"
           text={t("backup.remote")}
-          style={sharedRowAction}
+          style={{ ...actionStyle(s), flexBasis: 0, flexGrow: 1 }}
           variant={remote() ? "tinted" : "secondary"}
           disabled={busy()}
           onPress={() => select(true)}
         />
       </View>
-      <Note s={s} text={t("backup.scope")} />
-      <Note s={s} text={t("backup.privacy")} />
+      <HelpNote
+        s={s}
+        id="backup"
+        summary={t("backup.summary")}
+        detail={t("backup.scope") + " " + t("backup.privacy")}
+      />
       <If when={!!last()}>
         <Text testID="backup-last" style={{ fontSize: 14, fontWeight: 600, color: c().accent }}>
           {t("backupNext.last", { time: last() })}
@@ -360,7 +365,7 @@ export function Backup(p: { s: State; targetField?: string; locate?: (field: str
       <If when={!remote() && loaded()}>
         <Button
           testID="backup-automation"
-          style={{ minHeight: 44 }}
+          style={actionStyle(s)}
           variant="secondary"
           text={t("backupNext.schedule", { interval: t("backupNext.interval" + activeHours()) })}
           disabled={busy()}
@@ -372,7 +377,12 @@ export function Backup(p: { s: State; targetField?: string; locate?: (field: str
             style={{ backgroundColor: fieldTarget() === "schedule" ? c().tint : c().rail }}
             onLayout={({ bounds }) => p.locate?.("schedule", bounds.origin.y)}
           >
-            <Note s={s} text={t("backupNext.autoHint")} />
+            <HelpNote
+              s={s}
+              id="backup-auto"
+              summary={t("backupNext.autoSummary")}
+              detail={t("backupNext.autoHint")}
+            />
             <Select
               testID="backup-interval"
               style={{ height: 44, width: "100%" }}
@@ -387,11 +397,16 @@ export function Backup(p: { s: State; targetField?: string; locate?: (field: str
               onChange={({ value }) => hours.set(value)}
             />
             <If when={hours() !== "0"}>
-              <Note s={s} text={t("backupNext.retention")} />
+              <HelpNote
+                s={s}
+                id="backup-retention"
+                summary={t("backupNext.retentionSummary")}
+                detail={t("backupNext.retention")}
+              />
               <Select
                 testID="backup-keep-count"
                 style={{ height: 44, width: "100%" }}
-                accessibilityLabel={t("backupNext.retention")}
+                accessibilityLabel={t("backupNext.retentionSummary")}
                 value={keep()}
                 options={["0", "3", "7", "30"].map((value) => ({
                   value,
@@ -404,7 +419,7 @@ export function Backup(p: { s: State; targetField?: string; locate?: (field: str
             </If>
             <Button
               testID="backup-set-schedule"
-              style={{ minHeight: 44 }}
+              style={actionStyle(s)}
               variant="tinted"
               text={t("backupNext.save")}
               busy={pending() === "schedule"}
@@ -426,7 +441,12 @@ export function Backup(p: { s: State; targetField?: string; locate?: (field: str
           {field("username", user)}
           {field("password", password)}
         </View>
-        <Note s={s} text={t("backup.session")} />
+        <HelpNote
+          s={s}
+          id="backup-session"
+          summary={t("backup.sessionSummary")}
+          detail={t("backup.session")}
+        />
         <View>
           <If when={endpoint().trim().toLowerCase().startsWith("http://")}>
             <Checkbox
@@ -442,7 +462,7 @@ export function Backup(p: { s: State; targetField?: string; locate?: (field: str
           </If>
         </View>
         <If when={platform.os === "web"}>
-          <Note s={s} text={t("backup.web")} />
+          <HelpNote s={s} id="backup-web" summary={t("backup.webSummary")} detail={t("backup.web")} />
         </If>
       </If>
       <If when={s.phone() && remote()}>
@@ -494,7 +514,7 @@ export function Backup(p: { s: State; targetField?: string; locate?: (field: str
             testID="backup-rollback"
             text={t("backupNext.rollback")}
             variant="tinted"
-            style={{ minHeight: 44 }}
+            style={actionStyle(s)}
             disabled={busy()}
             onPress={() => run("safety", safety())}
           />
@@ -539,7 +559,12 @@ export function Backup(p: { s: State; targetField?: string; locate?: (field: str
             )}
           </Each>
           <If when={names().length > limit()}>
-            <Button text={t("backup.more")} variant="secondary" onPress={() => limit.update((n) => n + 6)} />
+            <Button
+              style={actionStyle(s)}
+              text={t("backup.more")}
+              variant="secondary"
+              onPress={() => limit.update((n) => n + 6)}
+            />
           </If>
         </If>
       </View>
@@ -622,7 +647,7 @@ export function Backup(p: { s: State; targetField?: string; locate?: (field: str
                   <Button
                     testID="backup-show-diff"
                     disabled={busy()}
-                    style={{ minHeight: 44 }}
+                    style={actionStyle(s)}
                     variant="secondary"
                     text={t(changesLimit() ? "backupNext.hide" : "backupNext.details", {
                       count: preview()?.changes?.length || 0,
@@ -650,7 +675,7 @@ export function Backup(p: { s: State; targetField?: string; locate?: (field: str
                   <If when={changesLimit() > 0 && changesLimit() < (preview()?.changes?.length || 0)}>
                     <Button
                       testID="backup-more-diff"
-                      style={{ minHeight: 44 }}
+                      style={actionStyle(s)}
                       variant="secondary"
                       text={t("backup.more")}
                       onPress={() => changesLimit.update((n) => n + 30)}

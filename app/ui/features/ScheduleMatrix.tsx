@@ -5,7 +5,7 @@ import { IconButton, ResizablePanelGroup } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { scheduleLoad } from "hopper/native";
 import type { State } from "../state";
-import { Note } from "../shared/Typography";
+import { HelpNote } from "../shared/Typography";
 import { ScheduleDetails } from "../shared/ScheduleDetails";
 import { peopleColumn } from "./peopleColumn";
 
@@ -290,7 +290,12 @@ export function ScheduleMatrix({ s }: { s: State }) {
               </View>
             )}
           </Each>
-          <Note s={s} text={t(s.span() === 0 ? "scheduleViews.daily" : "scheduleViews.totals")} />
+          <HelpNote
+            s={s}
+            id="matrix"
+            summary={t(s.span() === 0 ? "scheduleViews.dailySummary" : "scheduleViews.totalsSummary")}
+            detail={t(s.span() === 0 ? "scheduleViews.daily" : "scheduleViews.totals")}
+          />
         </View>
       </ResizablePanel>
       <ResizablePanel visible={split()} minSize={split() ? 300 : 0}>

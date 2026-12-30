@@ -8,6 +8,7 @@ import { animateDisclosure } from "../shared/motion";
 import { Note } from "../shared/Typography";
 import { ActionPanel } from "../shared/ActionPanel";
 import { DiscardChanges } from "./DiscardChanges";
+import { actionStyle } from "../shared/controls";
 
 type Field = "project" | "module" | "owner" | "plan" | "days";
 export function Assignment(p: {
@@ -147,8 +148,7 @@ export function Assignment(p: {
                   testID={"direct-" + field + "-" + name()}
                   text={name()}
                   variant={value(field) === name() ? "tinted" : "secondary"}
-                  size={s.touch() ? "default" : "small"}
-                  style={{ maxWidth: "100%", minHeight: s.touch() ? 44 : 32 }}
+                  style={{ ...actionStyle(s), maxWidth: "100%" }}
                   textStyle={{ flexShrink: 1, minWidth: 0 }}
                   onPress={() => set(field, name())}
                 />
@@ -185,7 +185,7 @@ export function Assignment(p: {
         <Button
           testID="direct-review"
           variant="secondary"
-          style={{ minHeight: s.touch() ? 44 : 32 }}
+          style={actionStyle(s)}
           text={reviewLimit() ? t("capacityNext.hide") : t("capacityNext.review", { count: tasks.length })}
           onPress={() => {
             animateDisclosure(s);
@@ -205,7 +205,7 @@ export function Assignment(p: {
         <If when={!!reviewLimit() && reviewLimit() < tasks.length}>
           <Button
             testID="direct-more"
-            style={{ minHeight: s.touch() ? 44 : 32 }}
+            style={actionStyle(s)}
             variant="outline"
             text={t("capacityNext.more")}
             onPress={() => reviewLimit.update((n) => n + 20)}
@@ -261,7 +261,7 @@ export function Assignment(p: {
         <If when={weeks().length > 3}>
           <Button
             testID="direct-weeks"
-            style={{ minHeight: s.touch() ? 44 : 32 }}
+            style={actionStyle(s)}
             variant="secondary"
             text={t(allWeeks() ? "capacityNext.hide" : "capacityNext.allWeeks")}
             onPress={() => {
@@ -277,7 +277,7 @@ export function Assignment(p: {
               <Button
                 testID={"direct-slot-" + i()}
                 variant="outline"
-                style={{ minHeight: 44 }}
+                style={actionStyle(s)}
                 textStyle={{ flexShrink: 1 }}
                 text={slot().owner + " · " + slot().plan}
                 disabled={busy()}
@@ -336,8 +336,7 @@ export function Assignment(p: {
           <View class="flex-row flex-wrap gap-2">
             <Button
               testID="direct-week"
-              size={s.touch() ? "default" : "small"}
-              style={{ maxWidth: "100%", minHeight: s.touch() ? 44 : 32 }}
+              style={{ ...actionStyle(s), maxWidth: "100%" }}
               textStyle={{ flexShrink: 1, minWidth: 0 }}
               variant={value("plan") === s.go.monday(0) ? "tinted" : "outline"}
               text={t("period.currentWeek")}
@@ -345,8 +344,7 @@ export function Assignment(p: {
             />
             <Button
               testID="direct-next"
-              size={s.touch() ? "default" : "small"}
-              style={{ maxWidth: "100%", minHeight: s.touch() ? 44 : 32 }}
+              style={{ ...actionStyle(s), maxWidth: "100%" }}
               textStyle={{ flexShrink: 1, minWidth: 0 }}
               variant={value("plan") === s.go.monday(1) ? "tinted" : "outline"}
               text={t("period.nextWeek")}
@@ -354,8 +352,7 @@ export function Assignment(p: {
             />
             <Button
               testID="direct-no-date"
-              size={s.touch() ? "default" : "small"}
-              style={{ maxWidth: "100%", minHeight: s.touch() ? 44 : 32 }}
+              style={{ ...actionStyle(s), maxWidth: "100%" }}
               textStyle={{ flexShrink: 1, minWidth: 0 }}
               variant={changed().plan === "" ? "tinted" : "outline"}
               text={t("inbox.clearPlan")}
@@ -364,8 +361,7 @@ export function Assignment(p: {
             <If when={!base || !!base.owner}>
               <Button
                 testID="direct-no-owner"
-                size={s.touch() ? "default" : "small"}
-                style={{ maxWidth: "100%", minHeight: s.touch() ? 44 : 32 }}
+                style={{ ...actionStyle(s), maxWidth: "100%" }}
                 textStyle={{ flexShrink: 1, minWidth: 0 }}
                 variant={changed().owner === "" ? "tinted" : "outline"}
                 text={t("inbox.clearOwner")}
@@ -392,7 +388,7 @@ export function Assignment(p: {
                     testID={"direct-effort-" + days()}
                     accessibilityLabel={t("compose.duration", { days: days() })}
                     variant={value("days") === days() ? "tinted" : "outline"}
-                    style={{ minHeight: 44, minWidth: 44 }}
+                    style={actionStyle(s)}
                     text={days()}
                     disabled={busy()}
                     onPress={() => set("days", days())}

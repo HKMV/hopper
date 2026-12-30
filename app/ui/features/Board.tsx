@@ -24,6 +24,7 @@ import { BoardActions, boardDraft } from "./BoardActions";
 import { BoardBatch } from "./BoardBatch";
 import { BoardDetail } from "./BoardDetail";
 import { BoardFilters, matchesBoard, type BoardFilter } from "./BoardFilters";
+import { actionStyle, rowAction } from "../shared/controls";
 
 const gutter = 12;
 
@@ -479,8 +480,7 @@ export function Board({ s }: { s: State }) {
             <If when={i() === 0 && !s.data().pool?.length}>
               <Button
                 testID="board-add"
-                style={{ minHeight: s.touch() ? 44 : 32 }}
-                size="small"
+                style={actionStyle(s)}
                 variant="tinted"
                 text={t("editor.new")}
                 onPress={() => s.edit(0)}
@@ -666,7 +666,7 @@ export function Board({ s }: { s: State }) {
           <IconButton
             testID="board-filters"
             icon="sliders-horizontal"
-            size={44}
+            size={rowAction.height}
             iconSize={18}
             accessibilityLabel={t("inbox.filters")}
             tooltip={t("inbox.filters")}
@@ -678,8 +678,7 @@ export function Board({ s }: { s: State }) {
           <Button
             testID="board-multi"
             variant={selecting() ? "tinted" : "secondary"}
-            size="small"
-            style={{ minHeight: s.touch() ? 44 : 32 }}
+            style={rowAction}
             text={t(selecting() ? "common.cancel" : "inbox.multi")}
             onPress={() => (selecting() ? resetSelection() : selecting.set(true))}
           />
@@ -688,8 +687,7 @@ export function Board({ s }: { s: State }) {
           <Button
             testID="board-detail-toggle"
             variant={inspecting() ? "tinted" : "secondary"}
-            size="small"
-            style={{ minHeight: s.touch() ? 44 : 32 }}
+            style={rowAction}
             text={t(inspecting() ? "boardNext.single" : "boardNext.detail")}
             onPress={() => split.select(inspecting() ? "off" : "detail")}
           />
@@ -699,7 +697,7 @@ export function Board({ s }: { s: State }) {
             testID="board-side-calendar"
             text={t(sideBySide() ? "views.single" : "views.split")}
             variant="secondary"
-            style={{ minHeight: 44 }}
+            style={actionStyle(s)}
             onPress={() => split.select(sideBySide() ? "off" : "on")}
           />
         </If>
@@ -711,8 +709,7 @@ export function Board({ s }: { s: State }) {
             else={
               <Button
                 testID="board-issues"
-                style={{ minHeight: s.touch() ? 44 : 32 }}
-                size="small"
+                style={actionStyle(s)}
                 variant="tinted"
                 text={t("boardNext.issues") + " · " + issueCount()}
                 onPress={() => chooseFilter({ ...emptyBoardFilter, issue: "issues" })}
@@ -725,8 +722,7 @@ export function Board({ s }: { s: State }) {
             <Button
               testID="board-filter-clear"
               variant="secondary"
-              size="small"
-              style={{ minHeight: s.touch() ? 44 : 32 }}
+              style={actionStyle(s)}
               text={t("inbox.reset")}
               onPress={() => chooseFilter(emptyBoardFilter)}
             />
@@ -738,8 +734,7 @@ export function Board({ s }: { s: State }) {
           <Note s={s} text={t("boardNext.selected", { count: picked().length })} />
           <Button
             testID="board-select-all"
-            size="small"
-            style={{ minHeight: s.touch() ? 44 : 32 }}
+            style={actionStyle(s)}
             variant="secondary"
             text={t(
               picked().length && picked().length === visible().length ? "desk.clear" : "boardNext.select",
@@ -750,8 +745,7 @@ export function Board({ s }: { s: State }) {
           />
           <Button
             testID="board-move"
-            size="small"
-            style={{ minHeight: s.touch() ? 44 : 32 }}
+            style={actionStyle(s)}
             text={t("boardNext.move", { count: picked().length })}
             disabled={!picked().length}
             onPress={() => movingRows.set(picked())}

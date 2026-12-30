@@ -1,6 +1,6 @@
 import { computed, signal, Text, View, untracked } from "nsgo";
 import { Button as Row, ResizablePanel } from "nsgo/base";
-import { Button, Icon, IconButton, Meter, ResizablePanelGroup, Select, Tabs } from "nsgo/ui";
+import { Button, IconButton, Meter, ResizablePanelGroup, Select, Tabs } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { group } from "hopper/native";
 import type { State } from "../state";
@@ -10,6 +10,7 @@ import { Cards } from "../shared/TaskCards";
 import { PeriodOverview } from "../shared/Timeline";
 import { touchTab, viewPreference } from "../shared/viewPreference";
 import { peopleColumn } from "./peopleColumn";
+import { rowAction } from "../shared/controls";
 
 const orders = ["byFree", "byUsed", "byName"];
 const modes = ["overview", "matrix", "details"];
@@ -63,9 +64,8 @@ export function People({ s }: { s: State }) {
       <Button
         testID="people-show-all"
         variant="secondary"
-        size="small"
         text={t("views.backAll")}
-        style={{ minHeight: 44 }}
+        style={rowAction}
         onPress={() => {
           owner.set("");
           mode.select("details");
@@ -82,7 +82,7 @@ export function People({ s }: { s: State }) {
             <Select
               testID="people-sort"
               accessibilityLabel={t("actions.sort")}
-              style={{ width: compact() ? 148 : 182, height: 44 }}
+              style={{ width: compact() ? 148 : 182, height: rowAction.height }}
               value={sort.current()}
               options={orders.map((value) => ({ value, label: t("views." + value) }))}
               onChange={({ value }) => sort.select(value)}
@@ -119,7 +119,6 @@ export function People({ s }: { s: State }) {
                 used: allocated(),
               })}
             </Text>
-            <Icon name="info" size={14} color={c().muted} />
             <If when={!!over()}>
               <Text testID="team-over" style={{ fontSize: 13, fontWeight: 600, color: c().warn }}>
                 {t("views.teamOver", { count: over() })}
@@ -127,6 +126,17 @@ export function People({ s }: { s: State }) {
             </If>
           </View>
         </Row>
+        <IconButton
+          testID="capacity-help"
+          icon="circle-alert"
+          iconSize={17}
+          size={rowAction.height}
+          accessibilityLabel={t("peopleNext.capacityHint")}
+          selected={rules()}
+          tint={rules() ? c().accent : c().muted}
+          tooltip={rules() ? "" : t("team.workDays", { days: s.data().capacity })}
+          onPress={() => rules.update((v) => !v)}
+        />
       </If>
     );
   }
@@ -194,9 +204,8 @@ export function People({ s }: { s: State }) {
                   </View>
                   <Button
                     testID={"person-assign-" + index()}
-                    style={{ minHeight: 44 }}
+                    style={rowAction}
                     variant="tinted"
-                    size="small"
                     text={t("views.assign")}
                     onPress={() => s.startFor(g().name || "", following().previous || "")}
                   />
@@ -244,7 +253,7 @@ export function People({ s }: { s: State }) {
                 <IconButton
                   testID="manage-people"
                   icon="users"
-                  size={44}
+                  size={rowAction.height}
                   iconSize={19}
                   tint={c().accent}
                   accessibilityLabel={t("directory.people")}
@@ -261,8 +270,7 @@ export function People({ s }: { s: State }) {
               icon="users"
               text={t("directory.people")}
               variant="tinted"
-              style={{ minHeight: 44 }}
-              size="small"
+              style={rowAction}
               onPress={() => s.page.set("person")}
             />
           </If>
@@ -331,7 +339,13 @@ export function People({ s }: { s: State }) {
         <If when={!report() && (overview() || !selected()) && !!s.data().unowned?.length}>
           <Heading s={s} title={t("team.needsOwner")} />
           <Cards s={s} list={s.data().unowned || []} />
-          <Button testID="go-pool" text={t("team.goPool")} variant="tinted" onPress={() => s.navigate(0)} />
+          <Button
+            style={rowAction}
+            testID="go-pool"
+            text={t("team.goPool")}
+            variant="tinted"
+            onPress={() => s.navigate(0)}
+          />
         </If>
         <If when={!report() && !!s.data().waiting?.length}>
           <If when={overview() || !selected() || s.data().waiting?.some((task) => task.owner === owner())}>

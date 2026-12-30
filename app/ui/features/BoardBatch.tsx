@@ -7,6 +7,7 @@ import { ActionPanel } from "../shared/ActionPanel";
 import { ActionFooter } from "../shared/ActionFooter";
 import { Note } from "../shared/Typography";
 import { touchTab } from "../shared/viewPreference";
+import { actionStyle } from "../shared/controls";
 
 export function BoardBatch(p: {
   s: State;
@@ -114,8 +115,7 @@ export function BoardBatch(p: {
               <Each of={(s.data().people || []).slice(0, 5)}>
                 {(name) => (
                   <Button
-                    size="small"
-                    style={{ minHeight: s.touch() ? 44 : 32 }}
+                    style={actionStyle(s)}
                     text={name()}
                     variant={owner() === name() ? "tinted" : "secondary"}
                     disabled={busy()}

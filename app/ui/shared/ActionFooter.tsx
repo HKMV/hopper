@@ -1,6 +1,7 @@
 import { View } from "nsgo";
 import { Button, type ButtonVariant } from "nsgo/ui";
 import type { State } from "../state";
+import { actionStyle } from "./controls";
 
 export const touchAction = { height: 48, borderRadius: 12 };
 export const sharedRowAction = { ...touchAction, flexBasis: 0, flexGrow: 1 };
@@ -42,7 +43,7 @@ export function ActionFooter(p: {
                 minWidth: 0,
                 ...touchAction,
               }
-            : {}
+            : actionStyle(p.s)
         }
         textStyle={{ flexShrink: 1, minWidth: 0 }}
       />

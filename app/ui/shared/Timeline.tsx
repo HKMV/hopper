@@ -2,6 +2,7 @@ import { Text, View } from "nsgo";
 import { Button, IconButton, Tabs } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { type State } from "../state";
+import { rowAction } from "./controls";
 import { touchTab } from "./viewPreference";
 import { ScheduleCalendar } from "./ScheduleCalendar";
 
@@ -38,7 +39,7 @@ export function Timeline({ s }: { s: State }) {
           <IconButton
             testID="previous"
             icon="chevron-left"
-            size={44}
+            size={rowAction.height}
             iconSize={16}
             accessibilityLabel={t("period.previous")}
             onPress={() => s.period(s.span(), s.data().previous || "")}
@@ -52,7 +53,7 @@ export function Timeline({ s }: { s: State }) {
           <IconButton
             testID="next"
             icon="chevron-right"
-            size={44}
+            size={rowAction.height}
             iconSize={16}
             accessibilityLabel={t("period.next")}
             onPress={() => s.period(s.span(), s.data().next || "")}
@@ -65,8 +66,7 @@ export function Timeline({ s }: { s: State }) {
           <Button
             variant="secondary"
             testID="today"
-            style={{ height: 44, minWidth: 44 }}
-            size="small"
+            style={rowAction}
             text={t("common.today")}
             onPress={() => s.period(s.span(), "")}
           />

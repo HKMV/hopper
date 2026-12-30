@@ -5,6 +5,7 @@ import { Button, Icon, Input } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { State } from "../state";
 import type { draft } from "hopper/native";
+import { actionStyle } from "../shared/controls";
 
 export type NameField = "project" | "module" | "owner";
 
@@ -94,7 +95,7 @@ export function NameOptions(p: {
           <If when={term() !== "" && !p.names.includes(term())}>
             <Button
               testID="option-add"
-              style={p.s.phone() ? touchAction : {}}
+              style={p.s.phone() ? touchAction : actionStyle(p.s)}
               text={t("nav.useName")}
               variant="primary"
               onPress={() => p.choose(term())}
@@ -104,7 +105,7 @@ export function NameOptions(p: {
           <If when={!!p.selected && !term()}>
             <Button
               testID="option-clear"
-              style={p.s.phone() ? touchAction : {}}
+              style={p.s.phone() ? touchAction : actionStyle(p.s)}
               variant="secondary"
               text={t("uxedit.clear", { field: t("editor." + p.field) })}
               onPress={() => p.choose("")}

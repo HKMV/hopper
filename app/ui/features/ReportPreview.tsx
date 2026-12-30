@@ -24,6 +24,7 @@ import { BackHandler } from "nsgo/mobile";
 import { ReportExport } from "./ReportExport";
 import { Button, IconButton, Input, Select, Tabs } from "nsgo/ui";
 import type { State } from "../state";
+import { actionStyle } from "../shared/controls";
 
 const formats = ["details", "brief", "combined"] as const;
 type Format = (typeof formats)[number];
@@ -379,7 +380,7 @@ export function ReportPreview(p: {
               <Button
                 testID="report-tools"
                 variant="secondary"
-                style={{ minHeight: 44 }}
+                style={actionStyle(s)}
                 text={t(tools() ? "reportNext.hide" : "reportNext.tools")}
                 onPress={() => tools.set(!tools())}
               />
@@ -387,7 +388,7 @@ export function ReportPreview(p: {
                 <Button
                   testID="copy"
                   variant="outline"
-                  style={{ minHeight: 44 }}
+                  style={actionStyle(s)}
                   text={t(rawCopied() ? "studio.copied" : "reportNext.raw")}
                   onPress={() => copy(true)}
                 />
@@ -439,6 +440,7 @@ export function ReportPreview(p: {
                   </Text>
                   <If when={!!draft()}>
                     <Button
+                      style={actionStyle(s)}
                       testID="report-preview-reset"
                       text={t("reportPreview.reset")}
                       variant="secondary"
@@ -448,7 +450,7 @@ export function ReportPreview(p: {
                   <IconButton
                     testID="report-preview-close"
                     icon="x"
-                    size={s.phone() ? 44 : 40}
+                    size={actionStyle(s).height}
                     accessibilityLabel={t("preferences.close")}
                     onPress={close}
                   />
@@ -497,7 +499,7 @@ export function ReportPreview(p: {
                       <Button
                         testID="report-review-changes"
                         variant="tinted"
-                        style={{ minHeight: 44 }}
+                        style={actionStyle(s)}
                         text={t(comparing() ? "reportNext.return" : "reportNext.changes")}
                         onPress={() => comparing.set(!comparing())}
                       />
@@ -526,7 +528,7 @@ export function ReportPreview(p: {
                                     </Text>
                                     <Button
                                       testID="report-approve"
-                                      style={{ minHeight: 44 }}
+                                      style={actionStyle(s)}
                                       variant="outline"
                                       text={t("reportSafe.approve")}
                                       onPress={() => request("approve", () => updateDraft(text()))}
@@ -536,7 +538,7 @@ export function ReportPreview(p: {
                               >
                                 <Button
                                   testID="report-merge"
-                                  style={{ minHeight: 44 }}
+                                  style={actionStyle(s)}
                                   variant="tinted"
                                   text={t("reportSafe.merge")}
                                   onPress={() => updateDraft(delta().merged || "")}
@@ -626,7 +628,12 @@ export function ReportPreview(p: {
                       {t(status())}
                     </Text>
                     <If when={state() === "failed"}>
-                      <Button text={t("studio.retry")} variant="outline" onPress={() => save(draft())} />
+                      <Button
+                        style={actionStyle(s)}
+                        text={t("studio.retry")}
+                        variant="outline"
+                        onPress={() => save(draft())}
+                      />
                     </If>
                   </View>
                 </If>

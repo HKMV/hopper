@@ -3,8 +3,9 @@ import { FileDialog } from "nsgo/desktop";
 import { Button } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { State } from "../state";
-import { Note } from "../shared/Typography";
+import { HelpNote, Note } from "../shared/Typography";
 import { sharedRowAction } from "../shared/ActionFooter";
+import { actionStyle } from "../shared/controls";
 
 export function ReportExport(p: {
   s: State;
@@ -72,13 +73,20 @@ export function ReportExport(p: {
   return (
     <View class="gap-2">
       <Text style={{ fontSize: 14, fontWeight: 600, color: s.colors().text }}>{t("reportNext.export")}</Text>
-      <Note s={s} text={t(p.snapshot() ? "reportNext.exportHint" : "reportSafe.legacy")} />
+      <If when={!!p.snapshot()} else={<Note s={s} text={t("reportSafe.legacy")} />}>
+        <HelpNote
+          s={s}
+          id="report-export"
+          summary={t("reportNext.exportSummary")}
+          detail={t("reportNext.exportHint")}
+        />
+      </If>
       <View class="flex-row gap-2">
         <Each of={["md", "xlsx"]} key="index">
           {(ext) => (
             <Button
               testID={"report-export-" + ext()}
-              style={s.phone() ? sharedRowAction : {}}
+              style={s.phone() ? sharedRowAction : actionStyle(s)}
               variant="outline"
               busy={busy() === ext()}
               disabled={p.disabled || !!busy() || !p.text().trim() || (ext() === "xlsx" && !p.snapshot())}

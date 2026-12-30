@@ -23,7 +23,8 @@ import { Input, FormRow, FormSection, Icon, IconButton, Switch, Tabs } from "nsg
 import { t } from "nsgo/i18n";
 import { type State } from "../state";
 import { PanelHeader } from "../shared/PanelHeader";
-import { Note } from "../shared/Typography";
+import { HelpNote, Note } from "../shared/Typography";
+import { actionStyle } from "../shared/controls";
 
 export function Settings({ s }: { s: State }) {
   const c = s.colors;
@@ -74,7 +75,7 @@ export function Settings({ s }: { s: State }) {
           <View class="flex-1 min-w-0">
             <Input
               testID="settings-search"
-              style={{ height: 44 }}
+              style={{ height: actionStyle(s).height }}
               accessibilityLabel={t("desk.search")}
               placeholder={t("desk.search")}
               value={query()}
@@ -87,7 +88,7 @@ export function Settings({ s }: { s: State }) {
               accessibilityLabel={t("work.reset")}
               icon="x"
               iconSize={16}
-              size={s.touch() ? 44 : 32}
+              size={actionStyle(s).height}
               onPress={() => query.set("")}
             />
           </If>
@@ -392,11 +393,22 @@ export function Settings({ s }: { s: State }) {
         </View>
         <View class="gap-3 p-4 rounded-xl" style={{ backgroundColor: c().rail }}>
           <Text style={{ color: c().accent, fontWeight: 600, fontSize: 14 }}>
-            {s.shortcut() === "manual" ? t("settings.manual") : t("settings.global") + "  ·  Ctrl + Alt + H"}
+            {s.shortcut() === "manual" ? t("settings.manual") : t("settings.global")}
           </Text>
-          <Note s={s} text={t("capture." + s.shortcut())} />
-          <If when={s.shortcut() === "ready"}>
-            <Note s={s} text={t("capture.browser")} />
+          <If
+            when={s.shortcut() === "ready" || s.shortcut() === "manual"}
+            else={<Note s={s} text={t("capture." + s.shortcut())} />}
+          >
+            <HelpNote
+              s={s}
+              id="capture"
+              summary={t(s.shortcut() === "ready" ? "capture.readySummary" : "capture.manualSummary")}
+              detail={
+                s.shortcut() === "ready"
+                  ? t("capture.ready") + " " + t("capture.browser")
+                  : t("capture.manual")
+              }
+            />
           </If>
         </View>
       </View>

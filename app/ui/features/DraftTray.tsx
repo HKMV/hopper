@@ -3,6 +3,7 @@ import { Button } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { draft, splitRow } from "hopper/native";
 import type { State } from "../state";
+import { actionStyle } from "../shared/controls";
 
 // One key per draft. A later capture must not replace an unrelated new request.
 const prefix = "hopper.editor.v1.";
@@ -92,8 +93,8 @@ export function DraftTray({ s }: { s: State }) {
             </Text>
             <If when={rows().length > 1}>
               <Button
+                style={actionStyle(s)}
                 testID="draft-more"
-                size="small"
                 variant="outline"
                 text={t(expanded() ? "common.close" : "aiSettings.more")}
                 onPress={() => expanded.set(!expanded())}
@@ -110,8 +111,8 @@ export function DraftTray({ s }: { s: State }) {
                   {entry().title || t("uxedit.draft")}
                 </Text>
                 <Button
+                  style={actionStyle(s)}
                   testID={"draft-resume-" + i()}
-                  size={s.phone() ? "default" : "small"}
                   variant="secondary"
                   text={t("uxedit.resume")}
                   onPress={() => open(entry())}

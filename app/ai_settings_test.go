@@ -51,6 +51,11 @@ func exerciseManualModels(t *testing.T, a *nsgotest.App, shot string) {
 	a.ScrollIntoView("id:ai-model-second")
 	a.Press("id:ai-model-second")
 	a.WaitUntil(time.Second, func() bool { return a.Find("id:ai-model-second").Props.Checked })
+	a.Settle()
+	first, second := a.Find("id:ai-remove-first").WindowFrame(), a.Find("id:ai-remove-second").WindowFrame()
+	if first.Origin.X != second.Origin.X || first.Size != second.Size || first.Size.Height < 44 {
+		t.Fatalf("misaligned model actions: %+v, %+v", first, second)
+	}
 	a.Screenshot(shot)
 	a.Press("id:ai-save")
 	a.WaitFor("id:open-ai", 2*time.Second)

@@ -6,6 +6,7 @@ import { type State } from "../state";
 import { PageDialog } from "../shared/PageDialog";
 import { PanelHeader } from "../shared/PanelHeader";
 import { matchingSettings } from "./settingsIndex";
+import { actionStyle } from "../shared/controls";
 
 // The finder owns focus until a result is opened. Leave the current pool view intact.
 export function Finder({ s }: { s: State }) {
@@ -112,7 +113,12 @@ export function Finder({ s }: { s: State }) {
             )}
           </Each>
           <If when={results().length > limit()}>
-            <Button text={t("finder.more")} variant="secondary" onPress={() => limit.update((n) => n + 20)} />
+            <Button
+              style={actionStyle(s)}
+              text={t("finder.more")}
+              variant="secondary"
+              onPress={() => limit.update((n) => n + 20)}
+            />
           </If>
         </Scroll>
       </View>

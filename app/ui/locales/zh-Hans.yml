@@ -15,6 +15,8 @@ nav:
   settings: "设置"
 
 common:
+  showHelp: "展开说明 · %{text}"
+  hideHelp: "收起说明 · %{text}"
   today: "今天"
   save: "保存"
   cancel: "取消"
@@ -40,8 +42,9 @@ period:
   cell: "%{count} 项 · %{days} 天"
 
 pool:
+  captureSummary: "可先粘贴原文，稍后分派。"
   empty: "暂无待分派需求"
-  captureHint: "把聊天原文粘贴到新建需求中，项目和排期可以稍后补充。"
+  captureHint: "新建需求时，项目和排期都可留空。"
   queue: "%{count} 条待分派"
   details: "需求详情"
   assign: "编辑与分派"
@@ -103,6 +106,7 @@ team:
 
 # Reports
 report:
+  privacySummary: "发送周期、语言及已完成任务的编号、标题、项目、模块和完成日期。"
   weekly: "周报"
   monthly: "月报"
   annual: "年报"
@@ -112,7 +116,7 @@ report:
   copied: "已复制到剪贴板"
   empty: "这段时间没有已完成的任务。"
   brief: "AI 摘要"
-  privacy: "仅发送周期、语言及已完成任务的编号、标题、项目、模块和完成日期。无标题时使用原文首行，各文本字段最多 160 字。"
+  privacy: "无标题时使用原文首行，各文本字段最多 160 字。"
   batches: "最多请求 %{count} 次，分批提炼后将要点交给同一模型汇总。"
   batch: "第 %{index} 批，共 %{count} 批"
   hide: "收起内容"
@@ -155,10 +159,12 @@ settings:
   error: "偏好设置保存失败"
 
 capture:
+  readySummary: "选中文字后按 Ctrl+Alt+H 采集。"
+  manualSummary: "粘贴原文后填写来源软件。"
   title: "快速采集"
   paste: "粘贴"
-  ready: "在订单或聊天中选中文字，按 Ctrl+Alt+H 带入原文和来源软件。留空负责人即可先存入需求池。"
-  manual: "复制原文，在新建需求中点粘贴，再填写来源软件。"
+  ready: "会自动带入原文和来源软件。负责人可留空。"
+  manual: "复制选中文字，在新建需求中点“粘贴”。"
   taken: "Ctrl+Alt+H 已被占用，可在新建需求中粘贴原文。"
   pending: "正在注册 Ctrl+Alt+H…"
   off: "全局快捷键 Ctrl+Alt+H 已关闭。"
@@ -172,6 +178,7 @@ capture:
   verify: "请核对来源软件后保存。"
 
 directory:
+  summary: "已关联的条目无法删除。"
   modules: "模块维护"
   module: "模块名称"
   back: "返回项目"
@@ -191,7 +198,7 @@ directory:
   noPeople: "还没有人员，在上方输入姓名即可新增。"
   noMatch: "没有匹配的名称"
   count: "关联 %{count} 条需求"
-  hint: "改名会同步更新关联需求，已关联的条目无法删除。"
+  hint: "改名会同步更新关联需求。"
   required: "请输入名称"
   invalid: "名称不能包含换行"
   duplicate: "该名称已存在"
@@ -199,10 +206,11 @@ directory:
   inUse: "请先移除所有需求中的关联，再删除该条目。"
 
 aiSettings:
+  privacySummary: "主动使用 AI 时才发送所选内容。"
   keyEndpoint: "请填写与密钥配套的接口地址。"
   title: "AI 设置"
   enable: "启用 AI 辅助"
-  privacy: "主动使用 AI 时才会发送所选内容。获取模型列表时不发送需求原文。"
+  privacy: "获取模型列表时不会发送需求原文。"
   endpoint: "接口地址（兼容 OpenAI）"
   example: "https://api.openai.com/v1"
   key: "API Key"
@@ -259,6 +267,7 @@ designPreview:
     denied: "你暂时没有权限查看此页面。"
 
 studio:
+  bodySummary: "写下方案和验收条件。"
   progress: "已有确认稿"
   mergeRule: "仅应用"
   changed: "变更规则"
@@ -337,13 +346,16 @@ ai:
   emptyModels: "服务没有返回模型，请手动添加模型 ID"
 
 split:
+  localSummary: "每行写一项子任务。"
+  depSummary: "选择需先完成的任务。"
+  scopeSummary: "仅子任务计入排期和报表。"
   title: "拆分与查重"
   convert: "转为子任务"
   source: "拆分依据"
   raw: "需求原文"
   similar: "相似需求 · 本地比对"
   linked: "关联任务 · 前置项在箭头右侧"
-  localHint: "按换行或分号拆分，每行一项。也可手工添加。"
+  localHint: "也可用分号分隔，或手动添加子任务。"
   local: "按行拆分"
   generate: "AI 拆分"
   disclosure: "只发送下列内容。已有任务和人员目录保留在本机。"
@@ -371,9 +383,9 @@ split:
   daysHint: "如 0.5"
   plan: "计划日期"
   needs: "前置任务"
-  depHint: "选择必须先完成的任务，可多选。再次点选可解除依赖。"
+  depHint: "可以多选，再次点选即可解除依赖。"
   removeNeed: "移除失效依赖"
-  scope: "确认后父需求保留在需求池，仅子任务计入排期和报表。"
+  scope: "父需求保留在需求池中。"
   count: "项"
   confirm: "确认创建"
   limit: "每批最多 40 项，请减少原文条目或拆成多批。"
@@ -414,9 +426,10 @@ work:
   empty: "从一条需求开始"
 
 advice:
+  summary: "排期建议保存后生效。"
   title: "排期建议"
   open: "查看排期建议"
-  local: "基于本机已完成任务、工作日与人员负荷。采纳后可修改，保存时生效。"
+  local: "根据本机历史任务、工作日和人员负荷估算，采纳后仍可修改。"
   manual: "按填写的工时"
   history: "相似任务估算"
   default: "暂无匹配记录，采用参考值"
@@ -553,16 +566,20 @@ reportPreview:
   combined: "合并"
 
 scheduleViews:
+  dailySummary: "每日负荷按工作日分摊。"
+  totalsSummary: "按计划开始日统计人天。"
+  annualSummary: "颜色越深，当天任务越多。"
+  projectedSummary: "横线表示跨日任务。"
   collapse: "收起排期详情"
   weekdays: "一 二 三 四 五 六 日"
   partial: "有余量"
   matrix: "排期矩阵"
-  daily: "每日按工作日分摊，周负荷仍按开始周统计。"
-  totals: "按计划开始日统计人天，点选格子查看任务。"
+  daily: "周负荷仍按任务开始周统计。"
+  totals: "点选格子可查看对应任务。"
   calendar: "月历"
   heat: "全年热力图"
-  annual: "颜色深浅表示每日任务数。点月份查看月历。"
-  projected: "色块表示当日排期，横线表示跨日任务。汇总按起始日统计。"
+  annual: "点选月份可查看月历。"
+  projected: "色块表示当日排期，汇总按任务起始日统计。"
   completed: "按完成日显示任务。"
   level: "每日任务数"
   full: "已满"
@@ -695,9 +712,12 @@ views:
   inWeek: "本周共 %{count} 项，未排期任务在看板中查看。"
 
 backup:
+  summary: "备份文件未加密，请妥善保管。"
+  sessionSummary: "离开此页即清除密码。"
+  webSummary: "跨域访问需配置服务器权限。"
   title: "备份与恢复"
   scope: "保存需求原文、来源、设计、子任务、依赖、排期、项目、模块和人员。保留本机设置、密钥与本地草稿，不纳入备份。"
-  privacy: "备份是未加密的 JSON 文件，请使用可信设备和目录。"
+  privacy: "请将 JSON 文件存放在可信设备和目录中。"
   local: "本机"
   remote: "WebDAV"
   location: "备份位置 · %{path}"
@@ -709,7 +729,7 @@ backup:
   example: "https://nas.example.com/dav/Hopper/"
   username: "用户名"
   password: "应用密码"
-  session: "请先在服务器上创建目录。连接成功后仅记住地址和用户名，离开本页即清除密码。"
+  session: "请先在服务器上创建目录。连接后仅记住地址和用户名。"
   http: "允许私有 IP 使用明文 HTTP，密码和备份可能被截获"
   web: "跨域访问需服务器允许当前站点、PROPFIND、GET、PUT 及 Authorization、Depth、Content-Type、If-None-Match 请求头。HTTPS 页面请使用 HTTPS 服务器。"
   connected: "连接成功，已读取目录。"
@@ -738,6 +758,7 @@ backup:
   protocol: "WebDAV 响应异常，请使用最终目录地址并确认服务器支持 PROPFIND、GET 和 PUT。"
 
 reportNext:
+  exportSummary: "Markdown 保存终稿，Excel 另含工时。"
   group: "汇总方式"
   owner: "按人员"
   project: "按项目"
@@ -750,7 +771,7 @@ reportNext:
   tools: "更多操作"
   hide: "收起操作"
   export: "导出最终稿"
-  exportHint: "Markdown 保存当前最终稿。Excel 同时包含原始任务和按完成周汇总的工时，每人天按 8 小时计算。"
+  exportHint: "Excel 含原始任务和按完成周汇总的工时，每人天按 8 小时计算。"
   failed: "文件导出失败，请检查保存位置、文件扩展名和可用空间。"
   saved: "报告已保存"
   download: "已请求浏览器下载，请在下载列表中查看。"
@@ -814,6 +835,8 @@ capacityNext:
   anyway: "仍然分派"
 
 backupNext:
+  autoSummary: "错过的备份会在下次启动时补做。"
+  retentionSummary: "仅清理本机自动备份。"
   last: "本机上次成功备份 · %{time}"
   auto: "自动"
   safety: "安全副本"
@@ -823,10 +846,10 @@ backupNext:
   interval6: "每 6 小时"
   interval24: "每天"
   interval168: "每周"
-  retention: "仅清理本机自动备份，保留手动备份和安全副本。"
+  retention: "保留手动备份和恢复前的安全副本。"
   all: "保留全部"
   keep: "保留最近 %{count} 份"
-  autoHint: "仅在应用运行时备份到本机。开启后首次到期立即备份，关闭期间错过的备份将在下次启动时补做。"
+  autoHint: "仅在应用运行时备份到本机，开启时已到期会立即备份。"
   save: "保存备份计划"
   scheduled: "已保存本机备份计划。"
   historyError: "备份已完成，上次备份时间未能保存。"

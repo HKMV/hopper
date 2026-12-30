@@ -6,6 +6,7 @@ import { emptyBoardFilter, type State } from "../state";
 import { ActionPanel } from "../shared/ActionPanel";
 import { ActionFooter } from "../shared/ActionFooter";
 import { PoolFilter } from "./PoolFilter";
+import { actionStyle } from "../shared/controls";
 
 type Field = "project" | "module" | "owner";
 export type BoardFilter = typeof emptyBoardFilter;
@@ -103,8 +104,7 @@ export function BoardFilters(p: {
               {(key) => (
                 <Button
                   testID={"board-filter-" + key()}
-                  size="small"
-                  style={{ minHeight: s.touch() ? 44 : 32 }}
+                  style={actionStyle(s)}
                   text={t("boardNext." + key())}
                   variant={(draft().issue || "any") === key() ? "tinted" : "secondary"}
                   onPress={() => draft.update((f) => ({ ...f, issue: key() === "any" ? "" : key() }))}

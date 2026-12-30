@@ -5,6 +5,7 @@ import { t } from "nsgo/i18n";
 import type { draft } from "hopper/native";
 import type { State } from "../state";
 import { nextStage, readBook, sections, stageStatus, type Section } from "./design";
+import { actionStyle } from "../shared/controls";
 
 export function DesignFlow(p: {
   s: State;
@@ -57,7 +58,7 @@ export function DesignFlow(p: {
                 disabled={p.disabled}
                 onPress={() => p.open(section())}
                 style={{
-                  minHeight: p.s.touch() ? 44 : 34,
+                  minHeight: actionStyle(p.s).height,
                   flexBasis: "46%",
                   flexGrow: 1,
                   backgroundColor: c().surface,
@@ -103,7 +104,7 @@ export function DesignFlow(p: {
           <Button
             testID="flow-next"
             variant="tinted"
-            style={p.s.touch() ? { minHeight: 44 } : {}}
+            style={actionStyle(p.s)}
             text={action()}
             disabled={p.disabled}
             onPress={proceed}

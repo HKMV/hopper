@@ -1,3 +1,4 @@
+import { HelpNote } from "../shared/Typography";
 import { ActionFooter, touchAction, sharedRowAction } from "../shared/ActionFooter";
 import { ActionPanel } from "../shared/ActionPanel";
 import { PageDialog } from "../shared/PageDialog";
@@ -29,11 +30,11 @@ import { Button, DatePicker, Icon, IconButton, Input } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { type State } from "../state";
 import { PanelHeader } from "../shared/PanelHeader";
+import { actionStyle } from "../shared/controls";
 
 export function Editor({ s }: { s: State }) {
   const c = s.colors;
-  const touch = () => s.phone() || platform.idiom === "pad";
-  const optionStyle = () => (touch() ? { minHeight: 44, minWidth: 44 } : {});
+  const touch = s.touch;
   const compact = () => s.phone() && platform.idiom !== "phone";
   const loaded = signal("");
   const fieldError = signal("");
@@ -269,7 +270,7 @@ export function Editor({ s }: { s: State }) {
         <View class="gap-2">
           <Button
             testID="open-advice"
-            style={s.phone() ? { height: 44, borderRadius: 12 } : {}}
+            style={actionStyle(s)}
             disabled={blocked()}
             icon="calendar-days"
             text={t("advice.open")}
@@ -285,7 +286,7 @@ export function Editor({ s }: { s: State }) {
                 {t("advice.selected")}
               </Text>
               <Button
-                size="small"
+                style={actionStyle(s)}
                 variant="outline"
                 testID="undo-advice"
                 text={t("advice.undo")}
@@ -333,7 +334,7 @@ export function Editor({ s }: { s: State }) {
       <View class="gap-2">
         <View
           class="flex-row items-center"
-          style={{ minHeight: id === "source" || id === "headline" ? 20 : touch() ? 44 : 30 }}
+          style={{ minHeight: id === "source" || id === "headline" ? 20 : actionStyle(s).height }}
         >
           <Text class="flex-1" style={{ color: c().text, fontWeight: 600, fontSize: 13 }}>
             {t("editor." + name)}
@@ -341,7 +342,7 @@ export function Editor({ s }: { s: State }) {
           <If when={id === "project" || id === "module" || id === "owner"}>
             <IconButton
               icon="chevron-right"
-              size={touch() ? 44 : 30}
+              size={actionStyle(s).height}
               iconSize={15}
               accessibilityLabel={t("nav.choose", { field: t("editor." + name) })}
               testID={"choose-" + id}
@@ -354,7 +355,7 @@ export function Editor({ s }: { s: State }) {
             <IconButton
               testID={"clear-" + id}
               icon="x"
-              size={touch() ? 44 : 30}
+              size={actionStyle(s).height}
               iconSize={14}
               accessibilityLabel={t("uxedit.clear", { field: t("editor." + name) })}
               onPress={() => setField(id, "")}
@@ -363,8 +364,7 @@ export function Editor({ s }: { s: State }) {
           <If when={id === "text" && !draft().text}>
             <Button
               testID="paste"
-              style={s.phone() ? { height: 44, borderRadius: 12 } : {}}
-              size="small"
+              style={actionStyle(s)}
               variant="tinted"
               text={t("capture.paste")}
               onPress={paste}
@@ -414,8 +414,7 @@ export function Editor({ s }: { s: State }) {
           <Each of={values()}>
             {(value) => (
               <Button
-                size="small"
-                style={optionStyle()}
+                style={actionStyle(s)}
                 testID={"suggest-" + id + "-" + value()}
                 text={value()}
                 variant={draft()[id] === value() ? "tinted" : "outline"}
@@ -547,7 +546,7 @@ export function Editor({ s }: { s: State }) {
           <If when={dialog() === "exit"}>
             <Text style={{ fontSize: 14, lineHeight: 22, color: c().muted }}>{t("uxedit.unsavedHint")}</Text>
             <Button
-              style={s.phone() ? touchAction : {}}
+              style={s.phone() ? touchAction : actionStyle(s)}
               testID="draft-keep"
               variant="primary"
               text={t("uxedit.leave")}
@@ -555,7 +554,7 @@ export function Editor({ s }: { s: State }) {
               onPress={() => leave(true)}
             />
             <Button
-              style={s.phone() ? touchAction : {}}
+              style={s.phone() ? touchAction : actionStyle(s)}
               testID="draft-continue"
               variant="outline"
               text={t("uxedit.resume")}
@@ -563,7 +562,7 @@ export function Editor({ s }: { s: State }) {
               onPress={cancel}
             />
             <Button
-              style={s.phone() ? touchAction : {}}
+              style={s.phone() ? touchAction : actionStyle(s)}
               testID="draft-discard"
               variant="danger"
               text={t("uxedit.discard")}
@@ -579,7 +578,7 @@ export function Editor({ s }: { s: State }) {
             <Text style={{ fontSize: 14, lineHeight: 22, color: c().muted }}>{t("uxedit.stagedHint")}</Text>
             <If when={!pendingFinish}>
               <Button
-                style={s.phone() ? touchAction : {}}
+                style={s.phone() ? touchAction : actionStyle(s)}
                 testID="save-with-tasks"
                 variant="primary"
                 disabled={busy() || !!staged()?.error || !staged()?.count}
@@ -588,7 +587,7 @@ export function Editor({ s }: { s: State }) {
               />
             </If>
             <Button
-              style={s.phone() ? touchAction : {}}
+              style={s.phone() ? touchAction : actionStyle(s)}
               testID="save-review"
               variant="outline"
               text={t("uxedit.review")}
@@ -599,7 +598,7 @@ export function Editor({ s }: { s: State }) {
               }}
             />
             <Button
-              style={s.phone() ? touchAction : {}}
+              style={s.phone() ? touchAction : actionStyle(s)}
               testID="save-parent"
               variant="secondary"
               text={t("uxedit.parentOnly")}
@@ -607,7 +606,7 @@ export function Editor({ s }: { s: State }) {
               onPress={() => commit(pendingFinish, undefined, addNext)}
             />
             <Button
-              style={s.phone() ? touchAction : {}}
+              style={s.phone() ? touchAction : actionStyle(s)}
               testID="save-back"
               variant="secondary"
               text={t("uxedit.backToForm")}
@@ -617,7 +616,7 @@ export function Editor({ s }: { s: State }) {
           </If>
           <If when={dialog() === "failed"}>
             <Button
-              style={s.phone() ? touchAction : {}}
+              style={s.phone() ? touchAction : actionStyle(s)}
               testID="draft-back"
               variant="outline"
               text={t("common.close")}
@@ -639,33 +638,29 @@ export function Editor({ s }: { s: State }) {
     return (
       <View class="flex-row flex-wrap gap-1">
         <Button
-          style={optionStyle()}
+          style={actionStyle(s)}
           testID="this-week"
-          size="small"
           variant={draft().plan === s.go.monday(0) ? "tinted" : "outline"}
           text={t("period.currentWeek")}
           onPress={() => plan(s.go.monday(0))}
         />
         <Button
-          style={optionStyle()}
+          style={actionStyle(s)}
           testID="next-week"
-          size="small"
           variant={draft().plan === s.go.monday(1) ? "tinted" : "outline"}
           text={t("period.nextWeek")}
           onPress={() => plan(s.go.monday(1))}
         />
         <Button
-          style={optionStyle()}
+          style={actionStyle(s)}
           testID="later-week"
-          size="small"
           variant={draft().plan === s.go.monday(2) ? "tinted" : "outline"}
           text={t("capture.later")}
           onPress={() => plan(s.go.monday(2))}
         />
         <Button
-          style={optionStyle()}
+          style={actionStyle(s)}
           testID="clear-week"
-          size="small"
           variant={!draft().plan ? "tinted" : "outline"}
           text={t("task.unscheduled")}
           onPress={() => plan("")}
@@ -802,7 +797,7 @@ export function Editor({ s }: { s: State }) {
                             <Button
                               testID={job.busy() ? "flow-stop" : "flow-review"}
                               variant="outline"
-                              style={optionStyle()}
+                              style={actionStyle(s)}
                               text={t(job.busy() ? "common.cancel" : "flowAI.review")}
                               onPress={() => (job.busy() ? job.stop() : showResult())}
                             />
@@ -877,7 +872,7 @@ export function Editor({ s }: { s: State }) {
                               <View class="flex-row flex-wrap gap-2">
                                 <Button
                                   testID="open-studio"
-                                  style={s.phone() ? sharedRowAction : {}}
+                                  style={s.phone() ? sharedRowAction : actionStyle(s)}
                                   disabled={blocked()}
                                   icon="file-text"
                                   variant="tinted"
@@ -888,7 +883,7 @@ export function Editor({ s }: { s: State }) {
                                 <If when={!draft().parentID && !draft().finished}>
                                   <Button
                                     testID="open-split"
-                                    style={s.phone() ? sharedRowAction : {}}
+                                    style={s.phone() ? sharedRowAction : actionStyle(s)}
                                     disabled={blocked()}
                                     icon="columns-3"
                                     variant="outline"
@@ -921,7 +916,7 @@ export function Editor({ s }: { s: State }) {
                                   <Button
                                     testID="staged-review"
                                     disabled={blocked()}
-                                    style={s.phone() ? { height: 44, borderRadius: 12 } : {}}
+                                    style={actionStyle(s)}
                                     variant="outline"
                                     text={t("uxedit.review")}
                                     onPress={openSplit}
@@ -1019,9 +1014,12 @@ export function Editor({ s }: { s: State }) {
                                     <Text style={{ color: c().text, fontWeight: 600, fontSize: 15 }}>
                                       {t("split.linked")}
                                     </Text>
-                                    <Text style={{ color: c().accent, fontSize: 13 }}>
-                                      {t("split.scope")}
-                                    </Text>
+                                    <HelpNote
+                                      s={s}
+                                      id="linked-scope"
+                                      summary={t("split.scopeSummary")}
+                                      detail={t("split.scope")}
+                                    />
                                     <Each of={linked()} key="index">
                                       {(v) => <Text style={{ fontSize: 14, color: c().text }}>{v()}</Text>}
                                     </Each>
@@ -1057,9 +1055,8 @@ export function Editor({ s }: { s: State }) {
                                         testID={"effort-" + days()}
                                         variant={draft().days === days() ? "tinted" : "outline"}
                                         text={days()}
-                                        size="small"
                                         disabled={busy()}
-                                        style={{ ...optionStyle(), flexBasis: 0, flexGrow: 1 }}
+                                        style={{ ...actionStyle(s), flexBasis: 0, flexGrow: 1 }}
                                         accessibilityLabel={t("compose.duration", { days: days() })}
                                         onPress={() => setField("days", days())}
                                       />
@@ -1071,9 +1068,8 @@ export function Editor({ s }: { s: State }) {
                                     <Each of={owners()}>
                                       {(name) => (
                                         <Button
-                                          style={optionStyle()}
+                                          style={actionStyle(s)}
                                           testID={"pick-" + name()}
-                                          size="small"
                                           text={name()}
                                           variant={draft().owner === name() ? "tinted" : "outline"}
                                           onPress={() => setField("owner", name())}
@@ -1132,7 +1128,7 @@ export function Editor({ s }: { s: State }) {
                                   <Button
                                     testID="toggle"
                                     disabled={blocked()}
-                                    style={s.phone() ? touchAction : {}}
+                                    style={s.phone() ? touchAction : actionStyle(s)}
                                     variant="tinted"
                                     text={t(draft().finished ? "editor.reopen" : "editor.complete")}
                                     onPress={() => save(!draft().finished)}

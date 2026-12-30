@@ -4,6 +4,7 @@ import { t } from "nsgo/i18n";
 import type { State } from "../state";
 import { Cards } from "./TaskCards";
 import { Note } from "./Typography";
+import { actionStyle } from "./controls";
 
 export function ScheduleDetails(p: {
   s: State;
@@ -30,8 +31,7 @@ export function ScheduleDetails(p: {
         <If when={s.span() > 0}>
           <Button
             testID={p.prefix + "-drill"}
-            size="small"
-            style={{ minHeight: 44 }}
+            style={actionStyle(s)}
             variant="tinted"
             text={t(s.span() === 2 ? "scheduleViews.month" : "scheduleViews.week")}
             onPress={() => s.period(s.span() - 1, p.start)}
@@ -40,7 +40,7 @@ export function ScheduleDetails(p: {
         <IconButton
           testID={p.prefix + "-close"}
           icon={s.phone() ? "chevron-up" : "x"}
-          size={44}
+          size={actionStyle(s).height}
           iconSize={16}
           accessibilityLabel={t(s.phone() ? "scheduleViews.collapse" : "preferences.close")}
           onPress={p.dismiss}
@@ -55,7 +55,7 @@ export function ScheduleDetails(p: {
       <If when={s.tab() !== 3 && !!p.start}>
         <Button
           testID={p.prefix + "-assign"}
-          style={{ minHeight: 44, alignSelf: "flex-start" }}
+          style={{ ...actionStyle(s), alignSelf: "flex-start" }}
           variant="tinted"
           text={t("views.assign")}
           onPress={() => s.startFor(p.owner || "", p.start)}

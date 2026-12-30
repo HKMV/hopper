@@ -4,6 +4,7 @@ import { t } from "nsgo/i18n";
 import type { card } from "hopper/native";
 import type { State } from "../state";
 import { Note } from "../shared/Typography";
+import { actionStyle } from "../shared/controls";
 
 export function BoardDetail(p: { s: State; row: card; open: (item: card) => void }) {
   const s = p.s,
@@ -39,14 +40,14 @@ export function BoardDetail(p: { s: State; row: card; open: (item: card) => void
           text={t("editor.edit")}
           testID="board-detail-edit"
           onPress={() => s.edit(p.row.id)}
-          style={{ minHeight: s.touch() ? 44 : 32 }}
+          style={actionStyle(s)}
         />
         <Button
           text={t("uxboard.actions")}
           testID="board-detail-actions"
           variant="secondary"
           onPress={() => p.open(p.row)}
-          style={{ minHeight: s.touch() ? 44 : 32 }}
+          style={actionStyle(s)}
         />
       </View>
       <If when={!!p.row.source}>

@@ -21,13 +21,14 @@ import { Button, Icon, IconButton, Input, ResizablePanelGroup } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { card } from "hopper/native";
 import { stages, type State } from "../state";
-import { Note } from "../shared/Typography";
+import { HelpNote, Note } from "../shared/Typography";
 import { ActionPanel } from "../shared/ActionPanel";
 import { Cards } from "../shared/TaskCards";
 import { PoolFilter } from "./PoolFilter";
 import { DraftTray } from "./DraftTray";
 import { Assignment } from "./Assignment";
 import { QuickCapture } from "./QuickCapture";
+import { actionStyle } from "../shared/controls";
 
 const scopes = ["pending", "today", "uncategorized", "unscheduled", "review", "all"];
 const orders = ["defaultOrder", "planned", "effort", "number"];
@@ -358,7 +359,7 @@ export function Pool({ s }: { s: State }) {
             testID="undo-assignment"
             variant="tinted"
             text={t("finder.undo")}
-            style={{ minHeight: 44 }}
+            style={actionStyle(s)}
             onPress={() => {
               filters.set(false);
               void Promise.resolve().then(undo);
@@ -430,8 +431,7 @@ export function Pool({ s }: { s: State }) {
         <View class="flex-row flex-wrap gap-2">
           <Button
             testID="filters-pin"
-            style={{ minHeight: s.touch() ? 44 : 32 }}
-            size="small"
+            style={actionStyle(s)}
             text={t(favorite() ? "desk.replace" : "desk.pin")}
             variant="outline"
             disabled={saving()}
@@ -440,8 +440,7 @@ export function Pool({ s }: { s: State }) {
           <If when={!!favorite()}>
             <Button
               testID="filters-load"
-              style={{ minHeight: s.touch() ? 44 : 32 }}
-              size="small"
+              style={actionStyle(s)}
               text={t("desk.load")}
               variant="tinted"
               disabled={saving()}
@@ -449,8 +448,7 @@ export function Pool({ s }: { s: State }) {
             />
             <Button
               testID="filters-forget"
-              style={{ minHeight: s.touch() ? 44 : 32 }}
-              size="small"
+              style={actionStyle(s)}
               text={t("desk.forget")}
               variant="ghost"
               disabled={saving()}
@@ -461,7 +459,7 @@ export function Pool({ s }: { s: State }) {
         <If when={!phone()}>
           <Button
             testID="filters-reset"
-            style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
+            style={actionStyle(s)}
             text={t("inbox.reset")}
             variant="secondary"
             onPress={reset}
@@ -476,8 +474,8 @@ export function Pool({ s }: { s: State }) {
       <If when={!originalID() && !multi() && !editing().length}>
         <If when={!!children().get(id)?.length}>
           <Button
+            style={actionStyle(s)}
             testID={"fold-" + id}
-            size="small"
             variant="secondary"
             text={t(folded().includes(id) ? "inbox.expandChildren" : "inbox.collapseChildren")}
             onPress={() => {
@@ -492,7 +490,7 @@ export function Pool({ s }: { s: State }) {
               testID={"direct-" + id}
               icon="users"
               iconSize={18}
-              size={44}
+              size={actionStyle(s).height}
               accessibilityLabel={t("actions.assign", { title: row()?.title || "" })}
               tint={c().accent}
               onPress={() => assign(row()!)}
@@ -501,8 +499,8 @@ export function Pool({ s }: { s: State }) {
         </If>
         <If when={narrow() && !phone() && !!row() && !row()?.container && !row()?.done}>
           <Button
+            style={actionStyle(s)}
             testID={"direct-" + id}
-            size="small"
             variant="tinted"
             text={t("inbox.quick")}
             onPress={() => assign(row()!)}
@@ -511,7 +509,7 @@ export function Pool({ s }: { s: State }) {
         <If when={narrow() && !phone() && s.selected() === id}>
           <Button
             testID="assign"
-            style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
+            style={actionStyle(s)}
             text={t("inbox.full")}
             variant="outline"
             onPress={() => s.edit(id)}
@@ -532,19 +530,17 @@ export function Pool({ s }: { s: State }) {
           <If when={!!rows().length && !filters() && activeFilters()}>
             <Button
               testID="clear-filters"
-              style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
+              style={actionStyle(s)}
               text={t("inbox.reset")}
-              size="small"
               variant="secondary"
               onPress={reset}
             />
           </If>
           <Button
             testID="manage-projects"
-            style={s.touch() ? { height: 44, minWidth: 44 } : {}}
+            style={actionStyle(s)}
             text={t("directory.projects")}
             icon="inbox"
-            size="small"
             variant="outline"
             onPress={() => s.page.set("project")}
           />
@@ -556,8 +552,7 @@ export function Pool({ s }: { s: State }) {
                 <Button
                   testID={"scope-" + key()}
                   text={t("inbox." + key())}
-                  size="small"
-                  style={{ minHeight: s.touch() ? 44 : 30 }}
+                  style={actionStyle(s)}
                   variant={scope() === key() ? "tinted" : "ghost"}
                   onPress={() => {
                     s.pool.everywhere.set(false);
@@ -592,7 +587,7 @@ export function Pool({ s }: { s: State }) {
                   folded.set([]);
                   listNode?.scrollTo({ y: 0, animated: false });
                 }}
-                style={{ height: s.touch() ? 44 : 42 }}
+                style={{ height: actionStyle(s).height }}
               />
             </View>
             <If when={!!s.search()}>
@@ -600,7 +595,7 @@ export function Pool({ s }: { s: State }) {
                 testID="clear-search"
                 icon="x"
                 accessibilityLabel={t("work.reset")}
-                size={s.touch() ? 44 : 34}
+                size={actionStyle(s).height}
                 iconSize={16}
                 onPress={() => {
                   s.pool.everywhere.set(false);
@@ -610,10 +605,9 @@ export function Pool({ s }: { s: State }) {
             </If>
             <Button
               testID="pool-filters"
-              style={s.touch() ? { height: 44, minWidth: 44 } : {}}
+              style={actionStyle(s)}
               text={t("inbox.filters")}
               accessibilityLabel={t("actions.filters")}
-              size="small"
               variant={filters() || activeFilters() ? "tinted" : "secondary"}
               onPress={() => {
                 if (!phone()) animateDisclosure(s);
@@ -625,9 +619,8 @@ export function Pool({ s }: { s: State }) {
             />
             <Button
               testID="pool-multi"
-              style={s.touch() ? { height: 44, minWidth: 44 } : {}}
+              style={actionStyle(s)}
               text={t(multi() ? "common.cancel" : "inbox.multi")}
-              size="small"
               variant="outline"
               onPress={() => {
                 animateDisclosure(s);
@@ -647,8 +640,7 @@ export function Pool({ s }: { s: State }) {
           >
             <Button
               testID="search-everywhere"
-              size="small"
-              style={{ minHeight: s.touch() ? 44 : 32 }}
+              style={actionStyle(s)}
               variant="tinted"
               text={t(everywhere() ? "finder.scoped" : "finder.all", { count: excerpts().size })}
               onPress={() => {
@@ -673,17 +665,15 @@ export function Pool({ s }: { s: State }) {
           <If when={multi() && !phone()}>
             <View class="flex-row flex-wrap gap-2 items-center">
               <Button
-                size="small"
                 testID="pool-all"
-                style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
+                style={actionStyle(s)}
                 variant="secondary"
                 text={t("inbox.selectAll")}
                 onPress={selectResults}
               />
               <Button
-                size="small"
                 testID="pool-batch"
-                style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
+                style={actionStyle(s)}
                 variant="primary"
                 disabled={!selection().length}
                 text={t("inbox.batch") + " (" + selection().length + ")"}
@@ -703,8 +693,7 @@ export function Pool({ s }: { s: State }) {
                   testID="pool-clear"
                   text={t("desk.clear")}
                   variant="ghost"
-                  size="small"
-                  style={{ minHeight: s.touch() ? 44 : 32 }}
+                  style={actionStyle(s)}
                   onPress={() => chosen.set([])}
                 />
               </If>
@@ -719,15 +708,14 @@ export function Pool({ s }: { s: State }) {
             <View class="flex-row flex-wrap items-center gap-2">
               <Button
                 testID="pool-handoff-new"
-                style={{ minHeight: 44 }}
-                size="small"
+                style={actionStyle(s)}
                 text={t("finder.create")}
                 variant="primary"
                 onPress={s.newForPlan}
               />
               <Button
                 testID="pool-handoff-cancel"
-                style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
+                style={actionStyle(s)}
                 variant="secondary"
                 text={t("common.cancel")}
                 onPress={() => s.finishHandoff()}
@@ -771,8 +759,8 @@ export function Pool({ s }: { s: State }) {
         </If>
         <If when={(detail().text?.length || 0) > 140 || (detail().text?.split("\n").length || 0) > 6}>
           <Button
+            style={actionStyle(s)}
             variant="ghost"
-            size="small"
             text={t(fullText() === current()?.id ? "desk.collapse" : "desk.more")}
             onPress={() => fullText.set(fullText() === current()?.id ? 0 : current()?.id || 0)}
           />
@@ -810,7 +798,7 @@ export function Pool({ s }: { s: State }) {
             <Note s={s} text={t("advice.estimate", { days: suggestion().days || "0" })} />
             <Button
               testID="pool-adopt"
-              style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
+              style={actionStyle(s)}
               variant="tinted"
               text={t("advice.apply")}
               onPress={() => {
@@ -822,7 +810,7 @@ export function Pool({ s }: { s: State }) {
             />
             <Button
               testID="pool-advice"
-              style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
+              style={actionStyle(s)}
               text={t("advice.open")}
               variant="outline"
               onPress={() => {
@@ -881,7 +869,7 @@ export function Pool({ s }: { s: State }) {
                 <Button
                   testID="show-quick"
                   variant="secondary"
-                  style={{ minHeight: 44 }}
+                  style={actionStyle(s)}
                   text={t("work.quick")}
                   onPress={() => foldedCapture.set(false)}
                 />
@@ -975,17 +963,23 @@ export function Pool({ s }: { s: State }) {
                         when={!!rows().length}
                         else={
                           <View class="gap-2 py-3">
-                            <Note s={s} text={t("work.emptyHint")} />
-                            <Note
-                              s={s}
-                              text={t(
-                                s.shortcut() === "ready"
-                                  ? "capture.ready"
-                                  : s.shortcut() === "taken"
-                                    ? "capture.taken"
-                                    : "pool.captureHint",
-                              )}
-                            />
+                            <If
+                              when={s.shortcut() !== "taken"}
+                              else={<Note s={s} text={t("capture.taken")} />}
+                            >
+                              <HelpNote
+                                s={s}
+                                id="pool-capture"
+                                summary={t(
+                                  s.shortcut() === "ready" ? "capture.readySummary" : "pool.captureSummary",
+                                )}
+                                detail={
+                                  t("work.emptyHint") +
+                                  " " +
+                                  t(s.shortcut() === "ready" ? "capture.ready" : "pool.captureHint")
+                                }
+                              />
+                            </If>
                           </View>
                         }
                       >
@@ -1030,7 +1024,7 @@ export function Pool({ s }: { s: State }) {
                       <If when={!current()?.container && !current()?.done}>
                         <Button
                           testID="direct-open"
-                          style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
+                          style={actionStyle(s)}
                           variant="primary"
                           text={t("inbox.quick")}
                           onPress={() => editing.set([current()])}
@@ -1040,14 +1034,14 @@ export function Pool({ s }: { s: State }) {
                         <Button
                           testID="original-edit"
                           text={t("finder.edit")}
-                          style={{ minHeight: s.touch() ? 44 : 34 }}
+                          style={actionStyle(s)}
                           variant="secondary"
                           onPress={() => originalID.set(current().id)}
                         />
                       </If>
                       <Button
                         testID="assign"
-                        style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
+                        style={actionStyle(s)}
                         text={t("inbox.full")}
                         variant="outline"
                         onPress={() => s.edit(detail().id)}

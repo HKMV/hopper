@@ -1,3 +1,4 @@
+import { HelpNote } from "../shared/Typography";
 import { Button as SelectRow } from "nsgo/base";
 import { computed, cleanup, Keyboard, signal, Scroll, Text, View } from "nsgo";
 import { Button, DatePicker, Input, Switch } from "nsgo/ui";
@@ -11,6 +12,7 @@ import { PanelHeader } from "../shared/PanelHeader";
 import { confirmed, readBook, sections, type Section } from "./design";
 
 import type { Generation } from "./generation";
+import { actionStyle } from "../shared/controls";
 
 type ReviewProps = {
   job: Generation;
@@ -184,7 +186,7 @@ export function Split(p: ReviewProps) {
           testID={"split-" + name}
           accessibilityLabel={t("split." + (name === "title" ? "taskTitle" : name))}
           multiline={height > 0}
-          style={height ? { height } : {}}
+          style={{ height: height || actionStyle(s).height }}
           value={row()[name] || ""}
           placeholder={t("split." + name + "Hint")}
           disabled={frozen()}
@@ -232,7 +234,7 @@ export function Split(p: ReviewProps) {
           <View class="flex-1">{label("source")}</View>
           <If when={sourceText().length > excerpt().length}>
             <Button
-              size={s.phone() ? "default" : "small"}
+              style={actionStyle(s)}
               variant="secondary"
               text={t(expanded() ? "studio.back" : "aiSettings.more")}
               onPress={() => expanded.set(!expanded())}
@@ -243,8 +245,8 @@ export function Split(p: ReviewProps) {
           <Each of={choices} key="index">
             {(id) => (
               <Button
+                style={actionStyle(s)}
                 testID={"split-source-" + id()}
-                size={s.phone() ? "default" : "small"}
                 variant={source() === id() ? "tinted" : "outline"}
                 disabled={frozen()}
                 text={t(id() === "raw" ? "split.raw" : "studio." + id())}
@@ -273,7 +275,7 @@ export function Split(p: ReviewProps) {
             {(v) => note(v())}
           </Each>
         </If>
-        {note(t("split.localHint"))}
+        <HelpNote s={s} id="split-local" summary={t("split.localSummary")} detail={t("split.localHint")} />
         <If when={!s.phone() || !!p.rows().length}>
           <ActionFooter
             s={s}
@@ -300,8 +302,8 @@ export function Split(p: ReviewProps) {
           <View class="flex-1" />
           <If when={!!p.rows().length}>
             <Button
+              style={actionStyle(s)}
               testID="split-clear"
-              size={s.phone() ? "default" : "small"}
               variant="secondary"
               text={t("split.remove")}
               disabled={frozen()}
@@ -309,8 +311,8 @@ export function Split(p: ReviewProps) {
             />
           </If>
           <Button
+            style={actionStyle(s)}
             testID="split-add"
-            size={s.phone() ? "default" : "small"}
             variant="outline"
             text={t("split.add")}
             disabled={frozen()}
@@ -423,7 +425,7 @@ export function Split(p: ReviewProps) {
               />
             </View>
             {label("needs")}
-            {note(t("split.depHint"))}
+            <HelpNote s={s} id="split-dep" summary={t("split.depSummary")} detail={t("split.depHint")} />
             <View class="flex-row flex-wrap gap-2">
               <Each
                 of={p
@@ -434,7 +436,7 @@ export function Split(p: ReviewProps) {
               >
                 {(code) => (
                   <Button
-                    size={s.phone() ? "default" : "small"}
+                    style={actionStyle(s)}
                     testID={(row().needs?.includes(code()) ? "split-linked-" : "split-need-") + code()}
                     variant={row().needs?.includes(code()) ? "primary" : "outline"}
                     text={(row().needs?.includes(code()) ? "✓ " : "") + code()}
@@ -447,7 +449,7 @@ export function Split(p: ReviewProps) {
             <Each of={(row().needs || []).filter((n) => !p.rows().some((r) => r.code === n))} key="index">
               {(id) => (
                 <Button
-                  size={s.phone() ? "default" : "small"}
+                  style={actionStyle(s)}
                   variant="secondary"
                   text={t("split.removeNeed") + " " + id()}
                   onPress={() => toggle(id())}
@@ -584,7 +586,12 @@ export function Split(p: ReviewProps) {
                   when={s.phone() && !p.rows().length}
                   else={
                     <View class="gap-2">
-                      {note(t("split.scope"))}
+                      <HelpNote
+                        s={s}
+                        id="split-scope"
+                        summary={t("split.scopeSummary")}
+                        detail={t("split.scope")}
+                      />
                       <View class={s.phone() ? "gap-2" : "flex-row items-center gap-2"}>
                         <Text
                           testID={review().error ? "split-problem" : "split-ready"}

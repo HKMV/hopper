@@ -37,6 +37,7 @@ const fields: Record<string, Record<string, string[]>> = {
     schedule: [
       "backup.scope",
       "backupNext.interval",
+      "backupNext.retentionSummary",
       "backupNext.retention",
       "backupNext.auto",
       "backupNext.safety",

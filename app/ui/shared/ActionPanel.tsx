@@ -14,6 +14,7 @@ import { Button as Handle, Dialog, Sheet } from "nsgo/base";
 import { Button, IconButton } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { State } from "../state";
+import { actionStyle } from "./controls";
 
 // Keep a single content tree for the lifetime of an action. The owner decides
 // whether a dismissal request can be accepted (busy, dirty or nested form).
@@ -65,6 +66,7 @@ export function ActionPanel(p: {
           expanded={large()}
           class="items-center justify-center active:opacity-70"
           style={{ height: 24 }}
+          hitSlop={{ bottom: 20 }}
           onPress={() => large.update((v) => !v)}
         >
           <View style={{ width: 38, height: 5, borderRadius: 3, backgroundColor: c().line }} />
@@ -91,7 +93,7 @@ export function ActionPanel(p: {
               testID={p.id + "-close"}
               icon="x"
               accessibilityLabel={t("preferences.close")}
-              size={44}
+              size={actionStyle(s).height}
               iconSize={18}
               onPress={p.close}
             />
@@ -101,7 +103,7 @@ export function ActionPanel(p: {
               testID={p.id + "-dismiss"}
               variant="ghost"
               text={t("common.cancel")}
-              style={{ height: 44 }}
+              style={actionStyle(s)}
               onPress={p.close}
             />
           </If>

@@ -7,7 +7,8 @@ import { Button, Checkbox, Input, Radio, Switch } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { type State } from "../state";
 import { PanelHeader } from "../shared/PanelHeader";
-import { Note } from "../shared/Typography";
+import { HelpNote, Note } from "../shared/Typography";
+import { actionStyle } from "../shared/controls";
 
 export function AISettings(p: { s: State; close: () => void; embedded?: boolean; targetField?: string }) {
   const { s, close } = p;
@@ -204,7 +205,12 @@ export function AISettings(p: { s: State; close: () => void; embedded?: boolean;
                 onChange={({ checked }) => enabled.set(checked)}
               />
             </View>
-            <Note s={s} text={t("aiSettings.privacy")} />
+            <HelpNote
+              s={s}
+              id="ai-privacy"
+              summary={t("aiSettings.privacySummary")}
+              detail={t("aiSettings.privacy")}
+            />
           </View>
           <View
             class="gap-2"
@@ -213,6 +219,7 @@ export function AISettings(p: { s: State; close: () => void; embedded?: boolean;
           >
             {label("endpoint")}
             <Input
+              style={{ height: actionStyle(s).height }}
               testID="ai-endpoint"
               accessibilityLabel={t("aiSettings.endpoint")}
               disabled={busy()}
@@ -237,8 +244,7 @@ export function AISettings(p: { s: State; close: () => void; embedded?: boolean;
               <If when={hasKey() || !!key()}>
                 <Button
                   testID="ai-clear-key"
-                  style={s.phone() ? { height: 44 } : {}}
-                  size="small"
+                  style={actionStyle(s)}
                   variant="secondary"
                   disabled={busy()}
                   text={t("aiSettings.clear")}
@@ -251,6 +257,7 @@ export function AISettings(p: { s: State; close: () => void; embedded?: boolean;
               </If>
             </View>
             <Input
+              style={{ height: actionStyle(s).height }}
               masked
               autoComplete={1}
               testID="ai-key"
@@ -293,7 +300,7 @@ export function AISettings(p: { s: State; close: () => void; embedded?: boolean;
                 else={
                   <Button
                     testID="ai-discover"
-                    style={s.phone() ? { height: 44 } : {}}
+                    style={actionStyle(s)}
                     variant="tinted"
                     text={t("aiSettings.fetch")}
                     onPress={discover}
@@ -303,7 +310,7 @@ export function AISettings(p: { s: State; close: () => void; embedded?: boolean;
               >
                 <Button
                   testID="ai-stop"
-                  style={s.phone() ? { height: 44 } : {}}
+                  style={actionStyle(s)}
                   variant="secondary"
                   text={t("aiSettings.stop")}
                   onPress={() => s.go.cancelAI()}
@@ -314,6 +321,7 @@ export function AISettings(p: { s: State; close: () => void; embedded?: boolean;
               <View class="gap-2 rounded-lg p-3" style={{ backgroundColor: c().canvas }}>
                 <If when={available().length > 8}>
                   <Input
+                    style={{ height: actionStyle(s).height }}
                     testID="ai-search"
                     value={search()}
                     placeholder={t("aiSettings.search")}
@@ -332,6 +340,7 @@ export function AISettings(p: { s: State; close: () => void; embedded?: boolean;
                 <Each of={results().slice(0, limit())} key={(id) => id}>
                   {(id) => (
                     <Checkbox
+                      style={{ minHeight: actionStyle(s).height }}
                       testID={"ai-found-" + id()}
                       text={id()}
                       accessibilityLabel={id()}
@@ -347,7 +356,7 @@ export function AISettings(p: { s: State; close: () => void; embedded?: boolean;
                 </Each>
                 <If when={results().length > limit()}>
                   <Button
-                    size="small"
+                    style={actionStyle(s)}
                     variant="ghost"
                     text={t("aiSettings.more")}
                     onPress={() => limit.update((n) => n + 8)}
@@ -356,7 +365,7 @@ export function AISettings(p: { s: State; close: () => void; embedded?: boolean;
                 <If when={selection().length > 0}>
                   <Button
                     testID="ai-add-selected"
-                    style={s.phone() ? touchAction : {}}
+                    style={s.phone() ? touchAction : actionStyle(s)}
                     variant="tinted"
                     disabled={busy()}
                     text={t("aiSettings.addSelected", { count: selection().length })}
@@ -367,6 +376,7 @@ export function AISettings(p: { s: State; close: () => void; embedded?: boolean;
             </If>
             <View class="flex-row items-center gap-2">
               <Input
+                style={{ height: actionStyle(s).height }}
                 testID="ai-model-id"
                 class="flex-1 min-w-0"
                 disabled={busy()}
@@ -380,7 +390,7 @@ export function AISettings(p: { s: State; close: () => void; embedded?: boolean;
               />
               <Button
                 testID="ai-add-model"
-                style={s.phone() ? { height: 44 } : {}}
+                style={actionStyle(s)}
                 disabled={busy() || !manual().trim() || models().includes(manual().trim())}
                 variant="secondary"
                 text={t("aiSettings.add")}
@@ -396,18 +406,20 @@ export function AISettings(p: { s: State; close: () => void; embedded?: boolean;
                   class="flex-row items-center gap-2 rounded-lg px-2"
                   style={{ minHeight: 44, backgroundColor: model() === id() ? c().tint : c().canvas }}
                 >
-                  <Radio
-                    class="flex-1 min-w-0"
-                    testID={"ai-model-" + id()}
-                    checked={model() === id()}
-                    disabled={busy()}
-                    text={id()}
-                    accessibilityLabel={id()}
-                    onChange={() => model.set(id())}
-                  />
+                  <View class="flex-1 min-w-0">
+                    <Radio
+                      style={{ minHeight: actionStyle(s).height }}
+                      testID={"ai-model-" + id()}
+                      checked={model() === id()}
+                      disabled={busy()}
+                      text={id()}
+                      accessibilityLabel={id()}
+                      onChange={() => model.set(id())}
+                    />
+                  </View>
                   <Button
+                    style={actionStyle(s)}
                     testID={"ai-remove-" + id()}
-                    size="small"
                     variant="secondary"
                     text={t("aiSettings.remove")}
                     accessibilityLabel={t("aiSettings.removeModel", { model: id() })}

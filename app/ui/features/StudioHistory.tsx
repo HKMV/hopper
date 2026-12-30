@@ -1,4 +1,4 @@
-import { computed, signal, Scroll, Text, View, platform, windowSize, type YNode } from "nsgo";
+import { computed, signal, Scroll, Text, View, windowSize, type YNode } from "nsgo";
 import { Button, IconButton } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { State } from "../state";
@@ -6,6 +6,7 @@ import { Note } from "../shared/Typography";
 import { ActionFooter } from "../shared/ActionFooter";
 import { PanelHeader } from "../shared/PanelHeader";
 import { revisionsOf, type Part, type Revision, type Section } from "./design";
+import { actionStyle } from "../shared/controls";
 
 export function StudioHistory(p: {
   s: State;
@@ -25,7 +26,6 @@ export function StudioHistory(p: {
   const a = signal(!different(versions[0]) && versions.length > 1 ? versions[1] : versions[0]);
   const b = signal(a() === versions[0] ? current : versions[0]);
   const label = (item: Revision) => (item.version ? "v" + item.version : t("studio.draft"));
-  const touch = () => s.phone() || platform.idiom === "pad";
   const compact = () => s.phone() && windowSize().height < 570;
   const expanded = signal(items.length <= 5 && !compact());
   const changesOnly = signal(false),
@@ -43,8 +43,7 @@ export function StudioHistory(p: {
       <Button
         testID={"studio-" + side + "-" + item().version}
         text={side}
-        size={s.phone() ? "default" : "small"}
-        style={{ minHeight: touch() ? 44 : 28, minWidth: touch() ? 44 : 28 }}
+        style={actionStyle(s)}
         accessibilityLabel={side + " · " + label(item())}
         variant={(side === "A" ? a() : b()).version === item().version ? "primary" : "outline"}
         onPress={() => choose(side, item())}
@@ -128,9 +127,8 @@ export function StudioHistory(p: {
           <If when={s.phone()}>
             <Button
               testID="studio-versions"
-              size="small"
               variant="secondary"
-              style={{ height: 44 }}
+              style={actionStyle(s)}
               text={t(expanded() ? "compose.hide" : "compose.versions")}
               onPress={() => expanded.set(!expanded())}
             />
@@ -143,8 +141,7 @@ export function StudioHistory(p: {
           <View class="flex-row items-center gap-1">
             <Button
               testID="studio-changes-only"
-              size="small"
-              style={touch() ? { height: 44 } : {}}
+              style={actionStyle(s)}
               text={t(changesOnly() ? "compose.all" : "compose.changes")}
               variant={changesOnly() ? "tinted" : "outline"}
               onPress={() => {
@@ -156,7 +153,7 @@ export function StudioHistory(p: {
             <IconButton
               testID="studio-previous-change"
               icon="chevron-up"
-              size={touch() ? 44 : 32}
+              size={actionStyle(s).height}
               iconSize={17}
               accessibilityLabel={t("compose.previous")}
               onPress={() => jump(-1)}
@@ -167,7 +164,7 @@ export function StudioHistory(p: {
             <IconButton
               testID="studio-next-change"
               icon="chevron-down"
-              size={touch() ? 44 : 32}
+              size={actionStyle(s).height}
               iconSize={17}
               accessibilityLabel={t("compose.next")}
               onPress={() => jump(1)}
@@ -304,8 +301,8 @@ export function StudioHistory(p: {
               style={{ borderTopWidth: 1, borderColor: c().line }}
             >
               <Button
+                style={actionStyle(s)}
                 testID="studio-history-back"
-                size="small"
                 variant="secondary"
                 text={t("studio.back")}
                 onPress={p.close}
@@ -313,8 +310,8 @@ export function StudioHistory(p: {
               <Each of={actions()} key="index">
                 {(action) => (
                   <Button
+                    style={actionStyle(s)}
                     testID={action().id}
-                    size="small"
                     variant={action().variant}
                     text={action().text}
                     onPress={action().press}

@@ -1,5 +1,5 @@
 import { clearCopiedLabel } from "../shared/copyFeedback";
-import { Clipboard, cleanup, computed, Keyboard, platform, signal, Scroll, Text, View } from "nsgo";
+import { Clipboard, cleanup, computed, Keyboard, signal, Scroll, Text, View } from "nsgo";
 import { Button as Stage } from "nsgo/base";
 import { fadeOnChange } from "../shared/motion";
 import { StudioReader } from "./StudioReader";
@@ -10,7 +10,7 @@ import type { draft, requestData, suggestedField } from "hopper/native";
 import type { State } from "../state";
 import { ActionFooter, type Action } from "../shared/ActionFooter";
 import { PanelHeader } from "../shared/PanelHeader";
-import { Note } from "../shared/Typography";
+import { HelpNote, Note } from "../shared/Typography";
 import { AISettings } from "./AISettings";
 import { DesignPreview } from "./DesignPreview";
 import {
@@ -30,6 +30,7 @@ import {
 } from "./design";
 
 import type { Generation } from "./generation";
+import { actionStyle } from "../shared/controls";
 
 export function Studio(p: {
   job: Generation;
@@ -64,7 +65,8 @@ export function Studio(p: {
   const status = (key: Section) => stageStatus(book(), p.draft(), key);
   const next = computed(() => nextStage(book(), p.draft()));
   const stale = () =>
-    !canDesign() || (!!part().candidateBasis && part().candidateBasis !== baseline(book(), p.draft(), kind()));
+    !canDesign() ||
+    (!!part().candidateBasis && part().candidateBasis !== baseline(book(), p.draft(), kind()));
   const rule = signal("");
   const rules = computed(() => s.go.changedRules("", part().body) || []);
   const selectedRule = () => (rules().includes(rule()) ? rule() : "");
@@ -308,7 +310,7 @@ export function Studio(p: {
         accessibilityLabel={t("studio." + id)}
         style={{ height }}
         value={value()}
-        placeholder={t("studio." + id + "Hint")}
+        placeholder={t(id === "body" ? "studio.bodySummary" : "studio." + id + "Hint")}
         onChange={({ value }) => change(value)}
       />
     );
@@ -324,9 +326,9 @@ export function Studio(p: {
           <Note s={s} text={t("studio.original") + "\n" + book().original} />
         </If>
         <Button
+          style={actionStyle(s)}
           testID="studio-context-toggle"
           variant="outline"
-          size="small"
           text={t("studio.context")}
           onPress={() => contextOpen.set(!contextOpen())}
         />
@@ -363,10 +365,10 @@ export function Studio(p: {
                   </Text>
                   <Note s={s} text={"“" + item().quote + "”"} />
                   <Button
+                    style={actionStyle(s)}
                     testID={"accept-" + item().name}
                     disabled={!available(item()) || busy()}
                     variant="tinted"
-                    size="small"
                     text={t("studio.apply")}
                     onPress={() => apply(item())}
                   />
@@ -403,8 +405,8 @@ export function Studio(p: {
         <Note s={s} text={(config().model || "") + " · " + (config().endpoint || "")} />
         <Note s={s} text={t("studio.privacy") + (pending()?.directory ? " " + t("studio.names") : "")} />
         <Button
+          style={actionStyle(s)}
           testID="studio-payload"
-          size={s.phone() ? "default" : "small"}
           variant="secondary"
           text={t("studio.inspect")}
           onPress={() => inspecting.set(!inspecting())}
@@ -491,9 +493,9 @@ export function Studio(p: {
           </Text>
           <If when={!!part().approved}>
             <Button
+              style={actionStyle(s)}
               testID="studio-history"
               variant="outline"
-              size="small"
               disabled={disabled()}
               text={t("studioFlow.history") + " · v" + part().version}
               onPress={() => showHistory.set(true)}
@@ -509,8 +511,8 @@ export function Studio(p: {
           <Note s={s} text={t("ai.baseline")} />
           <If when={!s.phone()}>
             <Button
+              style={actionStyle(s)}
               testID="to-requirements"
-              size="small"
               variant="tinted"
               text={t("studio.requirements")}
               onPress={() => select("requirements")}
@@ -536,7 +538,7 @@ export function Studio(p: {
               <Button
                 testID="studio-compare"
                 variant="outline"
-                style={{ minHeight: s.touch() ? 44 : 32 }}
+                style={actionStyle(s)}
                 text={t(comparing() ? "compose.hide" : "compose.changes")}
                 onPress={() => comparing.set(!comparing())}
               />
@@ -559,9 +561,8 @@ export function Studio(p: {
             </If>
             <Button
               testID="studio-read-proposal"
-              size="small"
               variant="outline"
-              style={{ minHeight: s.phone() || platform.idiom === "pad" ? 44 : 32, alignSelf: "flex-start" }}
+              style={{ ...actionStyle(s), alignSelf: "flex-start" }}
               text={t("compose.readCandidate")}
               onPress={() => {
                 Keyboard.dismiss();
@@ -580,9 +581,9 @@ export function Studio(p: {
               <Each of={revisions()} key="index">
                 {(id) => (
                   <Button
+                    style={actionStyle(s)}
                     testID={"studio-merge-" + id()}
                     variant="outline"
-                    size="small"
                     text={t("studio.mergeRule") + " " + id()}
                     onPress={() => adoptRule(id())}
                   />
@@ -590,6 +591,7 @@ export function Studio(p: {
               </Each>
               <If when={!s.phone()}>
                 <Button
+                  style={actionStyle(s)}
                   testID="studio-adopt"
                   variant="primary"
                   text={t("studio.adopt")}
@@ -597,6 +599,7 @@ export function Studio(p: {
                   onPress={useProposal}
                 />
                 <Button
+                  style={actionStyle(s)}
                   testID="studio-reject"
                   variant="secondary"
                   text={t("studio.discard")}
@@ -610,15 +613,16 @@ export function Studio(p: {
           <View class="gap-2 rounded-lg p-3" style={{ backgroundColor: c().tint }}>
             <Note s={s} text={t("studioFlow.restored", { version: part().restoredFrom || 0 })} />
             <Button
+              style={actionStyle(s)}
               testID="studio-undo"
               disabled={disabled()}
               variant="outline"
-              size="small"
               text={t("advice.undo")}
               onPress={undo}
             />
           </View>
         </If>
+        <HelpNote s={s} id="studio-body" summary={t("studio.body")} detail={t("studio.bodyHint")} />
         {area(
           "body",
           () => part().body,
@@ -628,9 +632,8 @@ export function Studio(p: {
         <If when={!!part().body.trim() && !pending()}>
           <Button
             testID="studio-read"
-            size="small"
             variant="secondary"
-            style={{ minHeight: s.phone() || platform.idiom === "pad" ? 44 : 32, alignSelf: "flex-start" }}
+            style={{ ...actionStyle(s), alignSelf: "flex-start" }}
             text={t("compose.read")}
             onPress={() => {
               Keyboard.dismiss();
@@ -640,9 +643,9 @@ export function Studio(p: {
         </If>
         <If when={kind() === "ui" && !part().candidate}>
           <Button
+            style={actionStyle(s)}
             testID="studio-edit-preview"
             variant="outline"
-            size="small"
             text={t("studio.spec")}
             onPress={() => editingSpec.set(!editingSpec())}
           />
@@ -688,8 +691,7 @@ export function Studio(p: {
                       <Button
                         testID={"studio-rule-" + id()}
                         variant={(selectedRule() || "all") === id() ? "tinted" : "outline"}
-                        size="small"
-                        style={s.touch() ? { minWidth: 44, minHeight: 44 } : {}}
+                        style={actionStyle(s)}
                         text={id() === "all" ? t("flowAI.all") : id()}
                         onPress={() => rule.set(id() === "all" ? "" : id())}
                       />
@@ -711,6 +713,7 @@ export function Studio(p: {
                 when={!!config().enabled}
                 else={
                   <Button
+                    style={actionStyle(s)}
                     testID="studio-config"
                     variant="tinted"
                     text={t("studio.configureAI")}
@@ -719,6 +722,7 @@ export function Studio(p: {
                 }
               >
                 <Button
+                  style={actionStyle(s)}
                   testID="studio-prepare"
                   variant="tinted"
                   disabled={!canDesign()}
@@ -727,6 +731,7 @@ export function Studio(p: {
                 />
               </If>
               <Button
+                style={actionStyle(s)}
                 testID="studio-confirm"
                 variant="primary"
                 disabled={!validSpec() || !canDesign() || !part().body.trim() || isApproved()}
@@ -858,8 +863,8 @@ export function Studio(p: {
                     }
                   >
                     <Button
+                      style={actionStyle(s)}
                       testID="studio-next"
-                      size="small"
                       variant="tinted"
                       disabled={disabled()}
                       text={t("studioFlow.next", { stage: t("studio." + (next() || "requirements")) })}
@@ -868,7 +873,7 @@ export function Studio(p: {
                   </If>
                   <If when={canSplit()}>
                     <Button
-                      size={s.phone() ? "default" : "small"}
+                      style={actionStyle(s)}
                       testID="studio-split"
                       variant="outline"
                       disabled={disabled()}
@@ -881,7 +886,7 @@ export function Studio(p: {
                   </If>
                   <If when={canPlan()}>
                     <Button
-                      size={s.phone() ? "default" : "small"}
+                      style={actionStyle(s)}
                       testID="studio-plan"
                       variant="outline"
                       disabled={disabled()}
@@ -901,7 +906,7 @@ export function Studio(p: {
                 <Scroll class="flex-1">
                   <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
                     <Button
-                      size="small"
+                      style={actionStyle(s)}
                       variant={showSource() ? "tinted" : "secondary"}
                       testID="studio-source"
                       text={t("studio.source")}
@@ -948,8 +953,8 @@ export function Studio(p: {
                 <Note s={s} text={t(canPlan() ? "studioFlow.planHint" : "studio.saveHint")} />
                 <View class="flex-row flex-wrap items-center gap-2">
                   <Button
+                    style={actionStyle(s)}
                     testID="studio-copy"
-                    size="small"
                     variant="outline"
                     disabled={!book().requirements.approved}
                     text={t(copied() ? "studio.copied" : "studio.export")}
@@ -957,15 +962,15 @@ export function Studio(p: {
                   />
                   <View class="flex-1" />
                   <Button
+                    style={actionStyle(s)}
                     testID="studio-back"
-                    size="small"
                     variant="secondary"
                     text={t("studio.back")}
                     onPress={back}
                   />
                   <Button
+                    style={actionStyle(s)}
                     testID="studio-save"
-                    size="small"
                     variant="primary"
                     disabled={busy()}
                     text={t("common.save")}
@@ -1009,7 +1014,7 @@ export function Studio(p: {
         <View class="p-4 gap-3">
           <Note s={s} text={t("studioFlow.unreadable")} />
           <If when={!s.phone()}>
-            <Button testID="studio-back" text={t("studio.back")} onPress={back} />
+            <Button style={actionStyle(s)} testID="studio-back" text={t("studio.back")} onPress={back} />
           </If>
         </View>
       </View>

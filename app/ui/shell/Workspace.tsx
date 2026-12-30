@@ -9,6 +9,7 @@ import { Timeline, PeriodOverview } from "../shared/Timeline";
 import { Pool } from "../features/Pool";
 import { Board } from "../features/Board";
 import { People } from "../features/People";
+import { actionStyle } from "../shared/controls";
 
 const icons = ["inbox", "columns-3", "users", "chart-no-axes-column"];
 function Home({ s }: { s: State }) {
@@ -86,7 +87,7 @@ function Home({ s }: { s: State }) {
             variant="secondary"
             testID="return-period"
             icon="calendar-days"
-            style={{ height: 44 }}
+            style={actionStyle(s)}
             text={s.data().label}
             onPress={() => {
               revealPeriod.set(false);
@@ -104,7 +105,7 @@ function SearchButton({ s }: { s: State }) {
     <If when={!s.pool.handoff()}>
       <IconButton
         testID="open-finder"
-        size={s.touch() ? 44 : 34}
+        size={actionStyle(s).height}
         icon="search"
         iconSize={18}
         accessibilityLabel={t("finder.title")}
@@ -121,7 +122,7 @@ function SettingsButton({ s }: { s: State }) {
       icon="settings"
       accessibilityLabel={t("nav.settings")}
       tooltip={t("nav.settings")}
-      size={s.touch() ? 44 : 32}
+      size={actionStyle(s).height}
       iconSize={17}
       onPress={() => s.openSettings()}
     />
@@ -131,9 +132,9 @@ function SettingsButton({ s }: { s: State }) {
 function NewButton({ s }: { s: State }) {
   return (
     <Button
+      style={actionStyle(s)}
       testID="new"
       icon="plus"
-      size="small"
       text={t("editor.new")}
       variant="primary"
       onPress={() => s.edit(0)}
@@ -243,7 +244,7 @@ export function Desktop({ s }: { s: State }) {
               {(key, index) => (
                 <IconButton
                   testID={"nav-" + index()}
-                  size={s.touch() ? 44 : 34}
+                  size={actionStyle(s).height}
                   iconSize={17}
                   icon={icons[index()]}
                   accessibilityLabel={t(key())}
@@ -300,7 +301,7 @@ export function Compact({ s, showLogo }: { s: State; showLogo: boolean }) {
           <IconButton
             testID="manage-people"
             icon="users"
-            size={44}
+            size={actionStyle(s).height}
             iconSize={19}
             tint={s.colors().accent}
             accessibilityLabel={t("directory.people")}

@@ -6,6 +6,7 @@ import { Button, DatePicker, Input } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { card } from "hopper/native";
 import { stages, type State } from "../state";
+import { actionStyle } from "../shared/controls";
 
 // Dragging to a lane proposes a change. Until confirmation the owner, dates and
 // current lane stay untouched, including when a dependency blocks the change.
@@ -27,7 +28,6 @@ export function BoardActions(p: { s: State; draft: ReturnType<typeof boardDraft>
   const s = p.s,
     c = s.colors;
   const { item, target, before, owner, plan, busy, error, confirming } = p.draft;
-  const touchSize = () => (s.touch() ? { minHeight: 44, minWidth: 44 } : {});
   const names = computed(() => {
     const people = s.data().people || [];
     const term = owner().trim().toLowerCase();
@@ -149,8 +149,7 @@ export function BoardActions(p: { s: State; draft: ReturnType<typeof boardDraft>
                     <Button
                       testID="board-clear-owner"
                       variant="secondary"
-                      style={touchSize()}
-                      size={s.phone() ? "default" : "small"}
+                      style={actionStyle(s)}
                       disabled={busy()}
                       text={t("uxboard.clear")}
                       onPress={() => {
@@ -167,8 +166,7 @@ export function BoardActions(p: { s: State; draft: ReturnType<typeof boardDraft>
                         <Button
                           testID={"board-pick-" + name()}
                           text={name()}
-                          style={touchSize()}
-                          size={s.phone() ? "default" : "small"}
+                          style={actionStyle(s)}
                           variant={name() === owner() ? "tinted" : "outline"}
                           disabled={busy()}
                           onPress={() => {
@@ -184,7 +182,7 @@ export function BoardActions(p: { s: State; draft: ReturnType<typeof boardDraft>
                   {t("editor.planDate")}
                 </Text>
                 <DatePicker
-                  style={{ width: "100%", ...touchSize() }}
+                  style={{ width: "100%", minHeight: actionStyle(s).height }}
                   testID="board-date"
                   value={plan() || null}
                   disabled={busy()}
@@ -199,8 +197,7 @@ export function BoardActions(p: { s: State; draft: ReturnType<typeof boardDraft>
                   <Button
                     testID="board-this"
                     text={t("period.currentWeek")}
-                    style={touchSize()}
-                    size={s.phone() ? "default" : "small"}
+                    style={actionStyle(s)}
                     disabled={busy()}
                     variant={plan() === s.go.monday(0) ? "tinted" : "outline"}
                     onPress={() => plan.set(s.go.monday(0))}
@@ -208,8 +205,7 @@ export function BoardActions(p: { s: State; draft: ReturnType<typeof boardDraft>
                   <Button
                     testID="board-next"
                     text={t("period.nextWeek")}
-                    style={touchSize()}
-                    size={s.phone() ? "default" : "small"}
+                    style={actionStyle(s)}
                     disabled={busy()}
                     variant={plan() === s.go.monday(1) ? "tinted" : "outline"}
                     onPress={() => plan.set(s.go.monday(1))}
@@ -217,8 +213,7 @@ export function BoardActions(p: { s: State; draft: ReturnType<typeof boardDraft>
                   <Button
                     testID="board-clear-date"
                     text={t("task.unscheduled")}
-                    style={touchSize()}
-                    size={s.phone() ? "default" : "small"}
+                    style={actionStyle(s)}
                     disabled={busy()}
                     variant={!plan() ? "tinted" : "outline"}
                     onPress={() => plan.set("")}
@@ -232,7 +227,7 @@ export function BoardActions(p: { s: State; draft: ReturnType<typeof boardDraft>
                 <If when={target < 0}>
                   <Button
                     testID="board-toggle"
-                    style={s.phone() ? { height: 44, borderRadius: 12 } : {}}
+                    style={actionStyle(s)}
                     text={t(before.finished ? "editor.reopen" : "editor.complete")}
                     variant="tinted"
                     disabled={busy()}

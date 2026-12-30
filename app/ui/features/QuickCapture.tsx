@@ -4,6 +4,7 @@ import { Clipboard, Keyboard, signal, windowSize, keyboardFrame, Text, View, typ
 import { Button, IconButton, Input } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { State } from "../state";
+import { actionStyle } from "../shared/controls";
 
 // Keep the native field mounted when the first request turns an empty pool
 // into a list. SubmitBehaviorSubmit (1) keeps focus and allows Shift+Enter.
@@ -95,16 +96,15 @@ export function QuickCapture(p: { s: State; onSaved: (id: number) => void; onFoc
         <If when={!s.quickText()}>
           <Button
             testID="quick-paste"
-            style={s.touch() ? { height: 44 } : {}}
+            style={actionStyle(s)}
             text={t("capture.paste")}
-            size={s.phone() ? "default" : "small"}
             variant="tinted"
             onPress={paste}
           />
           <If when={!empty()}>
             <IconButton
               testID="expand-quick"
-              size={s.touch() ? 44 : 34}
+              size={actionStyle(s).height}
               icon={expanded() ? (s.phone() ? "chevron-down" : "x") : "plus"}
               accessibilityLabel={t(expanded() ? "inbox.minimize" : "inbox.expand")}
               onPress={() => {
@@ -127,10 +127,9 @@ export function QuickCapture(p: { s: State; onSaved: (id: number) => void; onFoc
           <If when={s.quickText().trim().includes("\n")}>
             <Button
               testID="quick-split"
-              style={s.phone() ? sharedRowAction : s.touch() ? { minHeight: 44 } : {}}
+              style={s.phone() ? sharedRowAction : actionStyle(s)}
               textStyle={{ flexShrink: 1, minWidth: 0 }}
               variant="outline"
-              size="small"
               disabled={saving()}
               text={t("work.quickSplit")}
               onPress={() => open(true)}
@@ -138,17 +137,16 @@ export function QuickCapture(p: { s: State; onSaved: (id: number) => void; onFoc
           </If>
           <Button
             testID="capture"
-            style={s.phone() ? sharedRowAction : s.touch() ? { minHeight: 44 } : {}}
+            style={s.phone() ? sharedRowAction : actionStyle(s)}
             textStyle={{ flexShrink: 1, minWidth: 0 }}
             variant="secondary"
-            size="small"
             disabled={saving()}
             text={t("work.continue")}
             onPress={() => open(false)}
           />
           <Button
             testID="quick-save"
-            style={s.phone() ? sharedRowAction : s.touch() ? { minHeight: 44 } : {}}
+            style={s.phone() ? sharedRowAction : actionStyle(s)}
             textStyle={{ flexShrink: 1, minWidth: 0 }}
             variant="primary"
             text={t("inbox.collect")}

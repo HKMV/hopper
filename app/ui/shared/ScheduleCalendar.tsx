@@ -5,7 +5,7 @@ import { t } from "nsgo/i18n";
 import type { calendarDay, cell } from "hopper/native";
 import type { State } from "../state";
 import { ScheduleDetails } from "./ScheduleDetails";
-import { Note } from "./Typography";
+import { HelpNote, Note } from "./Typography";
 
 const columns = [0, 1, 2, 3, 4, 5, 6];
 
@@ -269,16 +269,14 @@ export function ScheduleCalendar({ s }: { s: State }) {
           </Each>
         </View>
       </If>
-      <Note
-        s={s}
-        text={t(
-          s.tab() === 3
-            ? "scheduleViews.completed"
-            : year()
-              ? "scheduleViews.annual"
-              : "scheduleViews.projected",
-        )}
-      />
+      <If when={s.tab() !== 3} else={<Note s={s} text={t("scheduleViews.completed")} />}>
+        <HelpNote
+          s={s}
+          id="calendar"
+          summary={t(year() ? "scheduleViews.annualSummary" : "scheduleViews.projectedSummary")}
+          detail={t(year() ? "scheduleViews.annual" : "scheduleViews.projected")}
+        />
+      </If>
     </View>
   );
 }

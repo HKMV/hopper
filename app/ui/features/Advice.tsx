@@ -1,3 +1,4 @@
+import { HelpNote } from "../shared/Typography";
 import { Scroll, Text, View } from "nsgo";
 import { Button, Icon } from "nsgo/ui";
 import { t } from "nsgo/i18n";
@@ -5,6 +6,7 @@ import type { draft } from "hopper/native";
 import { type State } from "../state";
 import { ActionFooter } from "../shared/ActionFooter";
 import { PanelHeader } from "../shared/PanelHeader";
+import { actionStyle } from "../shared/controls";
 
 // The panel owns one preview. Close returns to the same draft, apply only
 // replaces its three scheduling fields and leaves persistence to the editor.
@@ -47,8 +49,12 @@ export function Advice(p: {
             >
               {p.task().headline || p.task().text?.split("\n")[0] || t("editor.new")}
             </Text>
-            {muted(t("advice.local"))}
-            <If when={s.phone()}>{muted(t("advice.manualHint"))}</If>
+            <HelpNote
+              s={s}
+              id="advice"
+              summary={t("advice.summary")}
+              detail={t("advice.local") + (s.phone() ? " " + t("advice.manualHint") : "")}
+            />
           </View>
           <View class="gap-4" style={{ flexDirection: s.phone() ? "column" : "row" }}>
             <View class="gap-3 min-w-0" style={{ flexGrow: 1, flexBasis: s.phone() ? "auto" : 0 }}>
@@ -59,6 +65,7 @@ export function Advice(p: {
                   </Text>
                   <If when={!s.phone()}>
                     <Button
+                      style={actionStyle(s)}
                       testID="advice-fix"
                       variant="secondary"
                       text={t("common.close")}
@@ -94,6 +101,7 @@ export function Advice(p: {
                       </View>
                       <If when={!s.phone()}>
                         <Button
+                          style={actionStyle(s)}
                           testID={"apply-advice-" + i()}
                           variant={i() === 0 ? "primary" : "outline"}
                           text={t("advice.apply")}
@@ -198,7 +206,13 @@ export function Advice(p: {
           <Text class="flex-1" style={{ fontSize: 13, color: c().muted }}>
             {t("advice.manualHint")}
           </Text>
-          <Button testID="advice-back" text={t("common.close")} variant="outline" onPress={p.close} />
+          <Button
+            style={actionStyle(s)}
+            testID="advice-back"
+            text={t("common.close")}
+            variant="outline"
+            onPress={p.close}
+          />
         </View>
       </If>
     </View>

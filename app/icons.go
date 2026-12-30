@@ -30,6 +30,7 @@ func init() {
 		"calendar-days":        lucide.CalendarDays,
 		"database":             lucide.Database,
 		"info":                 lucide.Info,
+		"circle-alert":         lucide.CircleAlert,
 		"settings":             lucide.Settings,
 		"palette":              lucide.Palette,
 		"sliders-horizontal":   lucide.SlidersHorizontal,

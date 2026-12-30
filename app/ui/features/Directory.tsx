@@ -1,3 +1,4 @@
+import { HelpNote } from "../shared/Typography";
 import { ActionFooter } from "../shared/ActionFooter";
 import { ConfirmDialog } from "../shared/ConfirmDialog";
 import { cleanup, computed, keymap, Scroll, signal, Text, View } from "nsgo";
@@ -6,6 +7,7 @@ import { Button, IconButton, Input } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { type State } from "../state";
 import { PanelHeader } from "../shared/PanelHeader";
+import { actionStyle } from "../shared/controls";
 
 export function Directory({ s, kind }: { s: State; kind: "project" | "person" }) {
   const c = s.colors;
@@ -112,8 +114,8 @@ export function Directory({ s, kind }: { s: State; kind: "project" | "person" })
           <View class="flex-row items-center gap-2">
             <If when={!s.phone()}>
               <Button
+                style={actionStyle(s)}
                 testID="back-projects"
-                size="small"
                 variant="secondary"
                 text={t("directory.back")}
                 onPress={close}
@@ -130,7 +132,7 @@ export function Directory({ s, kind }: { s: State; kind: "project" | "person" })
             disabled={saving()}
             onSubmit={() => save(false)}
             class="flex-1 min-w-0"
-            style={s.phone() ? { height: 44 } : {}}
+            style={{ height: actionStyle(s).height }}
             value={name()}
             placeholder={t(label())}
             accessibilityLabel={t(label())}
@@ -172,10 +174,11 @@ export function Directory({ s, kind }: { s: State; kind: "project" | "person" })
             </If>
           </If>
         </View>
-        <Text style={{ color: c().muted, fontSize: 13 }}>{t("directory.hint")}</Text>
+        <HelpNote s={s} id="directory" summary={t("directory.summary")} detail={t("directory.hint")} />
         <If when={rows().length > 6 || !!query()}>
           <Input
             testID="directory-search"
+            style={{ height: actionStyle(s).height }}
             value={query()}
             placeholder={t("directory.search")}
             onChange={({ value }) => query.set(value)}
@@ -211,8 +214,7 @@ export function Directory({ s, kind }: { s: State; kind: "project" | "person" })
                   <If when={scope() === "project"}>
                     <Button
                       testID={"modules-" + row().name}
-                      size="small"
-                      style={s.phone() ? { height: 44, borderRadius: 12 } : {}}
+                      style={actionStyle(s)}
                       variant="tinted"
                       text={t("directory.moduleCount", { count: row().moduleCount || 0 })}
                       onPress={() => protect(() => openProject(row().name || ""))}
@@ -220,8 +222,7 @@ export function Directory({ s, kind }: { s: State; kind: "project" | "person" })
                   </If>
                   <Button
                     testID={"rename-" + row().name}
-                    size="small"
-                    style={s.phone() ? { height: 44, borderRadius: 12 } : {}}
+                    style={actionStyle(s)}
                     variant="outline"
                     text={t("directory.rename")}
                     onPress={() =>
@@ -234,8 +235,7 @@ export function Directory({ s, kind }: { s: State; kind: "project" | "person" })
                   />
                   <Button
                     testID={"remove-" + row().name}
-                    size="small"
-                    style={s.phone() ? { height: 44, borderRadius: 12 } : {}}
+                    style={actionStyle(s)}
                     variant="secondary"
                     text={t("directory.remove")}
                     disabled={!!row().count || !!row().moduleCount}

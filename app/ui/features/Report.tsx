@@ -7,9 +7,10 @@ import { Button, Icon, IconButton } from "nsgo/ui";
 import { language as locale, t } from "nsgo/i18n";
 import type { Highlight, reportPreview } from "hopper/native";
 import type { State } from "../state";
-import { Heading, Note } from "../shared/Typography";
+import { Heading, HelpNote, Note } from "../shared/Typography";
 import { Cards } from "../shared/TaskCards";
 import { ReportPreview } from "./ReportPreview";
+import { actionStyle } from "../shared/controls";
 
 export function Report({ s }: { s: State }) {
   const c = s.colors;
@@ -194,7 +195,7 @@ export function Report({ s }: { s: State }) {
         <Button
           testID="report-prepare"
           variant="tinted"
-          style={s.phone() ? { height: 44 } : { alignSelf: "flex-start" }}
+          style={{ ...actionStyle(s), alignSelf: s.phone() ? "stretch" : "flex-start" }}
           text={t(items().length ? "report.regenerate" : "report.brief")}
           onPress={prepare}
         />
@@ -204,14 +205,19 @@ export function Report({ s }: { s: State }) {
           <Text style={{ fontSize: 14, fontWeight: 600, color: c().accent }}>
             {preview()?.model + " · " + preview()?.endpoint}
           </Text>
-          <Note s={s} text={t("report.privacy")} />
+          <HelpNote
+            s={s}
+            id="report-privacy"
+            summary={t("report.privacySummary")}
+            detail={t("report.privacy")}
+          />
           <If when={(preview()?.calls || 0) > 1}>
             <Note s={s} text={t("report.batches", { count: preview()?.calls })} />
           </If>
           <If when={!busy()} else={<Note s={s} text={t("studio.generating")} />}>
             <Button
               testID="report-inspect"
-              style={s.phone() ? { height: 44, borderRadius: 12 } : { alignSelf: "flex-start" }}
+              style={{ ...actionStyle(s), alignSelf: s.phone() ? "stretch" : "flex-start" }}
               text={t(inspecting() ? "report.hide" : "studio.inspect")}
               variant="tinted"
               onPress={() => inspecting.set(!inspecting())}
@@ -232,7 +238,7 @@ export function Report({ s }: { s: State }) {
             <If when={(preview()?.payloads?.length || 0) > 1}>
               <View class="flex-row flex-wrap items-center gap-2">
                 <IconButton
-                  size={s.phone() ? 44 : 40}
+                  size={actionStyle(s).height}
                   icon="chevron-left"
                   accessibilityLabel={t("period.previous")}
                   disabled={!batch()}
@@ -243,7 +249,7 @@ export function Report({ s }: { s: State }) {
                   text={t("report.batch", { index: batch() + 1, count: preview()?.payloads?.length })}
                 />
                 <IconButton
-                  size={s.phone() ? 44 : 40}
+                  size={actionStyle(s).height}
                   icon="chevron-right"
                   accessibilityLabel={t("period.next")}
                   disabled={batch() + 1 >= (preview()?.payloads?.length || 0)}
@@ -263,6 +269,7 @@ export function Report({ s }: { s: State }) {
         </Text>
         <If when={["ai.secret", "ai.disabled", "ai.auth", "ai.endpoint", "ai.connection"].includes(error())}>
           <Button
+            style={actionStyle(s)}
             testID="report-setup"
             text={t("studio.configureAI")}
             variant="tinted"
@@ -286,6 +293,7 @@ export function Report({ s }: { s: State }) {
             {t("report.brief")}
           </Text>
           <Button
+            style={actionStyle(s)}
             testID="report-copy-brief"
             variant="tinted"
             text={t(copied() === "brief" ? "studio.copied" : "report.copyBrief")}
@@ -310,8 +318,8 @@ export function Report({ s }: { s: State }) {
                   {item().text}
                 </Text>
                 <Button
+                  style={actionStyle(s)}
                   testID={"report-sources-" + i()}
-                  size={s.phone() ? "default" : "small"}
                   variant="tinted"
                   text={
                     expanded() === i()

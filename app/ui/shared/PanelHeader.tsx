@@ -3,6 +3,7 @@ import { Button, Icon, IconButton } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { State } from "../state";
 import { PageHeader } from "./PageHeader";
+import { actionStyle } from "./controls";
 
 export function PanelHeader(p: {
   s: State;
@@ -66,7 +67,7 @@ export function PanelHeader(p: {
                   testID={backID()}
                   icon="x"
                   accessibilityLabel={t("preferences.close")}
-                  size={32}
+                  size={actionStyle(s).height}
                   iconSize={18}
                   disabled={p.busy}
                   onPress={p.onClose}
@@ -74,6 +75,7 @@ export function PanelHeader(p: {
               }
             >
               <Button
+                style={actionStyle(s)}
                 testID={backID()}
                 variant="secondary"
                 disabled={p.busy}
@@ -81,6 +83,7 @@ export function PanelHeader(p: {
                 onPress={p.onClose}
               />
               <Button
+                style={actionStyle(s)}
                 testID={saveID()}
                 text={p.saveText}
                 variant="primary"

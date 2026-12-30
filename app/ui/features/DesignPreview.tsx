@@ -3,6 +3,7 @@ import { Button as Row } from "nsgo/base";
 import { Button, Icon, Input, Spinner, Tabs } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { type State } from "../state";
+import { actionStyle } from "../shared/controls";
 
 type Spec = {
   template: "list" | "form" | "detail";
@@ -70,7 +71,7 @@ export function DesignPreview(p: { s: State; spec: string }) {
   }
   function stateOption(value: string) {
     return (
-      <Button testID={"preview-state-" + value} text={t("designPreview." + value)} size="small" variant={state() === value ? "tinted" : "outline"} onPress={() => show(value)} />
+      <Button style={actionStyle(p.s)} testID={"preview-state-" + value} text={t("designPreview." + value)} variant={state() === value ? "tinted" : "outline"} onPress={() => show(value)} />
     );
   }
   const heading = () => ({ color: c().text, fontWeight: 600 as const, fontSize: 14 });
@@ -82,7 +83,7 @@ export function DesignPreview(p: { s: State; spec: string }) {
         <View class="flex-row flex-wrap items-center gap-2 rounded-lg p-2" style={{backgroundColor:c().canvas}}>
           <Text style={{ color: c().muted, fontSize: 12 }}>{t("designPreview.sample")}</Text>
           <Tabs
-            size="small" variant="segmented" value={size()}
+            tabStyle={{ minWidth: 44, height: actionStyle(p.s).height }} variant="segmented" value={size()}
             accessibilityLabel={t("designPreview.device")}
             options={["desktop", "phone"].map((value) => ({ value, label: t("designPreview." + value), testID: "preview-" + value }))}
             onChange={({ value }) => size.set(value)}
@@ -96,7 +97,7 @@ export function DesignPreview(p: { s: State; spec: string }) {
           style={{ width: "100%", maxWidth: compact() ? 360 : "100%", backgroundColor: c().surface, borderWidth: 1, borderColor: c().line }}>
           <View class="gap-3 p-3" style={divider()}>
             <If when={list() && detail()}>
-              <Button text={t("designPreview.back")} icon="chevron-left" testID="preview-back" variant="secondary" size="small"
+              <Button style={actionStyle(p.s)} text={t("designPreview.back")} icon="chevron-left" testID="preview-back" variant="secondary"
                 onPress={() => selected.set(-1)} />
             </If>
             <Text style={{ color: c().text, fontSize: 16, fontWeight: 700 }}>{spec()?.title}</Text>
@@ -106,23 +107,23 @@ export function DesignPreview(p: { s: State; spec: string }) {
               <If when={state() === "loading"}><Spinner size={20} tint={c().accent} /></If>
               <Text style={{ ...heading(), textAlign: "center" }}>{t("designPreview.message." + state())}</Text>
               <If when={state() !== "denied"}>
-                <Button testID="preview-recover" variant="secondary" text={t(state() === "error" ? "designPreview.retry" : "designPreview.restore")} onPress={() => show("normal")} />
+                <Button style={actionStyle(p.s)} testID="preview-recover" variant="secondary" text={t(state() === "error" ? "designPreview.retry" : "designPreview.restore")} onPress={() => show("normal")} />
               </If>
             </View>
           </If>
           <If when={state() === "normal" && list() && !detail()}>
             <View class="gap-2 p-3" style={{ flexDirection: compact() || width() < 420 || (spec()?.action.length || 0) > 12 ? "column" : "row" }}>
               <View class="min-w-0" style={{ flexGrow: 1, flexShrink: 1 }}>
-                <Input testID="preview-filter" value={filter()} placeholder={t("designPreview.search")}
+                <Input style={{ height: actionStyle(p.s).height }} testID="preview-filter" value={filter()} placeholder={t("designPreview.search")}
                   accessibilityLabel={t("designPreview.search")} onChange={({ value }) => filter.set(value)} onSubmit={search} />
               </View>
-              <Button testID="preview-action" text={spec()?.action || t("designPreview.run")} variant="primary" onPress={search} />
+              <Button style={actionStyle(p.s)} testID="preview-action" text={spec()?.action || t("designPreview.run")} variant="primary" onPress={search} />
             </View>
             <Text class="px-3 pb-2" style={caption()}>{t("designPreview.count", { count: matches().length })}</Text>
             <If when={!matches().length}>
               <View class="gap-2 items-center p-4">
                 <Text style={caption()}>{t("designPreview.noMatch")}</Text>
-                <Button testID="preview-clear" size="small" text={t("designPreview.clear")} variant="tinted" onPress={resetFilter} />
+                <Button style={actionStyle(p.s)} testID="preview-clear" text={t("designPreview.clear")} variant="tinted" onPress={resetFilter} />
               </View>
             </If>
             <If when={!compact() && matches().length > 0}>
@@ -160,7 +161,7 @@ export function DesignPreview(p: { s: State; spec: string }) {
                     <View class="gap-1 pb-3 min-w-0" style={{ width: compact() || width() < 390 ? "100%" : "50%", paddingHorizontal: 4 }}>
                       <Text style={caption()}>{field()}</Text>
                       <If when={form()} else={<Text style={heading()}>{rows()[Math.max(0, selected())]?.[i()] || "—"}</Text>}>
-                        <Input testID={"preview-input-" + i()} accessibilityLabel={field()} value={inputs()[i()] || ""}
+                        <Input style={{ height: actionStyle(p.s).height }} testID={"preview-input-" + i()} accessibilityLabel={field()} value={inputs()[i()] || ""}
                           onChange={({ value }) => {
                             const next = inputs().slice();
                             next[i()] = value;
@@ -173,7 +174,7 @@ export function DesignPreview(p: { s: State; spec: string }) {
                 </Each>
               </View>
               <If when={!list()}>
-                <Button testID="preview-action" variant="primary" text={action()} onPress={() => submitted.set(true)} />
+                <Button style={actionStyle(p.s)} testID="preview-action" variant="primary" text={action()} onPress={() => submitted.set(true)} />
                 <If when={submitted()}>
                   <Text testID="preview-feedback" style={{ color: blank() ? c().warn : c().accent, fontSize: 13 }}>{t(blank() ? "designPreview.required" : "designPreview.done")}</Text>
                 </If>
