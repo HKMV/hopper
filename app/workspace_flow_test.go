@@ -1,0 +1,118 @@
+package main
+
+import (
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/HKMV/hopper/internal/planner"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+)
+
+func startReviewWorkspace(t *testing.T, width, height core.Points) (*nsgotest.App, func(string)) {
+	t.Helper()
+	now := planner.Day(time.Now())
+	data, err := json.Marshal(map[string]any{"Version": 3, "Value": map[string]any{"People": []string{"林川", "苏晓"}, "Projects": []string{"销售"}, "Tasks": []planner.Task{
+		{ID: 1, Created: now, Text: "订单导出\n包含冷链校验码", Days: 2, Project: "销售", Module: "订单"},
+		{ID: 2, Created: now, Text: "库存报表", Owner: "林川", Plan: planner.Monday(now), Days: 4, Design: `{"ui":{"body":"圆角菜单"}}`},
+		{ID: 3, Created: now, Text: "收件地址", Days: 1},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := core.Environment{OS: core.OSAndroid, Idiom: core.IdiomPhone, Locale: "zh-CN"}
+	if width >= 720 {
+		env.Idiom = core.IdiomTablet
+	}
+	if width >= 1100 {
+		env.OS = core.OSWindows
+		env.Idiom = core.IdiomDesktop
+	}
+	a := nsgotest.Start(t, App, nsgotest.Size(width, height), nsgotest.Environment(env), nsgotest.Storage(map[string]string{"hopper.tasks": string(data)}))
+	a.WaitFor("id:quick-text", 3*time.Second)
+	a.Resize(width, height)
+	a.Settle()
+	return a, func(id string) { t.Helper(); a.WaitFor("id:"+id, 3*time.Second); a.Press("id:" + id); a.Settle() }
+}
+func TestRequestSearchAndPickerReturn(t *testing.T) {
+	a, press := startReviewWorkspace(t, 320, 780)
+	a.Type("id:pool-search", "圆角菜单")
+	press("search-everywhere")
+	a.WaitFor("id:match-2", time.Second)
+	press("search-everywhere")
+	press("clear-search")
+	a.Type("id:pool-search", "冷链校验码")
+	a.WaitFor("id:match-1", time.Second)
+	press("pool-multi")
+	press("pool-all")
+	a.WaitFor("text:已选 1 项，当前可见 1 项", time.Second)
+	press("nav-2")
+	press("people-view-matrix")
+	press("matrix-0-1")
+	a.ScrollIntoView("id:matrix-assign")
+	press("matrix-assign")
+	press("pool-handoff-cancel")
+	a.WaitFor("id:matrix-detail", 3*time.Second)
+	press("nav-0")
+	a.WaitFor("text:已选 1 项，当前可见 1 项", time.Second)
+	a.WaitFor("id:match-1", time.Second)
+	if a.Exists("id:item-3") || a.Find("id:pool-search").Text != "冷链校验码" {
+		t.Fatal("picker discarded search")
+	}
+	a.Screenshot("search-picker-return")
+}
+func TestWorkspaceFinderAndInlineEdit(t *testing.T) {
+	a, press := startReviewWorkspace(t, 1180, 800)
+	if nsgotest.Target() == "" {
+		a.Key("mod+k")
+	} else {
+		press("open-finder")
+	}
+	a.WaitFor("id:finder-query", time.Second)
+	a.Type("id:finder-query", "冷链校验码")
+	press("finder-task-1")
+	a.WaitFor("id:editor-dialog", time.Second)
+	press("cancel")
+	press("original-edit")
+	a.Clear("id:original-input")
+	a.Type("id:original-input", "订单明细\n发运单据")
+	press("nav-1")
+	press("action-keep")
+	press("original-save")
+	a.WaitFor("id:original-edit", 3*time.Second)
+	a.Type("id:pool-search", "发运单据")
+	a.WaitFor("id:match-1", time.Second)
+}
+
+func TestPickerNewAndFilterUndo(t *testing.T) {
+	a, press := startReviewWorkspace(t, 320, 780)
+	press("nav-2")
+	press("people-view-matrix")
+	press("matrix-0-1")
+	a.ScrollIntoView("id:matrix-assign")
+	press("matrix-assign")
+	press("pool-handoff-new")
+	a.WaitFor("id:text", time.Second)
+	a.WaitFor("id:owner", time.Second)
+	if got := a.Find("id:owner").Text; got != "林川" {
+		t.Fatalf("owner not carried from matrix: %s", got)
+	}
+	a.Type("id:text", "新增排期任务")
+	press("save")
+	a.WaitFor("id:matrix-item-4", 3*time.Second)
+	press("nav-0")
+	press("direct-1")
+	press("direct-owner-林川")
+	press("direct-apply")
+	a.WaitUntil(3*time.Second, func() bool { return !a.Exists("id:direct-apply") && !a.Exists("id:item-1") })
+	press("nav-1")
+	press("nav-0")
+	press("pool-filters")
+	press("undo-assignment")
+	a.WaitFor("id:item-1", 3*time.Second)
+	press("pool-filters")
+	if a.Exists("id:undo-assignment") {
+		t.Fatal("undo should be consumed")
+	}
+}

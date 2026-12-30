@@ -1,3 +1,4 @@
+import { Finder } from "./features/Finder";
 import { Directory } from "./features/Directory";
 import { effect, signal, mount, platform, safeAreaInsets, Text, View } from "nsgo";
 import { PageDialog } from "./shared/PageDialog";
@@ -86,6 +87,9 @@ function Content(props: { go: Workspace }) {
           inset={s.phone() ? 128 : 40}
           closeAccessibilityLabel={t("common.close")}
         />
+      </If>
+      <If when={s.finder()}>
+        <Finder s={s} />
       </If>
       <If when={popup()}>
         <If

@@ -60,3 +60,33 @@ func TestAssignmentLoadPhone(t *testing.T) {
 	press("direct-apply")
 	a.WaitFor("text:已更新 1 项", 3*time.Second)
 }
+
+func TestAssignmentBatchReview(t *testing.T) {
+	env := core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "en"}
+	day := planner.Day(time.Now())
+	seed, err := json.Marshal(map[string]any{"Version": 3, "Value": map[string]any{"Tasks": []planner.Task{
+		{ID: 1, Text: "Apple", Created: day, Days: 1},
+		{ID: 2, Text: "Orange", Created: day, Days: 2},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := nsgotest.Start(t, App, nsgotest.Size(1180, 800), nsgotest.Environment(env), nsgotest.Storage(map[string]string{"hopper.tasks": string(seed)}))
+	wait := func(id string) { t.Helper(); a.WaitFor("id:"+id, 3*time.Second) }
+	press := func(id string) { t.Helper(); wait(id); a.Press("id:" + id); a.Settle() }
+	wait("item-2")
+	a.Resize(1180, 800)
+	press("pool-multi")
+	press("pool-all")
+	a.Type("id:pool-search", "Apple")
+	a.WaitUntil(time.Second, func() bool { return !a.Exists("id:item-2") })
+	press("pool-batch")
+	wait("direct-hidden")
+	press("direct-review")
+	wait("direct-item-1")
+	wait("direct-item-2")
+	a.Type("id:direct-owner", "Lee")
+	a.WaitFor("id:direct-item-2 >> text:Unassigned → Lee · Schedule later · 2d", time.Second)
+	press("direct-review")
+	a.WaitUntil(time.Second, func() bool { return !a.Exists("id:direct-item-2") })
+}

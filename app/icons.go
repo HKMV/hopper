@@ -20,6 +20,7 @@ func init() {
 		"hopper-coral":         logo("coral"),
 		"hopper-violet":        logo("violet"),
 		"hopper-graphite":      logo("graphite"),
+		"search":               lucide.Search,
 		"inbox":                lucide.Inbox,
 		"columns-3":            lucide.Columns3,
 		"users":                lucide.Users,

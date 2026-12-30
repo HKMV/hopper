@@ -17,6 +17,8 @@ import type { ToastsRef } from "nsgo/ui";
 import { setLocale, t } from "nsgo/i18n";
 import type { Workspace, preferences } from "hopper/native";
 
+export const emptyBoardFilter = { project: "", module: "", owner: "", issue: "" };
+
 export function createState(go: Workspace) {
   go.applyShortcut();
   const prefs = signal(go.preferences());
@@ -28,16 +30,24 @@ export function createState(go: Workspace) {
   const board = {
     day: signal(""),
     focused: signal(0),
+    filters: signal(emptyBoardFilter),
+    offsets: [0, 0, 0],
+    offsetRevision: signal(0),
   };
   function resetBoardPeriod() {
     board.day.set("");
     board.focused.set(0);
+    board.offsets.fill(0);
+    board.offsetRevision.update((n) => n + 1);
   }
   effect(() => {
     span();
     anchor();
     untracked(resetBoardPeriod);
   });
+  const settingsQuery = signal("");
+  const directoryQuery = signal("");
+  const finder = signal(false);
   const settingsGroup = signal("");
   const closeDirectory = { request: undefined as (() => void) | undefined };
   const instantSettings = signal(false);
@@ -135,6 +145,7 @@ export function createState(go: Workspace) {
     });
   }
   const pool = {
+    everywhere: signal(false),
     scope: signal("pending"),
     project: signal(""),
     source: signal(""),
@@ -175,6 +186,7 @@ export function createState(go: Workspace) {
     widthTimer = setTimeout(flushWidth, 250);
   }
   function clearPool() {
+    pool.everywhere.set(false);
     pool.scope.set("pending");
     pool.status.set("");
     pool.source.set("");
@@ -194,6 +206,7 @@ export function createState(go: Workspace) {
       origin = undefined;
       returnCell.set(null);
       resetBoardPeriod();
+      board.filters.set(emptyBoardFilter);
       planDraft.set(null);
       clearPool();
       prefs.set(go.preferences());
@@ -226,6 +239,7 @@ export function createState(go: Workspace) {
       folded: pool.folded(),
       multi: pool.multi(),
       scroll: pool.scroll,
+      everywhere: pool.everywhere(),
     };
   }
   let origin: ReturnType<typeof snapshotPool> | undefined;
@@ -263,6 +277,7 @@ export function createState(go: Workspace) {
       pool.chosen.set(old.chosen);
       pool.multi.set(old.multi);
       pool.scroll = old.scroll;
+      pool.everywhere.set(old.everywhere);
       changeTab(next);
     });
   }
@@ -363,6 +378,8 @@ export function createState(go: Workspace) {
       return;
     }
     planDraft.set(null);
+    settingsQuery.set("");
+    directoryQuery.set("");
     if (index !== tab()) toasts()?.dismissAll();
     notice.set("");
     planning.set(false);
@@ -420,6 +437,11 @@ export function createState(go: Workspace) {
     span.set(unit);
     anchor.set(start);
   }
+  function findEverywhere() {
+    if (page() === "home" && !dataBusy() && !panelOpen() && !assigning() && !pool.handoff() && !data().failed)
+      finder.set(true);
+  }
+  keymap.bind("mod+k", findEverywhere);
   keymap.bind("mod+,", () => openSettings(true));
   keymap.bind("mod+b", () => {
     if (!panelOpen() && !phone() && page() === "home") sidebarOpen.update((value) => !value);
@@ -438,6 +460,10 @@ export function createState(go: Workspace) {
     newForPlan,
     returnCell,
     planDraft,
+    directoryQuery,
+    settingsQuery,
+    finder,
+    findEverywhere,
     collected,
     feedback,
     toasts,

@@ -16,7 +16,7 @@ export function Directory({ s, kind }: { s: State; kind: "project" | "person" })
     project() ? "directory.module" : kind === "project" ? "directory.project" : "directory.person";
   const name = signal("");
   const original = signal("");
-  const query = signal("");
+  const query = signal(s.directoryQuery());
   const removing = signal("");
   const discard = signal<(() => void) | null>(null);
   const saving = signal(false);

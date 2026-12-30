@@ -119,3 +119,10 @@ func applyAssignment(data records, change assignment) (records, string) {
 	}
 	return next, ""
 }
+
+// CanUndoAssignment reports eligibility only. Undo checks the revision again under lock.
+func (w *Workspace) CanUndoAssignment() bool {
+	w.writer.Lock()
+	defer w.writer.Unlock()
+	return w.undoAssignment != nil && w.undoAssignment.revision == w.revision
+}

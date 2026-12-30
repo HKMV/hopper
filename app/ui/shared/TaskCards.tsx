@@ -10,6 +10,7 @@ export function Cards(p: {
   list: card[];
   prefix?: string;
   select?: boolean;
+  excerpt?: (id: number) => string;
   activeID?: number;
   actions?: (id: number) => JSX.Element;
   onAssign?: (row: card) => void;
@@ -128,6 +129,21 @@ export function Cards(p: {
               >
                 {item().title}
               </Text>
+              <If when={!!p.excerpt?.(item().id)}>
+                <Text
+                  testID={"match-" + item().id}
+                  class="rounded-md px-2 py-1"
+                  style={{
+                    fontSize: 13,
+                    lineHeight: 19,
+                    numberOfLines: 2,
+                    backgroundColor: c().tint,
+                    color: c().accent,
+                  }}
+                >
+                  {p.excerpt?.(item().id)}
+                </Text>
+              </If>
               <If when={item().container || item().parentID}>
                 <Text style={{ color: c().accent, fontSize: s.touch() ? 13 : 12 }}>
                   {item().container

@@ -99,6 +99,21 @@ function Home({ s }: { s: State }) {
   );
 }
 
+function SearchButton({ s }: { s: State }) {
+  return (
+    <If when={!s.pool.handoff()}>
+      <IconButton
+        testID="open-finder"
+        size={s.touch() ? 44 : 34}
+        icon="search"
+        iconSize={18}
+        accessibilityLabel={t("finder.title")}
+        tooltip={t("finder.title")}
+        onPress={s.findEverywhere}
+      />
+    </If>
+  );
+}
 function SettingsButton({ s }: { s: State }) {
   return (
     <IconButton
@@ -248,6 +263,7 @@ export function Desktop({ s }: { s: State }) {
         </Text>,
       ]}
       actions={[
+        <SearchButton s={s} />,
         <View class="pr-3">
           <NewButton s={s} />
         </View>,
@@ -292,6 +308,7 @@ export function Compact({ s, showLogo }: { s: State; showLogo: boolean }) {
             onPress={() => s.page.set("person")}
           />
         </If>
+        <SearchButton s={s} />
         <SettingsButton s={s} />
       </View>
       <Home s={s} />

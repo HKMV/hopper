@@ -1,6 +1,9 @@
 import {
+  batch,
   cleanup,
   Storage,
+  Scroll,
+  windowSize,
   computed,
   effect,
   signal,
@@ -10,15 +13,17 @@ import {
   type ResponderGestureState,
 } from "nsgo";
 import { Button as CardButton, ResizablePanel } from "nsgo/base";
-import { Button, Meter, Tabs, ResizablePanelGroup } from "nsgo/ui";
+import { Button, IconButton, Meter, Tabs, ResizablePanelGroup } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { card } from "hopper/native";
-import { stages, type State } from "../state";
+import { emptyBoardFilter, stages, type State } from "../state";
 import { Heading, Note } from "../shared/Typography";
 import { touchTab, viewPreference } from "../shared/viewPreference";
 import { ScheduleCalendar, WeekAgenda } from "../shared/ScheduleCalendar";
 import { BoardActions, boardDraft } from "./BoardActions";
+import { BoardBatch } from "./BoardBatch";
 import { BoardDetail } from "./BoardDetail";
+import { BoardFilters, matchesBoard, type BoardFilter } from "./BoardFilters";
 
 const gutter = 12;
 
@@ -56,7 +61,41 @@ export function Board({ s }: { s: State }) {
       saveWidth();
     }
   });
-  const { focused } = s.board;
+  const { focused, filters, offsets, offsetRevision } = s.board;
+  const filtering = signal(false);
+  const summary = computed(() => {
+    const { project, module, owner, issue } = filters();
+    return [project, module, owner, issue ? t("boardNext." + issue) : ""].filter(Boolean).join(" · ");
+  });
+  const selecting = signal(false),
+    selection = signal<number[]>([]),
+    movingRows = signal<card[]>([]);
+  const all = computed(() => (s.data().lanes || []).flat());
+  const issueCount = computed(() => all().filter((row) => !!row.blocked || !!row.overdue).length);
+  // Store scroll events without re-rendering. Only a filter/period reset
+  // needs to push a new offset into the currently mounted lane.
+  function resetOffsets() {
+    offsets.fill(0);
+    offsetRevision.update((n) => n + 1);
+  }
+  function laneOffset(index: number) {
+    offsetRevision();
+    return offsets[index];
+  }
+
+  function resetSelection() {
+    selecting.set(false);
+    selection.set([]);
+  }
+  function chooseFilter(next: BoardFilter) {
+    batch(() => {
+      filters.set(next);
+      filtering.set(false);
+      resetOffsets();
+      const first = groups().findIndex((g) => g.scheduled.length + g.backlog.length > 0);
+      if (first >= 0) s.lane.set(first);
+    });
+  }
   const over = computed(() => {
     // Use the same capacity model as the people page. Avoid one preview
     // request per card on large boards.
@@ -70,7 +109,7 @@ export function Board({ s }: { s: State }) {
   const narrow = () => (width() || s.availableWidth() - 52) < (s.touch() ? 760 : 684);
   const groups = computed(() =>
     stages.map((_, i) => {
-      const items = s.data().lanes?.[i] || [];
+      const items = (s.data().lanes?.[i] || []).filter((row) => matchesBoard(row, filters()));
       // Completed work without a plan is still visible in its completion period,
       // but no undated item contributes to planned effort or completion rate.
       const scheduled = items.filter((item) => !!item.plan);
@@ -82,8 +121,38 @@ export function Board({ s }: { s: State }) {
     }),
   );
   const visible = computed(() => groups().flatMap((g) => [...g.scheduled, ...g.backlog]));
+  const picked = computed(() => {
+    const ids = new Set(selection());
+    return visible().filter((row) => ids.has(row.id));
+  });
   const current = computed(() => visible().find((row) => row.id === focused()) || visible()[0]);
-  const chosen = (id: number) => inspecting() && current()?.id === id;
+  const chosen = (id: number) =>
+    selecting() ? selection().includes(id) : inspecting() && current()?.id === id;
+  function toggle(id: number) {
+    selection.update((ids) => (ids.includes(id) ? ids.filter((n) => n !== id) : [...ids, id]));
+  }
+  function moved(stage: number, count: number) {
+    batch(() => {
+      movingRows.set([]);
+      resetSelection();
+      s.revision.update((n) => n + 1);
+      s.lane.set(stage);
+    });
+    s.feedback(t("inbox.updated", { count }), t("desk.undo"), async () => {
+      if (s.page() !== "home" || s.panelOpen()) return;
+      const key = await s.go.undoAssignment();
+      if (key) s.notice.set(key);
+      else {
+        s.revision.update((n) => n + 1);
+        s.feedback(t("boardNext.undone"));
+      }
+    });
+  }
+  effect(() => {
+    s.span();
+    s.anchor();
+    resetSelection();
+  });
   const count = () => groups().reduce((n, g) => n + g.scheduled.length, 0);
   const plannedDays = computed(() =>
     Number(
@@ -97,7 +166,11 @@ export function Board({ s }: { s: State }) {
   const stageColor = (i: number) => (i === 0 ? c().amber : i === 1 ? c().accent : c().muted);
   const action = signal<ReturnType<typeof boardDraft> | null>(null);
   effect(() => {
-    if (s.page() !== "home") action.set(null);
+    if (s.page() !== "home") {
+      action.set(null);
+      filtering.set(false);
+      movingRows.set([]);
+    }
   });
   const open = (item: card, target = -1) => {
     s.notice.set("");
@@ -122,6 +195,7 @@ export function Board({ s }: { s: State }) {
     return (
       !narrow() &&
       !action() &&
+      !selecting() &&
       gesture.numberActiveTouches === 1 &&
       Math.abs(gesture.dx) > 6 &&
       Math.abs(gesture.dx) > Math.abs(gesture.dy)
@@ -258,14 +332,16 @@ export function Board({ s }: { s: State }) {
             onResponderRelease={(e) => release(e, item(), lane)}
             onResponderTerminate={() => drag.set(null)}
             onResponderTerminationRequest={() => !drag()}
-            onContextMenu={() => open(item())}
+            onContextMenu={() => {
+              if (!selecting()) open(item());
+            }}
             style={{
               zIndex: moving(item().id) ? 2 : 0,
               transform: moving(item().id)
                 ? [{ translateX: drag()?.dx || 0 }, { translateY: drag()?.dy || 0 }]
                 : [],
               backgroundColor: chosen(item().id) ? c().tint : c().surface,
-              borderWidth: s.phone() ? 0 : 1,
+              borderWidth: s.phone() && !selecting() ? 0 : 1,
               borderColor: chosen(item().id) || moving(item().id) ? c().accent : c().line,
             }}
           >
@@ -276,14 +352,16 @@ export function Board({ s }: { s: State }) {
               style={{
                 padding: s.dense() ? 10 : 12,
                 gap: s.dense() ? 4 : s.phone() ? 6 : 8,
-                cursor: narrow() ? "pointer" : "grab",
+                cursor: narrow() || selecting() ? "pointer" : "grab",
               }}
-              accessibilityHint={t("actions.hold")}
+              selected={chosen(item().id)}
+              accessibilityHint={selecting() ? t("inbox.multi") : t("actions.hold")}
               onLongPress={() => {
-                if (!drag()) open(item());
+                if (!drag() && !selecting()) open(item());
               }}
               onPress={() => {
-                if (inspecting()) focused.set(item().id);
+                if (selecting()) toggle(item().id);
+                else if (inspecting()) focused.set(item().id);
                 else if (!action()) s.edit(item().id);
               }}
             >
@@ -361,8 +439,13 @@ export function Board({ s }: { s: State }) {
               </If>
             </CardButton>
             <CardButton
-              testID={"board-more-" + item().id}
-              accessibilityLabel={t("uxboard.actionsFor", { title: item().title })}
+              testID={(selecting() ? "board-pick-item-" : "board-more-") + item().id}
+              accessibilityLabel={
+                selecting()
+                  ? t("inbox.multi") + " · " + item().title
+                  : t("uxboard.actionsFor", { title: item().title })
+              }
+              selected={chosen(item().id)}
               class="items-center justify-center rounded-lg active:opacity-60"
               style={{
                 position: "absolute",
@@ -372,13 +455,52 @@ export function Board({ s }: { s: State }) {
                 height: 44,
               }}
               hoverStyle={{ backgroundColor: c().tint }}
-              onPress={() => open(item())}
+              onPress={() => (selecting() ? toggle(item().id) : open(item()))}
             >
-              <Text style={{ fontSize: 18, color: c().muted, fontWeight: 700 }}>{"···"}</Text>
+              <Text style={{ fontSize: 18, color: c().muted, fontWeight: 700 }}>
+                {selecting() ? (chosen(item().id) ? "✓" : "○") : "···"}
+              </Text>
             </CardButton>
           </View>
         )}
       </Each>
+    );
+  }
+  function laneRows(i: () => number) {
+    return (
+      <View style={{ gap: s.dense() ? 6 : s.phone() ? 8 : 12 }}>
+        {cards(() => groups()[i()].scheduled, i())}
+        <If when={!groups()[i()].scheduled.length && !groups()[i()].backlog.length}>
+          <View
+            class="gap-3 items-center justify-center rounded-lg py-6 px-2"
+            style={{ borderWidth: 1, borderColor: c().line }}
+          >
+            <Note s={s} text={t(summary() ? "boardNext.empty" : "board.emptyLane")} />
+            <If when={i() === 0 && !s.data().pool?.length}>
+              <Button
+                testID="board-add"
+                style={{ minHeight: s.touch() ? 44 : 32 }}
+                size="small"
+                variant="tinted"
+                text={t("editor.new")}
+                onPress={() => s.edit(0)}
+              />
+            </If>
+          </View>
+        </If>
+        <If when={!!groups()[i()].backlog.length}>
+          <View
+            class="flex-row items-center gap-2 px-1"
+            style={{ paddingTop: s.phone() && !groups()[i()].scheduled.length ? 0 : 8 }}
+          >
+            <Text testID={"board-backlog-" + i()} style={{ fontSize: 13, fontWeight: 600, color: c().warn }}>
+              {t("uxboard.backlog", { count: groups()[i()].backlog.length })}
+            </Text>
+            <View class="flex-1" style={{ height: 1, backgroundColor: c().line }} />
+          </View>
+          {cards(() => groups()[i()].backlog, i())}
+        </If>
+      </View>
     );
   }
   function lanes() {
@@ -391,16 +513,21 @@ export function Board({ s }: { s: State }) {
           <If when={!s.phone()}>
             <Heading s={s} title={t("board.title")} />
             <View class="flex-1" />
-            <If when={!narrow()}>
+            <If when={!narrow() && !selecting()}>
               <Note s={s} text={t("uxboard.drag")} />
             </If>
           </If>
+          <If when={visible().length > count() && !!count()}>
+            <Text testID="board-unscheduled" style={{ fontSize: 13, color: c().muted }}>
+              {t("uxboard.backlog", { count: visible().length - count() })}
+            </Text>
+          </If>
           <Text testID="board-rate" style={{ fontSize: 13, color: c().accent, fontWeight: 600 }}>
             {count()
-              ? t("uxboard.progress", { count: count(), done: done(), percent: percent() })
+              ? t("boardNext.progress", { count: count(), done: done(), percent: percent() })
               : t("uxboard.none")}
           </Text>
-          <If when={s.phone() && plannedDays() > 0}>
+          <If when={plannedDays() > 0}>
             <Text testID="board-planned-days" style={{ fontSize: 13, color: c().muted }}>
               {t("advice.estimate", { days: plannedDays() })}
             </Text>
@@ -486,39 +613,17 @@ export function Board({ s }: { s: State }) {
                       </If>
                     </View>
                   </If>
-                  {cards(() => groups()[i()].scheduled, i())}
-                  <If when={!groups()[i()].scheduled.length && !groups()[i()].backlog.length}>
-                    <View
-                      class="gap-3 items-center justify-center rounded-lg py-6 px-2"
-                      style={{ borderWidth: 1, borderColor: c().line }}
+                  <If when={narrow()} else={laneRows(i)}>
+                    <Scroll
+                      testID={"board-list-" + i()}
+                      style={{ maxHeight: Math.max(200, windowSize().height - 216) }}
+                      contentOffset={{ y: laneOffset(i()) }}
+                      onScroll={({ offset, stale }) => {
+                        if (!stale && narrow()) offsets[i()] = offset.y;
+                      }}
                     >
-                      <Note s={s} text={t("board.emptyLane")} />
-                      <If when={i() === 0 && !s.data().pool?.length}>
-                        <Button
-                          testID="board-add"
-                          style={{ minHeight: s.touch() ? 44 : 32 }}
-                          size="small"
-                          variant="tinted"
-                          text={t("editor.new")}
-                          onPress={() => s.edit(0)}
-                        />
-                      </If>
-                    </View>
-                  </If>
-                  <If when={!!groups()[i()].backlog.length}>
-                    <View
-                      class="flex-row items-center gap-2 px-1"
-                      style={{ paddingTop: s.phone() && !groups()[i()].scheduled.length ? 0 : 8 }}
-                    >
-                      <Text
-                        testID={"board-backlog-" + i()}
-                        style={{ fontSize: 13, fontWeight: 600, color: c().warn }}
-                      >
-                        {t("uxboard.backlog", { count: groups()[i()].backlog.length })}
-                      </Text>
-                      <View class="flex-1" style={{ height: 1, backgroundColor: c().line }} />
-                    </View>
-                    {cards(() => groups()[i()].backlog, i())}
+                      {laneRows(i)}
+                    </Scroll>
                   </If>
                 </View>
               </If>
@@ -551,10 +656,35 @@ export function Board({ s }: { s: State }) {
               label: t(value === "board" ? "nav.board" : "views." + value),
               testID: "board-view-" + value,
             }))}
-            onChange={({ value }) => mode.select(value)}
+            onChange={({ value }) => {
+              resetSelection();
+              mode.select(value);
+            }}
           />
         </View>
-        <If when={mode.current() === "board" && canInspect()}>
+        <If when={mode.current() !== "calendar" && !selecting()}>
+          <IconButton
+            testID="board-filters"
+            icon="sliders-horizontal"
+            size={44}
+            iconSize={18}
+            accessibilityLabel={t("inbox.filters")}
+            tooltip={t("inbox.filters")}
+            tint={summary() ? c().accent : c().muted}
+            onPress={() => filtering.set(true)}
+          />
+        </If>
+        <If when={mode.current() === "board" && (!s.phone() || s.medium() || selecting())}>
+          <Button
+            testID="board-multi"
+            variant={selecting() ? "tinted" : "secondary"}
+            size="small"
+            style={{ minHeight: s.touch() ? 44 : 32 }}
+            text={t(selecting() ? "common.cancel" : "inbox.multi")}
+            onPress={() => (selecting() ? resetSelection() : selecting.set(true))}
+          />
+        </If>
+        <If when={mode.current() === "board" && canInspect() && !selecting()}>
           <Button
             testID="board-detail-toggle"
             variant={inspecting() ? "tinted" : "secondary"}
@@ -564,7 +694,7 @@ export function Board({ s }: { s: State }) {
             onPress={() => split.select(inspecting() ? "off" : "detail")}
           />
         </If>
-        <If when={mode.current() === "board" && canSplit()}>
+        <If when={mode.current() === "board" && canSplit() && !selecting()}>
           <Button
             testID="board-side-calendar"
             text={t(sideBySide() ? "views.single" : "views.split")}
@@ -574,6 +704,60 @@ export function Board({ s }: { s: State }) {
           />
         </If>
       </View>
+      <If when={mode.current() !== "calendar" && !selecting() && (!!summary() || !!issueCount())}>
+        <View class="flex-row items-center gap-2">
+          <If
+            when={!!summary()}
+            else={
+              <Button
+                testID="board-issues"
+                style={{ minHeight: s.touch() ? 44 : 32 }}
+                size="small"
+                variant="tinted"
+                text={t("boardNext.issues") + " · " + issueCount()}
+                onPress={() => chooseFilter({ ...emptyBoardFilter, issue: "issues" })}
+              />
+            }
+          >
+            <Text class="flex-1 min-w-0" style={{ fontSize: 14, color: c().accent, numberOfLines: 1 }}>
+              {summary()}
+            </Text>
+            <Button
+              testID="board-filter-clear"
+              variant="secondary"
+              size="small"
+              style={{ minHeight: s.touch() ? 44 : 32 }}
+              text={t("inbox.reset")}
+              onPress={() => chooseFilter(emptyBoardFilter)}
+            />
+          </If>
+        </View>
+      </If>
+      <If when={selecting()}>
+        <View class="flex-row items-center flex-wrap gap-2">
+          <Note s={s} text={t("boardNext.selected", { count: picked().length })} />
+          <Button
+            testID="board-select-all"
+            size="small"
+            style={{ minHeight: s.touch() ? 44 : 32 }}
+            variant="secondary"
+            text={t(
+              picked().length && picked().length === visible().length ? "desk.clear" : "boardNext.select",
+            )}
+            onPress={() =>
+              selection.set(picked().length === visible().length ? [] : visible().map((row) => row.id))
+            }
+          />
+          <Button
+            testID="board-move"
+            size="small"
+            style={{ minHeight: s.touch() ? 44 : 32 }}
+            text={t("boardNext.move", { count: picked().length })}
+            disabled={!picked().length}
+            onPress={() => movingRows.set(picked())}
+          />
+        </View>
+      </If>
       <View
         class="gap-4 min-w-0"
         style={{
@@ -623,8 +807,20 @@ export function Board({ s }: { s: State }) {
           </View>
         </If>
       </View>
+      <If when={filtering()}>
+        <BoardFilters
+          s={s}
+          rows={all()}
+          value={filters()}
+          apply={chooseFilter}
+          cancel={() => filtering.set(false)}
+        />
+      </If>
+      <If when={!!movingRows().length}>
+        <BoardBatch s={s} rows={movingRows()} close={() => movingRows.set([])} moved={moved} />
+      </If>
       <If when={mode.current() === "stats"}>{statsPanel()}</If>
-      <If when={!!action() && s.page() === "home"}>
+      <If when={!!action() && !selecting() && s.page() === "home"}>
         <BoardActions s={s} draft={action()!} close={() => action.set(null)} />
       </If>
     </View>

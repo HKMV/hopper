@@ -70,19 +70,26 @@ export function Pool({ s }: { s: State }) {
       ),
     ),
   );
+  const excerpts = computed(() => {
+    s.revision();
+    const term = s.search().trim();
+    return new Map((term ? s.go.searchRequests(term) || [] : []).map((hit) => [hit.id, hit.excerpt || ""]));
+  });
+  const everywhere = () => !!s.search().trim() && s.pool.everywhere();
   const foldedCapture = signal(false);
   const filtered = computed(() => {
     const q = s.search().trim().toLowerCase();
     const matches = rows().filter((r) => {
       if (handoff() && !eligible(r)) return false;
+      if (q && !excerpts().has(r.id)) return false;
+      if (everywhere()) return true;
       if (
         (project() && r.project !== project()) ||
         (source() && r.source !== source()) ||
         (status() && String(stage(r)) !== status())
       )
         return false;
-      if (q && ![r.title, r.category, r.owner, r.source, "#" + r.id].join(" ").toLowerCase().includes(q))
-        return false;
+
       switch (scope()) {
         case "pending":
           return stage(r) === 0;
@@ -219,6 +226,7 @@ export function Pool({ s }: { s: State }) {
       filters.set(false);
       order.set(orders[0]);
       expanded.set("");
+      s.pool.everywhere.set(false);
       s.search.set("");
       folded.set([]);
     });
@@ -268,6 +276,10 @@ export function Pool({ s }: { s: State }) {
     if (error) s.notice.set(error);
     else s.feedback(t("desk.undone"));
   }
+  const undoable = computed(() => {
+    s.revision();
+    return s.go.canUndoAssignment();
+  });
   function done(count: number) {
     batch(() => {
       editing.set([]);
@@ -341,6 +353,18 @@ export function Pool({ s }: { s: State }) {
         class="gap-2 rounded-xl p-3"
         style={{ backgroundColor: c().surface, borderWidth: phone() ? 0 : 1, borderColor: c().line }}
       >
+        <If when={undoable() && !handoff()}>
+          <Button
+            testID="undo-assignment"
+            variant="tinted"
+            text={t("finder.undo")}
+            style={{ minHeight: 44 }}
+            onPress={() => {
+              filters.set(false);
+              void Promise.resolve().then(undo);
+            }}
+          />
+        </If>
         <PoolFilter
           s={s}
           id="pool-scope"
@@ -502,7 +526,7 @@ export function Pool({ s }: { s: State }) {
         <View class="flex-row items-center gap-2">
           <View class="flex-1 min-w-0 gap-1">
             <Text style={{ color: c().text, fontWeight: 700, fontSize: phone() ? 16 : 20 }}>
-              {t("inbox." + scope()) + "  " + filtered().length}
+              {t(everywhere() ? "finder.allScope" : "inbox." + scope()) + "  " + filtered().length}
             </Text>
           </View>
           <If when={!!rows().length && !filters() && activeFilters()}>
@@ -536,6 +560,7 @@ export function Pool({ s }: { s: State }) {
                   style={{ minHeight: s.touch() ? 44 : 30 }}
                   variant={scope() === key() ? "tinted" : "ghost"}
                   onPress={() => {
+                    s.pool.everywhere.set(false);
                     scope.set(key());
                     status.set("");
                     folded.set([]);
@@ -560,8 +585,9 @@ export function Pool({ s }: { s: State }) {
                   writing.set(false);
                 }}
                 value={s.search()}
-                placeholder={t("work.filter")}
+                placeholder={t("finder.filter")}
                 onChange={({ value }) => {
+                  if (!value.trim()) s.pool.everywhere.set(false);
                   s.search.set(value);
                   folded.set([]);
                   listNode?.scrollTo({ y: 0, animated: false });
@@ -577,6 +603,7 @@ export function Pool({ s }: { s: State }) {
                 size={s.touch() ? 44 : 34}
                 iconSize={16}
                 onPress={() => {
+                  s.pool.everywhere.set(false);
                   s.search.set("");
                 }}
               />
@@ -591,6 +618,7 @@ export function Pool({ s }: { s: State }) {
               onPress={() => {
                 if (!phone()) animateDisclosure(s);
                 expanded.set("");
+                s.pool.everywhere.set(false);
                 filters.set(!filters());
                 listNode?.scrollTo({ y: 0, animated: false });
               }}
@@ -609,7 +637,28 @@ export function Pool({ s }: { s: State }) {
               }}
             />
           </View>
-          <If when={!filters() && hasExtraFilters()}>
+          <If
+            when={
+              !!s.search().trim() &&
+              !filters() &&
+              !handoff() &&
+              (everywhere() || excerpts().size > filtered().length)
+            }
+          >
+            <Button
+              testID="search-everywhere"
+              size="small"
+              style={{ minHeight: s.touch() ? 44 : 32 }}
+              variant="tinted"
+              text={t(everywhere() ? "finder.scoped" : "finder.all", { count: excerpts().size })}
+              onPress={() => {
+                s.pool.everywhere.update((v) => !v);
+                folded.set([]);
+                listNode?.scrollTo({ y: 0, animated: false });
+              }}
+            />
+          </If>
+          <If when={!filters() && !everywhere() && hasExtraFilters()}>
             <Text style={{ fontSize: 13, color: c().accent, numberOfLines: 2 }}>
               {[
                 project(),
@@ -959,6 +1008,7 @@ export function Pool({ s }: { s: State }) {
                               nodes.set(id, node);
                             }}
                             list={visible()}
+                            excerpt={(id) => excerpts().get(id) || ""}
                             select={!narrow() || !phone()}
                             activeID={current()?.id}
                             checked={multi() ? (id) => checked().has(id) : undefined}
@@ -1015,6 +1065,7 @@ export function Pool({ s }: { s: State }) {
             <Assignment
               s={s}
               tasks={editing()}
+              visible={multi() ? visibleChosen() : editing().length}
               cancel={() => {
                 editing.set([]);
                 if (!s.picking()) handoff.set(null);

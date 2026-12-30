@@ -13,6 +13,7 @@ type Field = "project" | "module" | "owner" | "plan" | "days";
 export function Assignment(p: {
   s: State;
   tasks: card[];
+  visible?: number;
   cancel: () => void;
   done: (count: number) => void;
 }) {
@@ -25,7 +26,9 @@ export function Assignment(p: {
   });
   const tasks = p.tasks.slice();
   const base = tasks.length === 1 ? tasks[0] : undefined;
-  const allWeeks = signal(false);
+  const hidden = () => Math.max(0, tasks.length - (p.visible ?? tasks.length));
+  const reviewLimit = signal(0),
+    allWeeks = signal(false);
   const preset = s.pool.handoff();
   const changed = signal<Partial<Record<Field, string>>>({
     ...(preset?.owner ? { owner: preset.owner } : {}),
@@ -156,6 +159,61 @@ export function Assignment(p: {
       </View>
     );
   }
+  function details(row: card) {
+    const change = (from: string, to: string | undefined, empty: string) => {
+      if (to === undefined || from === to.trim()) return from || empty;
+      return `${from || empty} → ${to.trim() || empty}`;
+    };
+    return [
+      change(row.owner || "", changed().owner, t("task.pending")),
+      change(row.plan || "", changed().plan, t("editor.noDate")),
+      t("common.days", { days: row.days || "0" }),
+    ].join(" · ");
+  }
+  function review() {
+    return (
+      <View class="gap-2 rounded-xl p-3" style={{ backgroundColor: c().rail }}>
+        <Text testID="direct-total" style={{ fontSize: 14, fontWeight: 600, color: c().text }}>
+          {t("advice.estimate", { days: preview().total || "0" })}
+        </Text>
+        <Note s={s} text={t("inbox.unchanged")} />
+        <If when={!!preview().reassigned}>
+          <Text testID="direct-reassigned" style={{ color: c().warn, fontSize: 13 }}>
+            {t("capacityNext.reassigned", { count: preview().reassigned })}
+          </Text>
+        </If>
+        <Button
+          testID="direct-review"
+          variant="secondary"
+          style={{ minHeight: s.touch() ? 44 : 32 }}
+          text={reviewLimit() ? t("capacityNext.hide") : t("capacityNext.review", { count: tasks.length })}
+          onPress={() => {
+            animateDisclosure(s);
+            reviewLimit.set(reviewLimit() ? 0 : 20);
+          }}
+        />
+        <Each of={tasks.slice(0, reviewLimit())} key={(task) => task.id}>
+          {(row) => (
+            <View class="gap-1" testID={"direct-item-" + row().id}>
+              <Text style={{ fontSize: 14, fontWeight: 600, color: c().text }}>
+                {"#" + row().id + "  " + row().title}
+              </Text>
+              <Note s={s} text={details(row())} />
+            </View>
+          )}
+        </Each>
+        <If when={!!reviewLimit() && reviewLimit() < tasks.length}>
+          <Button
+            testID="direct-more"
+            style={{ minHeight: s.touch() ? 44 : 32 }}
+            variant="outline"
+            text={t("capacityNext.more")}
+            onPress={() => reviewLimit.update((n) => n + 20)}
+          />
+        </If>
+      </View>
+    );
+  }
   const balance = (over: boolean | undefined, days: string | undefined) =>
     t(over ? "team.over" : "team.available", { days: days || "0" });
   function capacity() {
@@ -249,9 +307,12 @@ export function Assignment(p: {
         <Text style={{ color: c().text, fontSize: 17, fontWeight: 700, numberOfLines: 2 }}>
           {base ? base.title : t("inbox.selected", { count: tasks.length })}
         </Text>
-        <If when={!base}>
-          <Note s={s} text={t("inbox.unchanged")} />
+        <If when={hidden() > 0}>
+          <Text testID="direct-hidden" style={{ color: c().warn, fontSize: 13 }}>
+            {t("capacityNext.hidden", { count: hidden() })}
+          </Text>
         </If>
+        <If when={!base}>{review()}</If>
         <If when={!!base}>
           <View class="flex-row gap-2">
             {names("project")}
