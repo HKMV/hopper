@@ -1,6 +1,6 @@
 ﻿; Built from the same nsgo output as the portable release.
 [Setup]
-AppId=dev.hkmv.hopper
+AppId=top.codeslife.hopper
 AppName=Hopper
 AppVersion={#AppVersion}
 DefaultDirName={localappdata}\Programs\Hopper
@@ -36,7 +36,7 @@ Name: "{userdesktop}\Hopper"; Filename: "{app}\Hopper.exe"; Tasks: desktopicon
 // nsgo owns the original uninstall entry. Never let two uninstallers manage the same files.
 function InitializeSetup(): Boolean;
 begin
-  Result := not RegKeyExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\dev.hkmv.hopper');
+  Result := not RegKeyExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\top.codeslife.hopper');
   if not Result then
     SuppressibleMsgBox(CustomMessage('ExistingSetup'), mbInformation, MB_OK, IDOK);
 end;
