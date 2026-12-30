@@ -83,6 +83,61 @@ func TestWorkspaceFinderAndInlineEdit(t *testing.T) {
 	a.WaitFor("id:original-edit", 3*time.Second)
 	a.Type("id:pool-search", "发运单据")
 	a.WaitFor("id:match-1", time.Second)
+	press("open-finder")
+	a.Type("id:finder-query", "深色")
+	press("finder-appearance")
+	a.WaitFor("id:mode-dark", time.Second)
+	press("mode-dark")
+	press("settings-clear")
+	if a.Find("id:settings-search").Text != "" {
+		t.Fatal("settings query did not clear")
+	}
+	a.Type("id:settings-search", "API Key")
+	press("open-ai")
+	a.WaitFor("id:ai-key", time.Second)
+	if !a.Exists("id:settings-search") || !a.Exists("id:open-ai") {
+		t.Fatal("AI configuration replaced settings navigation")
+	}
+	a.Screenshot("settings-ai-inline")
+	a.Type("id:ai-endpoint", "https://example.invalid/v1")
+	press("settings-clear")
+	if a.Find("id:settings-search").Text != "" {
+		t.Fatal("settings query did not clear")
+	}
+	press("settings-appearance")
+	press("action-keep")
+	a.WaitFor("text:https://example.invalid/v1", time.Second)
+	press("settings-interaction")
+	press("action-discard-confirm")
+	a.WaitFor("id:interaction-options", time.Second)
+}
+func TestTabletTimelineAndSettingsLookup(t *testing.T) {
+	a, press := startReviewWorkspace(t, 768, 900)
+	a.WaitFor("id:original-edit", time.Second)
+	press("nav-2")
+	a.WaitFor("id:person-detail-0", time.Second)
+	timeline := a.Find("id:timeline").WindowFrame()
+	first := a.Find("id:person-detail-0").WindowFrame()
+	t.Logf("timeline %+v person %+v", timeline, first)
+	if timeline.Size.Height > 80 || first.Origin.Y >= 400 {
+		t.Fatal("tablet still stacks controls")
+	}
+	a.Screenshot("tablet-people-compact")
+	press("settings")
+	a.Type("id:settings-search", "密码")
+	press("settings-dataTab")
+	a.WaitFor("id:backup-password", time.Second)
+	press("settings-back")
+	a.WaitFor("id:settings-search", time.Second)
+	if a.Find("id:settings-search").Text != "密码" {
+		t.Fatal("lost settings query")
+	}
+	press("settings-clear")
+	if a.Find("id:settings-search").Text != "" {
+		t.Fatal("settings query did not clear")
+	}
+	a.Type("id:settings-search", "无此选项xyz")
+	a.WaitFor("text:没有匹配的设置项", time.Second)
 }
 
 func TestPickerNewAndFilterUndo(t *testing.T) {

@@ -194,6 +194,12 @@ func TestTabletSettingsResize(t *testing.T) {
 		t.Fatalf("rotating the tablet lost the unsaved endpoint, got %q", got)
 	}
 	a.Back()
+	press("action-keep")
+	if got := a.Find("id:ai-endpoint").Text; got != endpoint {
+		t.Fatalf("continuing lost endpoint: %s", got)
+	}
+	a.Back()
+	press("action-discard-confirm")
 	wait("settings-groups")
 	a.Back()
 	a.WaitUntil(time.Second, func() bool { return !a.Exists("id:settings-dialog") })

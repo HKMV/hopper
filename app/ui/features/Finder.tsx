@@ -31,8 +31,7 @@ export function Finder({ s }: { s: State }) {
         context: t("nav.settings"),
         icon: item.icon,
         open: () => {
-          if (item.key === "aiTab") s.aiSetup.set(true);
-          else s.settingsGroup.set(item.key);
+          s.settingsGroup.set(item.key);
           s.settingsQuery.set(query().trim());
           s.instantSettings.set(true);
           s.page.set("settings");

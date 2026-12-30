@@ -85,6 +85,7 @@ func runGeneration(t *testing.T, phone bool) {
 	a.Press("id:ai-add-selected")
 	a.WaitFor("id:ai-model-alpha", time.Second)
 	a.Press("id:ai-save")
+	a.WaitUntil(3*time.Second, func() bool { return !a.Exists("id:ai-save") })
 	a.WaitFor("id:open-ai", 3*time.Second)
 	a.Press("id:close-settings")
 	a.Press("id:new")
@@ -117,7 +118,7 @@ func runGeneration(t *testing.T, phone bool) {
 		press("studio-prepare")
 		press("studio-send")
 		press("studio-merge-R1")
-		a.WaitFor("text:R1 Multiple batches\nR2 Preserve sort", time.Second)
+		a.WaitUntil(time.Second, func() bool { return a.Find("id:studio-body").Text == "R1 Multiple batches\nR2 Preserve sort" })
 		press("studio-reject")
 	}
 	press("studio-confirm")

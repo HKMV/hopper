@@ -21,7 +21,7 @@ const backupLimit = 32 << 20
 const backupFormat = "hopper/1"
 const backupStamp = "20060102T150405.000Z"
 
-var backupFile = regexp.MustCompile(`^hopper-([0-9]{8}T[0-9]{6}\.[0-9]{3}Z)-[0-9a-f]{16}\.json$`)
+var backupFile = regexp.MustCompile(`^hopper-([0-9]{8}T[0-9]{6}\.[0-9]{3}Z)-[0-9a-f]{16}(-auto|-safety)?\.json$`)
 
 // Share only business records. Never serialize the SQLite image, endpoint,
 // credentials, device preferences or editor/report drafts into a backup.
@@ -36,9 +36,15 @@ type envelope struct {
 }
 
 type backupResult struct {
-	Error, Name, Created, Token, Location string
-	Tasks, Projects, People               int
-	Names                                 []string
+	Error, Name, Created, Token, Location     string
+	Tasks, Projects, People                   int
+	Names                                     []string
+	BeforeTasks, BeforeProjects, BeforePeople int
+	Added, Changed, Removed                   int
+	Changes                                   []backupChange
+	Last, Safety                              string
+	Hours, Keep                               int
+	PolicyError                               string
 }
 type restorePlan struct {
 	token    string
@@ -187,6 +193,16 @@ func (w *Workspace) BackupList(ctx context.Context, target backupTarget) backupR
 			continue
 		}
 		res.Names = append(res.Names, name)
+		if !target.Remote && res.Safety == "" && strings.HasSuffix(name, "-safety.json") {
+			res.Safety = name
+		}
+	}
+	if store := w.backups.metadata(); store != nil {
+		res.Last, _ = store.GetItem(target.lastKey())
+		if !target.Remote {
+			schedule, key := readSchedule(store)
+			res.Hours, res.Keep, res.PolicyError = schedule.Hours, schedule.Keep, key
+		}
 	}
 	return res
 }
@@ -208,7 +224,7 @@ func (w *Workspace) BackupCreate(ctx context.Context, target backupTarget) backu
 	if key != "" {
 		return failBackup(key)
 	}
-	return backupResult{Name: name}
+	return w.recordBackup(target, name, now)
 }
 func (w *Workspace) BackupRemove(_ context.Context, name string) string {
 	if !backupFile.MatchString(name) {
@@ -245,7 +261,9 @@ func (w *Workspace) BackupPreview(ctx context.Context, target backupTarget, name
 	data := *doc.Records
 	token := rand.Text()
 	w.restore = &restorePlan{token, w.revision, data}
-	return backupResult{Name: name, Token: token, Created: doc.Created.Local().Format(time.DateTime), Tasks: len(data.Tasks), Projects: len(data.Projects), People: len(data.People)}
+	result := compareBackup(w.current(), data)
+	result.Name, result.Token, result.Created = name, token, doc.Created.Local().Format(time.DateTime)
+	return result
 }
 func (w *Workspace) CancelRestore(_ context.Context, token string) {
 	w.writer.Lock()
@@ -270,7 +288,7 @@ func (w *Workspace) BackupRestore(_ context.Context, token string) backupResult 
 	if key != "" {
 		return failBackup(key)
 	}
-	safety := archiveName(now)
+	safety := strings.TrimSuffix(archiveName(now), ".json") + "-safety.json"
 	if w.backups.write(safety, before) != "" {
 		return failBackup("backup.safetyFailed")
 	}

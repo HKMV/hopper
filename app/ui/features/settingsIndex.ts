@@ -34,7 +34,13 @@ const fields: Record<string, Record<string, string[]>> = {
     password: ["backup.password", "finder.password"],
     username: ["backup.username"],
     endpoint: ["backup.endpoint"],
-    schedule: ["backup.scope"],
+    schedule: [
+      "backup.scope",
+      "backupNext.interval",
+      "backupNext.retention",
+      "backupNext.auto",
+      "backupNext.safety",
+    ],
   },
   aboutTab: { version: ["desk.version", "desk.about"] },
 };

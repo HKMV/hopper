@@ -12,12 +12,37 @@ import (
 
 type localBackups struct{ dir string }
 
-func newLocalBackups(cx *core.Scope) localBackups {
-	return diskBackups(cx.DataDir())
+// The reactive nsgo storage handle belongs to the UI graph. Keep native
+// schedule metadata in an app-private sibling directory so asynchronous
+// backup work never subscribes a UI observer from the worker goroutine.
+func (l localBackups) metadata() backupMetadata {
+	if l.dir == "" {
+		return nil
+	}
+	return localBackups{dir: filepath.Join(filepath.Dir(l.dir), "backup-state")}
 }
+func (l localBackups) GetItem(key string) (string, bool) {
+	file, err := os.OpenInRoot(l.dir, key)
+	if err != nil {
+		return "", !os.IsNotExist(err)
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, backupLimit+1))
+	if err != nil || len(data) > backupLimit {
+		return "", true
+	}
+	return string(data), true
+}
+func (l localBackups) SetItem(key, value string) error {
+	if filepath.Base(key) != key || l.writeFile(key, []byte(value)) != "" {
+		return os.ErrInvalid
+	}
+	return nil
+}
+func newLocalBackups(cx *core.Scope) localBackups { return diskBackups(cx.DataDir()) }
 func diskBackups(dir string) localBackups {
 	if dir != "" {
-		return localBackups{filepath.Join(dir, "backups")}
+		return localBackups{dir: filepath.Join(dir, "backups")}
 	}
 	return localBackups{}
 }
@@ -39,7 +64,13 @@ func (l localBackups) list() ([]string, string) {
 	return names, ""
 }
 func (l localBackups) write(name string, data []byte) string {
-	if l.dir == "" || !backupFile.MatchString(name) || os.MkdirAll(l.dir, 0700) != nil {
+	if !backupFile.MatchString(name) {
+		return "backup.localError"
+	}
+	return l.writeFile(name, data)
+}
+func (l localBackups) writeFile(name string, data []byte) string {
+	if l.dir == "" || os.MkdirAll(l.dir, 0700) != nil {
 		return "backup.localError"
 	}
 	f, err := os.CreateTemp(l.dir, ".hopper-*.tmp")

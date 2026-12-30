@@ -3,7 +3,9 @@ package workspace
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/xml"
+	"errors"
 	"io"
 	"net/http"
 	"net/netip"
@@ -76,6 +78,13 @@ func (t backupTarget) request(ctx context.Context, method, name string, body []b
 	}
 	resp, err := davClient.Do(req)
 	if err != nil {
+		var cert *tls.CertificateVerificationError
+		if errors.As(err, &cert) {
+			return nil, "backupNext.certificate"
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			return nil, "backupNext.timeout"
+		}
 		return nil, "backup.connection"
 	}
 	defer resp.Body.Close()
@@ -84,6 +93,12 @@ func (t backupTarget) request(ctx context.Context, method, name string, body []b
 		return nil, "backup.auth"
 	case 404, 409:
 		return nil, "backup.missing"
+	case 405, 501:
+		return nil, "backupNext.method"
+	case 408, 504:
+		return nil, "backupNext.timeout"
+	case 429, 503:
+		return nil, "backupNext.busy"
 	case 413, 507:
 		return nil, "backup.quota"
 	}

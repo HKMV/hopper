@@ -65,6 +65,8 @@ func exerciseManualModels(t *testing.T, a *nsgotest.App, shot string) {
 	a.Press("id:ai-remove-second")
 	a.WaitUntil(time.Second, func() bool { return !a.Exists("id:ai-model-second") && a.Find("id:ai-model-first").Props.Checked })
 	a.Press("id:ai-back")
+	a.WaitFor("id:action-discard-confirm", time.Second)
+	a.Press("id:action-discard-confirm")
 	a.WaitFor("id:open-ai", time.Second)
 	a.Press("id:open-ai")
 	a.WaitFor("id:ai-model-second", time.Second)

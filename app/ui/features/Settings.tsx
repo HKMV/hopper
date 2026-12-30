@@ -1,3 +1,4 @@
+import { settingSections, matchingSettings, settingsTarget } from "./settingsIndex";
 import { PageHeader } from "../shared/PageHeader";
 import { fadeOnChange } from "../shared/motion";
 import { Backup } from "./Backup";
@@ -18,7 +19,7 @@ import {
   View,
   type YNode,
 } from "nsgo";
-import { Input, FormRow, FormSection, Icon, Switch, Tabs } from "nsgo/ui";
+import { Input, FormRow, FormSection, Icon, IconButton, Switch, Tabs } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { type State } from "../state";
 import { PanelHeader } from "../shared/PanelHeader";
@@ -26,12 +27,25 @@ import { Note } from "../shared/Typography";
 
 export function Settings({ s }: { s: State }) {
   const c = s.colors;
+  s.go.editing(true);
+  cleanup(() => s.go.editing(false));
   const version = appInfo().version;
   const group = s.settingsGroup;
   const opacity = fadeOnChange(s, group);
   let scroll: YNode | undefined;
   const current = () => group() || "appearance";
-  const close = () => s.navigate(s.tab());
+  const close = () => s.leaveSettings(() => s.navigate(s.tab()));
+  let lastGroup = "";
+  const revision = signal(0);
+  const aiSummary = computed(() => {
+    revision();
+    return s.go.aiSettings();
+  });
+  function finishAI() {
+    revision.update((n) => n + 1);
+    group.set(s.phone() ? "" : lastGroup);
+  }
+
   keymap.bind("escape", s.backSettings);
   cleanup(
     BackHandler.onBackPress(
@@ -43,56 +57,43 @@ export function Settings({ s }: { s: State }) {
     ),
   );
 
-  const sections = [
-    { key: "appearance", icon: "palette" },
-    { key: "interaction", icon: "sliders-horizontal" },
-    { key: "captureTab", icon: "clipboard-list" },
-    { key: "aiTab", icon: "sparkles" },
-    { key: "dataTab", icon: "database" },
-    { key: "aboutTab", icon: "info" },
-  ];
-  const query = signal("");
-  const matches = computed(() =>
-    sections.filter(({ key }) => {
-      const words: Record<string, string[]> = {
-        appearance: [
-          "settings.logo",
-          "settings.language",
-          "settings.mode",
-          "settings.accent",
-          "settings.teal",
-          "settings.indigo",
-        ],
-        interaction: ["inbox.density", "settings.shortcuts", "settings.reduced"],
-        captureTab: ["capture.title", "settings.global"],
-        aiTab: ["ai.model", "aiSettings.title"],
-        dataTab: ["backup.scope", "backup.endpoint", "backup.local"],
-        aboutTab: ["desk.version"],
-      };
-      return [
-        t("settings." + key),
-        ...words[key].map((k) => t(k)),
-        key === "dataTab" ? "SQLite WebDAV" : "",
-        key === "aiTab" ? "API Key" : "",
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(query().trim().toLowerCase());
-    }),
-  );
+  const sections = settingSections;
+  const query = s.settingsQuery;
+  const matches = computed(() => matchingSettings(query()));
+  const target = signal(settingsTarget(current(), query()));
+  const highlight = (key: string) => (target() === key ? c().tint : "transparent");
+  const positions = new Map<string, number>();
+  function locate(key: string, y: number) {
+    positions.set(key, y);
+    if (target() === key) scroll?.scrollTo({ y: Math.max(0, y - 6), animated: false });
+  }
   function find() {
     return (
       <View class="gap-2">
-        <Input
-          testID="settings-search"
-          style={{ height: 44 }}
-          accessibilityLabel={t("desk.search")}
-          placeholder={t("desk.search")}
-          value={query()}
-          onChange={({ value }) => query.set(value)}
-        />
+        <View class="flex-row items-center gap-1">
+          <View class="flex-1 min-w-0">
+            <Input
+              testID="settings-search"
+              style={{ height: 44 }}
+              accessibilityLabel={t("desk.search")}
+              placeholder={t("desk.search")}
+              value={query()}
+              onChange={({ value }) => query.set(value)}
+            />
+          </View>
+          <If when={!!query()}>
+            <IconButton
+              testID="settings-clear"
+              accessibilityLabel={t("work.reset")}
+              icon="x"
+              iconSize={16}
+              size={s.touch() ? 44 : 32}
+              onPress={() => query.set("")}
+            />
+          </If>
+        </View>
         <If when={!matches().length}>
-          <Note s={s} text={t("work.noMatch")} />
+          <Note s={s} text={t("finder.noSetting")} />
         </If>
       </View>
     );
@@ -100,12 +101,16 @@ export function Settings({ s }: { s: State }) {
   function choose(key: string) {
     if (s.dataBusy()) return;
     Keyboard.dismiss();
-    query.set("");
-    if (key === "aiTab") s.aiSetup.set(true);
-    else {
+    const field = settingsTarget(key, query());
+    const select = () => {
+      if (key !== current()) positions.clear();
+      if (key === "aiTab" && current() !== key) lastGroup = group();
+      target.set(field);
       group.set(key);
-      scroll?.scrollTo({ y: 0, animated: false });
-    }
+      scroll?.scrollTo({ y: Math.max(0, (positions.get(field) || 0) - 6), animated: false });
+    };
+    if (key === current()) select();
+    else s.leaveSettings(select);
   }
   function sectionLink({ key, icon }: (typeof sections)[number]) {
     const ai = key === "aiTab";
@@ -131,14 +136,11 @@ export function Settings({ s }: { s: State }) {
         >
           {t(ai ? "aiSettings.title" : "settings." + key)}
         </Text>
-        <If when={ai}>
-          <Icon name="chevron-right" color={c().muted} size={15} />
-        </If>
       </Button>
     );
   }
   function mobileGroups() {
-    const ai = s.go.aiSettings();
+    const ai = aiSummary;
     function summary(key: string) {
       if (key === "dataTab") return t("desk.data");
       if (key === "aboutTab") return version ? "Hopper · " + version : "Hopper";
@@ -155,7 +157,7 @@ export function Settings({ s }: { s: State }) {
       if (key === "interaction")
         return t("inbox." + s.density()) + (s.reduced() ? " · " + t("settings.reduced") : "");
       if (key === "captureTab") return s.shortcut() === "ready" ? "Ctrl + Alt + H" : t("settings.manual");
-      return ai.enabled ? ai.model || t("ai.model") : t("studio.off");
+      return ai().enabled ? ai().model || t("ai.model") : t("studio.off");
     }
     function entry({ key, icon }: (typeof sections)[number]) {
       const ai = key === "aiTab";
@@ -238,7 +240,11 @@ export function Settings({ s }: { s: State }) {
     options: { value: string; label: string; testID: string }[],
   ) {
     return (
-      <View class="gap-2" style={rowStyle()}>
+      <View
+        class="gap-2"
+        onLayout={({ bounds }) => locate(field, bounds.origin.y)}
+        style={{ ...rowStyle(), backgroundColor: highlight(field) }}
+      >
         <Text style={{ color: c().text, fontSize: 14, fontWeight: 600 }}>{label}</Text>
         <If when={!s.phone()}>
           <View class="flex-1" />
@@ -263,7 +269,11 @@ export function Settings({ s }: { s: State }) {
           { value: "default", label: t("settings.teal"), testID: "theme-teal" },
           { value: "indigo", label: t("settings.indigo"), testID: "theme-indigo" },
         ])}
-        <View class="gap-2" style={rowStyle()}>
+        <View
+          class="gap-2"
+          onLayout={({ bounds }) => locate("logo", bounds.origin.y)}
+          style={{ ...rowStyle(), backgroundColor: highlight("logo") }}
+        >
           <Text style={{ color: c().text, fontSize: 14, fontWeight: 600 }}>{t("settings.logo")}</Text>
           <If when={!s.phone()}>
             <View class="flex-1" />
@@ -290,7 +300,11 @@ export function Settings({ s }: { s: State }) {
     const modifier = () => t(platform.os === "macos" ? "settings.command" : "settings.modifier");
     return (
       <View testID="interaction-options">
-        <View class="gap-2" style={rowStyle()}>
+        <View
+          class="gap-2"
+          onLayout={({ bounds }) => locate("density", bounds.origin.y)}
+          style={{ ...rowStyle(), backgroundColor: highlight("density") }}
+        >
           <Text style={{ color: c().text, fontSize: 14, fontWeight: 600 }}>{t("inbox.density")}</Text>
           <If when={!s.phone()}>
             <View class="flex-1" />
@@ -310,7 +324,11 @@ export function Settings({ s }: { s: State }) {
             />
           </View>
         </View>
-        <View class="flex-row items-center gap-3 py-4">
+        <View
+          class="flex-row items-center gap-3 py-4"
+          style={{ backgroundColor: highlight("reduced") }}
+          onLayout={({ bounds }) => locate("reduced", bounds.origin.y)}
+        >
           <View class="flex-1 gap-1">
             <Text style={{ color: c().text, fontSize: 14, fontWeight: 600 }}>{t("settings.reduced")}</Text>
             <Note s={s} text={t(reduceMotion() ? "settings.systemMotion" : "settings.motionHint")} />
@@ -324,13 +342,18 @@ export function Settings({ s }: { s: State }) {
           />
         </View>
         <If when={!s.phone()}>
-          <View class="gap-3 pt-4" style={{ borderTopWidth: 1, borderColor: c().line }}>
+          <View
+            class="gap-3 pt-4"
+            onLayout={({ bounds }) => locate("shortcuts", bounds.origin.y)}
+            style={{ backgroundColor: highlight("shortcuts"), borderTopWidth: 1, borderColor: c().line }}
+          >
             <Text style={{ color: c().text, fontWeight: 600, fontSize: 14 }}>{t("settings.shortcuts")}</Text>
             {[
               ["editor.new", "N"],
               ["nav.settings", ","],
               ["nav.toggleSidebar", "B"],
               ["work.find", "F"],
+              ["finder.title", "K"],
               ["common.save", "Enter"],
             ].map(([label, key]) => (
               <View class="flex-row items-center gap-2">
@@ -380,16 +403,18 @@ export function Settings({ s }: { s: State }) {
     );
   }
   function overview() {
-    const ai = s.go.aiSettings();
+    const ai = aiSummary;
     return (
       <View class="flex-1">
         <If when={s.phone()} else={<PanelHeader s={s} title={t("nav.settings")} onClose={close} />}>
-          <PageHeader
-            s={s}
-            title={t(group() ? "settings." + group() : "nav.settings")}
-            backID={group() ? "settings-back" : "close-settings"}
-            back={s.backSettings}
-          />
+          <If when={current() !== "aiTab"}>
+            <PageHeader
+              s={s}
+              title={t(group() ? "settings." + group() : "nav.settings")}
+              backID={group() ? "settings-back" : "close-settings"}
+              back={s.backSettings}
+            />
+          </If>
           <If when={s.notice()}>
             <Note s={s} text={t(s.notice())} />
           </If>
@@ -407,61 +432,62 @@ export function Settings({ s }: { s: State }) {
                 </Each>
               </Scroll>
               <Text class="px-3 pb-2" style={{ fontSize: 12, numberOfLines: 1, color: c().muted }}>
-                {t("settings.aiTab") + " · " + (ai.enabled ? ai.model || t("ai.model") : t("studio.off"))}
+                {t("settings.aiTab") + " · " + (ai().enabled ? ai().model || t("ai.model") : t("studio.off"))}
               </Text>
             </View>
           </If>
           <If when={!s.phone() || !!group()} else={mobileGroups()}>
-            <Scroll
-              class="flex-1"
-              keyboardShouldPersistTaps="handled"
-              ref={(node) => {
-                scroll = node;
-              }}
+            <If
+              when={current() !== "aiTab"}
+              else={<AISettings s={s} close={finishAI} embedded targetField={target()} />}
             >
-              <View
-                class="self-center"
-                style={{
-                  opacity,
-                  width: "100%",
-                  maxWidth: 640,
-                  paddingHorizontal: s.phone() ? 16 : 26,
-                  paddingTop: s.phone() ? 4 : 14,
-                  paddingBottom: 20,
+              <Scroll
+                class="flex-1"
+                keyboardShouldPersistTaps="handled"
+                ref={(node) => {
+                  scroll = node;
                 }}
               >
-                <If when={!s.phone() && !!s.notice()}>
-                  <Note s={s} text={t(s.notice())} />
-                </If>
-                <If when={s.data().preferenceError}>
-                  <Note s={s} text={t("settings.error")} />
-                </If>
-                <If when={current() === "appearance"}>{display()}</If>
-                <If when={current() === "interaction"}>{interaction()}</If>
-                <If when={current() === "captureTab"}>{capture()}</If>
-                <If when={current() === "dataTab"}>
-                  <Backup s={s} />
-                </If>
-                <If when={current() === "aboutTab"}>
-                  <View class="items-center gap-3 py-6">
-                    <Icon name={s.logo()} size={64} />
-                    <Text style={{ fontSize: 22, fontWeight: 700, color: c().text }}>Hopper</Text>
-                    <If when={!!version}>
-                      <Note s={s} text={t("desk.version") + " " + version} />
-                    </If>
-                    <Note s={s} text={t("desk.about")} />
-                  </View>
-                </If>
-              </View>
-            </Scroll>
+                <View
+                  class="self-center"
+                  style={{
+                    opacity,
+                    width: "100%",
+                    maxWidth: 640,
+                    paddingHorizontal: s.phone() ? 16 : 26,
+                    paddingTop: s.phone() ? 4 : 14,
+                    paddingBottom: 20,
+                  }}
+                >
+                  <If when={!s.phone() && !!s.notice()}>
+                    <Note s={s} text={t(s.notice())} />
+                  </If>
+                  <If when={s.data().preferenceError}>
+                    <Note s={s} text={t("settings.error")} />
+                  </If>
+                  <If when={current() === "appearance"}>{display()}</If>
+                  <If when={current() === "interaction"}>{interaction()}</If>
+                  <If when={current() === "captureTab"}>{capture()}</If>
+                  <If when={current() === "dataTab"}>
+                    <Backup s={s} targetField={target()} locate={locate} />
+                  </If>
+                  <If when={current() === "aboutTab"}>
+                    <View class="items-center gap-3 py-6">
+                      <Icon name={s.logo()} size={64} />
+                      <Text style={{ fontSize: 22, fontWeight: 700, color: c().text }}>Hopper</Text>
+                      <If when={!!version}>
+                        <Note s={s} text={t("desk.version") + " " + version} />
+                      </If>
+                      <Note s={s} text={t("desk.about")} />
+                    </View>
+                  </If>
+                </View>
+              </Scroll>
+            </If>
           </If>
         </View>
       </View>
     );
   }
-  return (
-    <If when={s.aiSetup()} else={overview()}>
-      <AISettings s={s} close={s.backSettings} />
-    </If>
-  );
+  return overview();
 }

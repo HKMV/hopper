@@ -1,4 +1,5 @@
 import { Finder } from "./features/Finder";
+import { watchBackups } from "./features/Backup";
 import { Directory } from "./features/Directory";
 import { effect, signal, mount, platform, safeAreaInsets, Text, View } from "nsgo";
 import { PageDialog } from "./shared/PageDialog";
@@ -30,6 +31,7 @@ function Content(props: { go: Workspace }) {
   const s = createState(props.go),
     c = s.colors,
     inset = safeAreaInsets();
+  watchBackups(s);
   const popup = () => s.page() !== "home" && !s.data().failed;
   const settings = () => s.page() === "settings";
   // Changing navigation shells remounts Home. Keep the owner of an open
@@ -105,8 +107,8 @@ function Content(props: { go: Workspace }) {
                     ? "directory.projects"
                     : "directory.people",
               )}
-              width={settings() && !s.aiSetup() ? 816 : 684}
-              height={settings() ? (s.aiSetup() ? 730 : 646) : 620}
+              width={settings() ? 816 : 684}
+              height={settings() ? 646 : 620}
               instant={s.instantSettings()}
               close={() => (settings() ? s.backSettings() : s.closeDirectory.request?.())}
             >

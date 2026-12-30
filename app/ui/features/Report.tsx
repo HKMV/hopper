@@ -267,8 +267,8 @@ export function Report({ s }: { s: State }) {
             text={t("studio.configureAI")}
             variant="tinted"
             onPress={() => {
-              s.page.set("settings");
-              s.aiSetup.set(true);
+              s.settingsGroup.set("aiTab");
+              s.openSettings();
             }}
           />
         </If>

@@ -1,6 +1,7 @@
 import { ActionFooter, touchAction } from "../shared/ActionFooter";
 import { PageHeader } from "../shared/PageHeader";
-import { cleanup, computed, keymap, Scroll, signal, Text, View } from "nsgo";
+import { DiscardChanges } from "./DiscardChanges";
+import { cleanup, computed, keymap, effect, type YNode, Scroll, signal, Text, View } from "nsgo";
 import { BackHandler } from "nsgo/mobile";
 import { Button, Checkbox, Input, Radio, Switch } from "nsgo/ui";
 import { t } from "nsgo/i18n";
@@ -8,7 +9,19 @@ import { type State } from "../state";
 import { PanelHeader } from "../shared/PanelHeader";
 import { Note } from "../shared/Typography";
 
-export function AISettings({ s, close }: { s: State; close: () => void }) {
+export function AISettings(p: { s: State; close: () => void; embedded?: boolean; targetField?: string }) {
+  const { s, close } = p;
+  let body: YNode | undefined;
+  const positions = new Map<string, number>();
+  function locate(field: string, y: number) {
+    positions.set(field, y);
+    if (p.targetField === field) body?.scrollTo({ y, animated: false });
+  }
+  effect(() => {
+    if (p.embedded) body?.scrollTo({ y: positions.get(p.targetField || "") || 0, animated: false });
+  });
+  const highlight = (key: string) => (p.targetField === key ? s.colors().tint : "transparent");
+
   const c = s.colors;
   const saved = s.go.aiSettings();
   const enabled = signal(!!saved.enabled);
@@ -38,16 +51,36 @@ export function AISettings({ s, close }: { s: State; close: () => void }) {
   function cancel() {
     if (pending() !== "save") close();
   }
-  keymap.bind("escape", cancel);
-  cleanup(
-    BackHandler.onBackPress(
-      () => {
-        cancel();
-        return true;
-      },
-      { ignoreEscape: true },
-    ),
-  );
+  const leaving = signal<(() => void) | null>(null);
+  if (p.embedded) {
+    const initial = JSON.stringify([enabled(), endpoint(), model(), models()]);
+    s.settingsGuard.leave = (next) => {
+      if (pending() === "save") return;
+      if (
+        key() ||
+        manual() ||
+        selection().length ||
+        cleared() ||
+        initial !== JSON.stringify([enabled(), endpoint(), model(), models()])
+      )
+        leaving.set(next);
+      else next();
+    };
+    cleanup(() => {
+      s.settingsGuard.leave = undefined;
+    });
+  } else {
+    keymap.bind("escape", cancel);
+    cleanup(
+      BackHandler.onBackPress(
+        () => {
+          cancel();
+          return true;
+        },
+        { ignoreEscape: true },
+      ),
+    );
+  }
   cleanup(() => {
     alive = false;
     if (fetching()) s.go.cancelAI();
@@ -103,6 +136,7 @@ export function AISettings({ s, close }: { s: State; close: () => void }) {
       return;
     }
     pending.set("save");
+    if (p.embedded) s.dataBusy.set(true);
     try {
       const failure = await s.go.saveAI({
         enabled: enabled(),
@@ -118,6 +152,7 @@ export function AISettings({ s, close }: { s: State; close: () => void }) {
     } catch {
       if (alive) error.set("settings.error");
     } finally {
+      if (p.embedded) s.dataBusy.set(false);
       if (alive) pending.set("");
     }
   }
@@ -126,12 +161,19 @@ export function AISettings({ s, close }: { s: State; close: () => void }) {
   );
   return (
     <View class="flex-1">
-      <If when={s.phone()} else={<PanelHeader s={s} title={t("aiSettings.title")} onClose={cancel} />}>
+      <If
+        when={s.phone()}
+        else={
+          <If when={!p.embedded}>
+            <PanelHeader s={s} title={t("aiSettings.title")} onClose={cancel} />
+          </If>
+        }
+      >
         <PageHeader
           s={s}
           title={t("aiSettings.title")}
           backID="ai-back"
-          back={cancel}
+          back={p.embedded ? s.backSettings : cancel}
           busy={pending() === "save"}
           action={{
             id: "ai-save",
@@ -142,7 +184,14 @@ export function AISettings({ s, close }: { s: State; close: () => void }) {
           }}
         />
       </If>
-      <Scroll testID="ai-settings-body" class="flex-1">
+      <Scroll
+        testID="ai-settings-body"
+        class="flex-1"
+        keyboardShouldPersistTaps="handled"
+        ref={(node) => {
+          body = node;
+        }}
+      >
         <View class="gap-4" style={{ padding: s.phone() ? 16 : 22 }}>
           <View class="gap-1 rounded-xl p-3" style={{ backgroundColor: enabled() ? c().tint : c().canvas }}>
             <View class="flex-row items-center gap-2">
@@ -157,7 +206,11 @@ export function AISettings({ s, close }: { s: State; close: () => void }) {
             </View>
             <Note s={s} text={t("aiSettings.privacy")} />
           </View>
-          <View class="gap-2">
+          <View
+            class="gap-2"
+            onLayout={({ bounds }) => locate("endpoint", bounds.origin.y)}
+            style={{ backgroundColor: highlight("endpoint") }}
+          >
             {label("endpoint")}
             <Input
               testID="ai-endpoint"
@@ -174,7 +227,11 @@ export function AISettings({ s, close }: { s: State; close: () => void }) {
               }}
             />
           </View>
-          <View class="gap-2">
+          <View
+            class="gap-2"
+            onLayout={({ bounds }) => locate("key", bounds.origin.y)}
+            style={{ backgroundColor: highlight("key") }}
+          >
             <View class="flex-row items-center gap-2">
               <View class="flex-1">{label("key")}</View>
               <If when={hasKey() || !!key()}>
@@ -219,7 +276,16 @@ export function AISettings({ s, close }: { s: State; close: () => void }) {
               )}
             />
           </View>
-          <View class="gap-2" style={{ borderTopWidth: 1, borderColor: c().line, paddingTop: 14 }}>
+          <View
+            class="gap-2"
+            onLayout={({ bounds }) => locate("models", bounds.origin.y)}
+            style={{
+              backgroundColor: highlight("models"),
+              borderTopWidth: 1,
+              borderColor: c().line,
+              paddingTop: 14,
+            }}
+          >
             <View class="flex-row flex-wrap items-center gap-2">
               <View class="flex-1">{label("models")}</View>
               <If
@@ -354,6 +420,17 @@ export function AISettings({ s, close }: { s: State; close: () => void }) {
           </View>
         </View>
       </Scroll>
+      <If when={!!leaving()}>
+        <DiscardChanges
+          s={s}
+          keep={() => leaving.set(null)}
+          discard={() => {
+            const next = leaving();
+            leaving.set(null);
+            next?.();
+          }}
+        />
+      </If>
       <If when={!!error()}>
         <Text
           class="px-4 py-2"

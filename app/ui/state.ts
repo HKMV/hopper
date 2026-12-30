@@ -48,6 +48,7 @@ export function createState(go: Workspace) {
   const settingsQuery = signal("");
   const directoryQuery = signal("");
   const finder = signal(false);
+  const settingsGuard: { leave?: (next: () => void) => void } = {};
   const settingsGroup = signal("");
   const closeDirectory = { request: undefined as (() => void) | undefined };
   const instantSettings = signal(false);
@@ -356,13 +357,17 @@ export function createState(go: Workspace) {
       page.set("settings");
     });
   }
+  function leaveSettings(next: () => void) {
+    if (dataBusy()) return;
+    if (settingsGuard.leave) settingsGuard.leave(next);
+    else next();
+  }
   function backSettings() {
     if (dataBusy()) return;
-    if (aiSetup()) {
-      aiSetup.set(false);
-      if (phone()) settingsGroup.set("");
-    } else if (phone() && settingsGroup()) settingsGroup.set("");
-    else navigate(tab());
+    leaveSettings(() => {
+      if (phone() && settingsGroup()) settingsGroup.set("");
+      else navigate(tab());
+    });
   }
   function navigate(index: number) {
     if (dataBusy()) return;
@@ -425,8 +430,7 @@ export function createState(go: Workspace) {
     if (!request.active) return;
     untracked(() =>
       batch(() => {
-        const editing =
-          dataBusy() || panelOpen() || assigning() || ["edit", "project", "person"].includes(page());
+        const editing = dataBusy() || panelOpen() || assigning() || page() !== "home";
         if (editing || data().failed) go.editing(editing);
         else edit(0, { text: request.text || "", source: request.source || "" });
       }),
@@ -464,6 +468,8 @@ export function createState(go: Workspace) {
     settingsQuery,
     finder,
     findEverywhere,
+    settingsGuard,
+    leaveSettings,
     collected,
     feedback,
     toasts,

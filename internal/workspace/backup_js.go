@@ -15,6 +15,7 @@ const archivePrefix = "hopper.backup.v1."
 type localBackups struct{ store core.Storage }
 
 func newLocalBackups(cx *core.Scope) localBackups { return localBackups{cx.Storage()} }
+func (l localBackups) metadata() backupMetadata   { return l.store }
 func (localBackups) location() string             { return "IndexedDB" }
 func (l localBackups) list() ([]string, string) {
 	var names []string

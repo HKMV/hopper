@@ -157,7 +157,10 @@ func checkBackupSettings(t *testing.T, width int) {
 		a.WaitUntil(2*time.Second, func() bool { return !a.Exists("id:settings-appearance") && a.Exists("id:settings-dataTab") })
 		press("settings-dataTab")
 		wait("backup-settings")
+		wait("backup-endpoint")
 		a.Settle()
+		a.ScrollIntoView("id:backup-local")
+		press("backup-local")
 	}
 	closeSettings := func() {
 		t.Helper()

@@ -95,8 +95,8 @@ func checkReportAI(t *testing.T, width int) {
 	a.ScrollIntoView("id:ai-model-id")
 	a.Type("id:ai-model-id", "alpha")
 	a.Press("id:ai-save")
-	// Both desktop headers expose close-settings. Only the overview has
-	// open-ai, and it returns once the asynchronous save has succeeded.
+	// The desktop settings sidebar remains mounted throughout the save.
+	a.WaitUntil(3*time.Second, func() bool { return !a.Exists("id:ai-save") })
 	wait("open-ai")
 	a.Press("id:close-settings")
 	a.WaitUntil(3*time.Second, func() bool { return !a.Exists("id:settings-dialog") })
