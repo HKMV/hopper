@@ -28,7 +28,7 @@ import type { State } from "../state";
 const formats = ["details", "brief", "combined"] as const;
 type Format = (typeof formats)[number];
 type Drafts = Partial<Record<Format, Draft>> & { preferred?: Format };
-type Draft = { source: string; text: string };
+type Draft = { source: string; text: string; snapshot?: string };
 // Serialize edits across unmounts (tab change or switching to the compact shell).
 // Keep a failed write in memory so reopening the report can recover it and retry.
 const pending = new Map<string, Drafts>();
@@ -49,6 +49,8 @@ export function ReportPreview(p: {
   s: State;
   header: () => string;
   details: () => string;
+  raw: () => string;
+  snapshot: () => string;
   brief: () => string;
   group: () => string;
   changeGroup: (group: string) => void;
@@ -93,9 +95,71 @@ export function ReportPreview(p: {
   );
   clearCopiedLabel(rawCopied, () => rawCopied.set(false));
   const text = computed(() => draft()?.text ?? source());
-  const stale = () => !!draft() && draft()?.source !== source();
+  // A draft keeps its original tasks through subsequent edits. Legacy drafts
+  // have no snapshot, so they must be reviewed before creating a workbook.
+  const snapshot = computed(() => (draft() ? draft()?.snapshot || "" : p.snapshot()));
+  const stale = computed(() => !!draft() && (draft()?.source !== source() || snapshot() !== p.snapshot()));
+  const delta = computed(() =>
+    s.go.reportChanges(
+      snapshot(),
+      p.snapshot(),
+      comparing() ? draft()?.source || "" : "",
+      comparing() ? text() : "",
+      comparing() ? source() : "",
+    ),
+  );
+  const deltaText = () =>
+    delta().known
+      ? t("reportSafe.delta", {
+          added: delta().added,
+          removed: delta().removed,
+          updated: delta().updated,
+          days: delta().days,
+        })
+      : t("reportSafe.legacy");
+  const missingSummary = () => format() !== "details" && !p.brief();
+  function updateDraft(value: string) {
+    if (missingSummary()) return;
+    save({ text: value, source: source(), snapshot: p.snapshot() });
+    comparing.set(false);
+  }
+  type Approval = { kind: "copy" | "export" | "approve"; run: () => void };
+  const approval = signal<Approval | null>(null);
+  function request(kind: Approval["kind"], run: () => void) {
+    if (!stale()) return run();
+    const scope = key(),
+      current = source(),
+      saved = draft(),
+      tasks = p.snapshot();
+    approval.set({
+      kind,
+      run: () => {
+        approval.set(null);
+        if (key() === scope && source() === current && saved === draft() && tasks === p.snapshot()) run();
+      },
+    });
+  }
+  function approvalDialog() {
+    const kind = () => approval()?.kind || "copy";
+    return (
+      <If when={!!approval()}>
+        <ConfirmDialog
+          s={s}
+          id="report-stale-dialog"
+          title={t(kind() === "approve" ? "reportSafe.approve" : "reportSafe.stale")}
+          description={deltaText() + "\n" + t("reportSafe." + kind() + "Hint")}
+          cancelID="report-stale-cancel"
+          cancel={() => approval.set(null)}
+          confirmID="report-stale-accept"
+          confirmText={t(kind() === "approve" ? "reportSafe.approveAction" : "reportSafe." + kind())}
+          confirm={() => approval()?.run()}
+        />
+      </If>
+    );
+  }
   let sequence = 0;
   function close() {
+    approval.set(null);
     open.set(false);
     editing.set(false);
     confirming.set(false);
@@ -127,7 +191,12 @@ export function ReportPreview(p: {
           if (!saved || !formats.some((format) => saved[format])) throw new Error();
           for (const format of formats) {
             const entry = saved[format];
-            if (entry !== undefined && (typeof entry?.source !== "string" || typeof entry.text !== "string"))
+            if (
+              entry !== undefined &&
+              (typeof entry?.source !== "string" ||
+                typeof entry.text !== "string" ||
+                (entry.snapshot !== undefined && typeof entry.snapshot !== "string"))
+            )
               throw new Error();
           }
           drafts.set(saved);
@@ -189,7 +258,7 @@ export function ReportPreview(p: {
     );
   }
   async function copy(raw = false) {
-    const value = raw ? s.data().report || "" : text();
+    const value = raw ? p.raw() : text();
     const id = key();
     try {
       await Clipboard.writeText(value);
@@ -216,7 +285,7 @@ export function ReportPreview(p: {
     if (state() === "failed") return "uxedit.localError";
     if (state() === "unreadable") return "uxedit.unavailable";
     if (feedback() === "report.copyError") return feedback();
-    if (stale()) return "reportPreview.changed";
+    if (stale()) return "reportSafe.changed";
     if (state() === "saving") return "reportPreview.saving";
     return draft() ? "reportPreview.saved" : "reportPreview.hint";
   };
@@ -232,79 +301,89 @@ export function ReportPreview(p: {
       }
     >
       <View class="gap-2">
-        <View class={s.phone() ? "gap-2" : "flex-row flex-wrap gap-3 items-center"}>
-          <View class="flex-row items-center gap-2">
-            <Select
-              testID="report-group"
-              style={{ width: s.phone() ? 146 : 172, minHeight: 44 }}
-              accessibilityLabel={t("reportNext.group")}
-              value={p.group()}
-              options={["owner", "project", "module"].map((value) => ({
-                value,
-                label: t("reportNext." + value),
-              }))}
-              onChange={({ value }) => p.changeGroup(value)}
-            />
-            <Text style={{ fontSize: 13, color: c().muted }}>{t("reportPreview." + format())}</Text>
-          </View>
-          <If when={!!s.data().count || hasDraft() || state() === "failed" || state() === "unreadable"}>
-            <View style={s.phone() ? {} : { flexGrow: 1 }}>
-              <ActionFooter
-                s={s}
-                inline
-                equal
-                secondary={{
-                  id: "report-preview",
-                  text: t(hasDraft() ? "reportPreview.resume" : "reportPreview.open"),
-                  disabled: state() === "loading",
-                  press: show,
-                }}
-                primary={{
-                  id: "report-copy-final",
-                  text: t(feedback() === "studio.copied" ? feedback() : "reportPreview.copy"),
-                  disabled: state() === "loading" || state() === "unreadable" || !text().trim(),
-                  press: () => copy(),
-                }}
+        <View testID="report-actions" class="gap-2">
+          <View class={s.phone() ? "gap-2" : "flex-row flex-wrap gap-3 items-center"}>
+            <View class="flex-row items-center gap-2">
+              <Select
+                testID="report-group"
+                style={{ width: s.phone() ? 146 : 172, minHeight: 44 }}
+                accessibilityLabel={t("reportNext.group")}
+                value={p.group()}
+                options={["owner", "project", "module"].map((value) => ({
+                  value,
+                  label: t("reportNext." + value),
+                }))}
+                onChange={({ value }) => p.changeGroup(value)}
               />
+              <Text style={{ fontSize: 13, color: c().muted }}>{t("reportPreview." + format())}</Text>
             </View>
-          </If>
-        </View>
-        <If
-          when={
-            stale() || state() === "unreadable" || state() === "failed" || feedback() === "report.copyError"
-          }
-        >
-          <Text style={{ fontSize: 13, color: c().warn }}>{t(status())}</Text>
-        </If>
-        <If when={!!s.data().count || hasDraft()}>
-          <View class="flex-row flex-wrap items-center gap-2">
-            <Button
-              testID="report-tools"
-              variant="secondary"
-              style={{ minHeight: 44 }}
-              text={t(tools() ? "reportNext.hide" : "reportNext.tools")}
-              onPress={() => tools.set(!tools())}
-            />
-            <If when={s.data().count}>
-              <Button
-                testID="copy"
-                variant="outline"
-                style={{ minHeight: 44 }}
-                text={t(rawCopied() ? "studio.copied" : "reportNext.raw")}
-                onPress={() => copy(true)}
-              />
+            <If when={!!s.data().count || hasDraft() || state() === "failed" || state() === "unreadable"}>
+              <View style={s.phone() ? {} : { flexGrow: 1 }}>
+                <ActionFooter
+                  s={s}
+                  inline
+                  equal
+                  secondary={{
+                    id: "report-preview",
+                    text: t(hasDraft() ? "reportPreview.resume" : "reportPreview.open"),
+                    disabled: state() === "loading",
+                    press: show,
+                  }}
+                  primary={{
+                    id: "report-copy-final",
+                    text: t(feedback() === "studio.copied" ? feedback() : "reportPreview.copy"),
+                    disabled: state() === "loading" || state() === "unreadable" || !text().trim(),
+                    press: () => request("copy", () => copy()),
+                  }}
+                />
+              </View>
             </If>
           </View>
-          <If when={tools()}>
-            <ReportExport
-              s={s}
-              text={text}
-              group={p.group}
-              disabled={state() === "loading" || state() === "unreadable"}
-            />
+          <If
+            when={
+              stale() || state() === "unreadable" || state() === "failed" || feedback() === "report.copyError"
+            }
+          >
+            <Text style={{ fontSize: 13, color: c().warn }}>{t(status())}</Text>
+            <If when={stale()}>
+              <Text testID="report-change-summary" style={{ fontSize: 13, lineHeight: 18, color: c().text }}>
+                {deltaText()}
+              </Text>
+            </If>
           </If>
-        </If>
+          <If when={!!s.data().count || hasDraft()}>
+            <View class="flex-row flex-wrap items-center gap-2">
+              <Button
+                testID="report-tools"
+                variant="secondary"
+                style={{ minHeight: 44 }}
+                text={t(tools() ? "reportNext.hide" : "reportNext.tools")}
+                onPress={() => tools.set(!tools())}
+              />
+              <If when={s.data().count}>
+                <Button
+                  testID="copy"
+                  variant="outline"
+                  style={{ minHeight: 44 }}
+                  text={t(rawCopied() ? "studio.copied" : "reportNext.raw")}
+                  onPress={() => copy(true)}
+                />
+              </If>
+            </View>
+            <If when={tools()}>
+              <ReportExport
+                s={s}
+                text={text}
+                group={p.group}
+                snapshot={snapshot}
+                request={(write) => request("export", write)}
+                disabled={state() === "loading" || state() === "unreadable"}
+              />
+            </If>
+          </If>
+        </View>
       </View>
+      <If when={!open()}>{approvalDialog()}</If>
       <If when={open()}>
         <PageDialog
           s={s}
@@ -406,6 +485,46 @@ export function ReportPreview(p: {
                     >
                       <Scroll class="flex-1">
                         <View class="p-4 gap-2">
+                          <Text
+                            testID="report-delta"
+                            style={{ fontSize: 14, lineHeight: 21, color: c().text }}
+                          >
+                            {deltaText()}
+                          </Text>
+                          <If
+                            when={missingSummary()}
+                            else={
+                              <If
+                                when={delta().canMerge}
+                                else={
+                                  <View class="gap-2">
+                                    <Text style={{ fontSize: 13, lineHeight: 19, color: c().warn }}>
+                                      {t("reportSafe.conflict")}
+                                    </Text>
+                                    <Button
+                                      testID="report-approve"
+                                      style={{ minHeight: 44 }}
+                                      variant="outline"
+                                      text={t("reportSafe.approve")}
+                                      onPress={() => request("approve", () => updateDraft(text()))}
+                                    />
+                                  </View>
+                                }
+                              >
+                                <Button
+                                  testID="report-merge"
+                                  style={{ minHeight: 44 }}
+                                  variant="tinted"
+                                  text={t("reportSafe.merge")}
+                                  onPress={() => updateDraft(delta().merged || "")}
+                                />
+                              </If>
+                            }
+                          >
+                            <Text style={{ fontSize: 13, lineHeight: 19, color: c().warn }}>
+                              {t("reportSafe.summary")}
+                            </Text>
+                          </If>
                           <Each
                             of={(s.go.compareDesign(draft()?.source || "", source()) || []).filter(
                               (line) => line.kind !== "same",
@@ -441,7 +560,9 @@ export function ReportPreview(p: {
                     placeholder={t("reportPreview.empty")}
                     value={text()}
                     style={{ flexGrow: 1, flexBasis: 0 }}
-                    onChange={({ value }) => save({ text: value, source: draft()?.source ?? source() })}
+                    onChange={({ value }) =>
+                      save({ text: value, source: draft()?.source ?? source(), snapshot: snapshot() })
+                    }
                   />
                 </View>
               </If>
@@ -503,11 +624,12 @@ export function ReportPreview(p: {
                     id: "report-preview-copy",
                     text: t(feedback() === "studio.copied" ? feedback() : "reportPreview.copy"),
                     disabled: !text().trim(),
-                    press: () => copy(),
+                    press: () => request("copy", () => copy()),
                   }}
                 />
               </View>
             </View>
+            {approvalDialog()}
             <If when={confirming()}>
               <ConfirmDialog
                 s={s}

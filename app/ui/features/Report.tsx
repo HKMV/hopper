@@ -181,6 +181,8 @@ export function Report({ s }: { s: State }) {
         s={s}
         header={header}
         details={detailText}
+        snapshot={() => grouped().snapshot || ""}
+        raw={() => grouped().text || ""}
         brief={briefText}
         group={group}
         changeGroup={changeGroup}

@@ -47,6 +47,7 @@ export function Editor({ s }: { s: State }) {
   let original = s.go.edit(localID >= 0 ? 0 : s.selected());
   const draft = signal<RequestDraft>({
     ...original,
+    ...s.planDraft(),
     ...s.capture(),
     ...(s.composing() ? { text: s.quickText().trim() } : {}),
   });
@@ -440,10 +441,11 @@ export function Editor({ s }: { s: State }) {
         s.capture.set(null);
         s.selected.set(0);
         original = s.go.edit(0);
-        initial = JSON.stringify(original);
+        const preset = { ...original, ...s.planDraft() };
+        initial = JSON.stringify(preset);
         studioSection.set("requirements");
         picks.set([]);
-        draft.set(original);
+        draft.set(preset);
         previous.set(null);
         detached.set(false);
         fieldError.set("");
@@ -454,11 +456,14 @@ export function Editor({ s }: { s: State }) {
         void reveal("text");
         return "";
       }
-      if (r.anchor) s.anchor.set(r.anchor);
-      s.lane.set(r.lane);
-      if (!draft().id && !r.anchor) s.anchor.set("");
-      if (!draft().id) s.span.set(0);
-      s.navigate(r.tab);
+      if (s.planDraft()) s.finishHandoff();
+      else {
+        if (r.anchor) s.anchor.set(r.anchor);
+        s.lane.set(r.lane);
+        if (!draft().id && !r.anchor) s.anchor.set("");
+        if (!draft().id) s.span.set(0);
+        s.navigate(r.tab);
+      }
       if (!draft().id && r.id) s.collected(r.id);
       else if (!cleanupFailed) s.feedback(t("compose.saved", { id: r.id }));
       if (cleanupFailed) s.notice.set("uxedit.leftover");

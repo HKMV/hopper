@@ -23,8 +23,18 @@ export function createState(go: Workspace) {
     span = signal(0),
     anchor = signal(""),
     lane = signal(0);
-  // AI settings use a separate dialog size. Retain the originating category
-  // across native dialog reconstruction until the user exits settings.
+  // Keep the board's selection and lane positions through a trip to the picker.
+  const board = {
+    day: signal(""),
+  };
+  function resetBoardPeriod() {
+    board.day.set("");
+  }
+  effect(() => {
+    span();
+    anchor();
+    untracked(resetBoardPeriod);
+  });
   const settingsGroup = signal("");
   const closeDirectory = { request: undefined as (() => void) | undefined };
   const instantSettings = signal(false);
@@ -151,6 +161,10 @@ export function createState(go: Workspace) {
   function restored() {
     batch(() => {
       toasts()?.dismissAll();
+      origin = undefined;
+      returnCell.set(null);
+      resetBoardPeriod();
+      planDraft.set(null);
       clearPool();
       prefs.set(go.preferences());
       apply(prefs());
@@ -162,11 +176,72 @@ export function createState(go: Workspace) {
       tab.set(0);
     });
   }
+  const planDraft = signal<{ owner: string; plan: string } | null>(null);
+  const returnCell = signal<{ owner: string; plan: string } | null>(null);
+  // The picker has independent filters and selection. Do not persist its transient state.
+  function snapshotPool() {
+    return {
+      tab: tab(),
+      anchor: anchor(),
+      span: span(),
+      lane: lane(),
+      search: search(),
+      selected: selected(),
+      scope: pool.scope(),
+      status: pool.status(),
+      source: pool.source(),
+      project: pool.project(),
+      order: pool.order(),
+      chosen: pool.chosen(),
+      folded: pool.folded(),
+      multi: pool.multi(),
+      scroll: pool.scroll,
+    };
+  }
+  let origin: ReturnType<typeof snapshotPool> | undefined;
   function startFor(owner: string, plan: string) {
+    if (origin || dataBusy()) return;
     batch(() => {
+      origin = snapshotPool();
       clearPool();
+      returnCell.set(null);
       pool.handoff.set({ owner, plan });
       navigate(0);
+    });
+  }
+  function finishHandoff(destination?: number) {
+    const old = origin;
+    if (!old) return;
+    origin = undefined;
+    batch(() => {
+      const next = destination ?? old.tab;
+      if (next === 2 && old.tab === 2) returnCell.set(pool.handoff());
+      pool.handoff.set(null);
+      planDraft.set(null);
+      tab.set(next);
+      span.set(old.span);
+      anchor.set(old.anchor);
+      lane.set(old.lane);
+      search.set(old.search);
+      selected.set(old.selected);
+      pool.scope.set(old.scope);
+      pool.project.set(old.project);
+      pool.source.set(old.source);
+      pool.status.set(old.status);
+      pool.order.set(old.order);
+      pool.folded.set(old.folded);
+      pool.chosen.set(old.chosen);
+      pool.multi.set(old.multi);
+      pool.scroll = old.scroll;
+      changeTab(next);
+    });
+  }
+  function newForPlan() {
+    const plan = pool.handoff();
+    if (!origin || !plan || assigning()) return;
+    batch(() => {
+      planDraft.set({ owner: plan.owner, plan: plan.plan });
+      edit(0, null, true);
     });
   }
   const leaveAssignment: { request?: (next: () => void) => void } = {};
@@ -253,6 +328,11 @@ export function createState(go: Workspace) {
     changeTab(index);
   }
   function changeTab(index: number) {
+    if (origin && index !== 0) {
+      finishHandoff(index);
+      return;
+    }
+    planDraft.set(null);
     if (index !== tab()) toasts()?.dismissAll();
     notice.set("");
     planning.set(false);
@@ -271,6 +351,10 @@ export function createState(go: Workspace) {
   });
   function edit(id: number, incoming: ReturnType<typeof capture> = null, keyboard = false) {
     if (dataBusy()) return;
+    if (!id && !incoming && origin && !planDraft() && !assigning() && !composing()) {
+      newForPlan();
+      return;
+    }
     if (leaveAssignment.request) {
       guarded(() => edit(id, incoming, keyboard));
       return;
@@ -316,7 +400,13 @@ export function createState(go: Workspace) {
   return {
     go,
     pool,
+    board,
     startFor,
+    picking: () => !!pool.handoff() && !!origin,
+    finishHandoff,
+    newForPlan,
+    returnCell,
+    planDraft,
     collected,
     feedback,
     toasts,

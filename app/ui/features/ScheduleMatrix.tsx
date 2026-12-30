@@ -1,5 +1,5 @@
 import { animateDisclosure } from "../shared/motion";
-import { computed, effect, signal, Text, View } from "nsgo";
+import { cleanup, computed, effect, signal, Text, View, untracked } from "nsgo";
 import { Button as Cell } from "nsgo/base";
 import { IconButton } from "nsgo/ui";
 import { t } from "nsgo/i18n";
@@ -33,6 +33,7 @@ export function ScheduleMatrix({ s }: { s: State }) {
       ...row,
       entries: cols().map((col) => ({
         col,
+        owner: row.name,
         load: row.loads![col.index],
         id: i + "-" + col.index,
         key: row.name + "/" + col.start,
@@ -46,11 +47,29 @@ export function ScheduleMatrix({ s }: { s: State }) {
           .find((item) => item.key === selected())
       : undefined,
   );
+  // Changing navigation shells remounts the whole page. Keep the active
+  // cell across that boundary, but never revive a dismissed selection.
+  const mountedCompact = untracked(() => s.phone());
+  cleanup(() => {
+    if (s.tab() !== 2 || s.phone() === mountedCompact || s.returnCell()) return;
+    const entry = active();
+    if (entry?.owner && entry.col.start) s.returnCell.set({ owner: entry.owner, plan: entry.col.start });
+  });
+  // Restore by person and period, not by the old row index. New tasks can
+  // change the data and the returned cell may be on another mobile page.
   effect(() => {
     s.anchor();
     s.span();
-    focusColumn.set(0);
-    selected.set("");
+    untracked(() => {
+      const resume = s.returnCell();
+      if (resume) s.returnCell.set(null);
+      const index =
+        resume && matrix().rows?.some((row) => row.name === resume.owner)
+          ? (matrix().columns?.findIndex((col) => col.start === resume.plan) ?? -1)
+          : -1;
+      focusColumn.set(Math.max(index, 0));
+      selected.set(resume && index >= 0 ? resume.owner + "/" + resume.plan : "");
+    });
   });
   function turn(delta: number) {
     const first = (page() + delta) * size();

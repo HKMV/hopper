@@ -33,7 +33,7 @@ func TestReportExports(t *testing.T) {
 		t.Fatal(modules)
 	}
 	dir := t.TempDir()
-	r := exportRequest{Span: 1, By: "project", Start: start, Extension: "md", Path: filepath.Join(dir, "final.md"), Text: "报告\n\nFinal & <reviewed>", Summary: "Summary", Details: "Details", Overview: "Overview", Final: "Final", TaskList: "Tasks", Week: "Week {n}", SummaryLabels: []string{"Project", "Count", "Hours", "Days"}, DetailLabels: []string{"#", "Task", "Hours", "Days", "Week", "Planned", "Notes"}}
+	r := exportRequest{Span: 1, By: "project", Start: start, Snapshot: owner.Snapshot, Extension: "md", Path: filepath.Join(dir, "final.md"), Text: "报告\n\nFinal & <reviewed>", Summary: "Summary", Details: "Details", Overview: "Overview", Final: "Final", TaskList: "Tasks", Week: "Week {n}", SummaryLabels: []string{"Project", "Count", "Hours", "Days"}, DetailLabels: []string{"#", "Task", "Hours", "Days", "Week", "Planned", "Notes"}}
 	if got := w.ExportReport(t.Context(), r); got.Error != "" {
 		t.Fatal(got)
 	}
@@ -45,6 +45,20 @@ func TestReportExports(t *testing.T) {
 		t.Fatal("overwrote a Markdown file with a workbook")
 	}
 	r.Path = filepath.Join(dir, "final.xlsx")
+	// Task changes after approval (including re-opening an item) cannot change
+	// the workbook source. In particular there is no live-data fallback.
+	w.database.data.Tasks = nil
+	snapshot := r.Snapshot
+	for _, bad := range []string{"", "null", "{}", strings.Replace(snapshot, "2026-11-01", "2026-12-01", 1)} {
+		r.Snapshot = bad
+		if got := w.ExportReport(t.Context(), r); got.Error == "" {
+			t.Fatal("accepted invalid snapshot", bad)
+		}
+		if _, err := os.Stat(r.Path); !os.IsNotExist(err) {
+			t.Fatal("invalid snapshot wrote file", err)
+		}
+	}
+	r.Snapshot = snapshot
 	if got := w.ExportReport(t.Context(), r); got.Error != "" {
 		t.Fatal(got)
 	}

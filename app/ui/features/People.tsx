@@ -1,4 +1,4 @@
-import { computed, signal, Text, View } from "nsgo";
+import { computed, signal, Text, View, untracked } from "nsgo";
 import { Button as Row } from "nsgo/base";
 import { Button, Meter, Select, Tabs } from "nsgo/ui";
 import { t } from "nsgo/i18n";
@@ -18,7 +18,7 @@ export function People({ s }: { s: State }) {
   const report = () => s.tab() === 3;
   const mode = viewPreference(s, "people", modes);
   const sort = viewPreference(s, "peopleOrder", orders);
-  const owner = signal("");
+  const owner = signal(untracked(() => s.returnCell()?.owner || ""));
   const overview = () => !report() && mode.current() === "overview";
   const groups = computed(() => {
     const list = s.data().groups || [];
@@ -85,6 +85,7 @@ export function People({ s }: { s: State }) {
               }))}
               onChange={({ value }) => {
                 owner.set("");
+                s.returnCell.set(null);
                 mode.select(value);
               }}
             />

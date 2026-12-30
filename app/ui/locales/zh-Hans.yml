@@ -771,3 +771,36 @@ reportNext:
   period: "周次"
   date: "计划日期"
   note: "备注"
+
+finder:
+  create: "新建并排期"
+
+capacityNext:
+  hide: "收起明细"
+  unestimated: "%{count} 项未估时，暂不计入负荷。"
+  unscheduled: "%{count} 项缺少负责人或日期，暂不计入每周负荷。"
+  after: "分派后负荷 · 按起始周统计"
+  booking: "已排 %{booked} + 本次 %{added} 天 · %{percent}%"
+  projected: "跨周分摊后占用 %{days} 天"
+  warning: "%{owner} 分派后超出 %{days} 天"
+  carryWarning: "%{owner} 跨周分摊后超出 %{days} 天"
+  multiple: "分派后有 %{count} 处周负荷超出容量，请核对。"
+  allWeeks: "查看所有周负荷"
+  options: "可用空档 · 点选替换负责人和日期"
+  anyway: "仍然分派"
+
+reportSafe:
+  changed: "来源已变更，打开草稿可对比并更新。"
+  delta: "新增 %{added} 项 · 移出 %{removed} 项 · 修改 %{updated} 项 · 工时变化 %{days} 人天"
+  legacy: "旧草稿没有保存任务快照。核对并更新草稿后才能导出 Excel。"
+  stale: "仍使用旧稿？"
+  copy: "复制旧稿"
+  copyHint: "当前任务或摘要已变化。继续将复制这份草稿，不会自动更新。"
+  export: "导出旧稿"
+  exportHint: "继续将导出旧稿。Excel 的明细和工时也使用草稿保存时的任务快照。"
+  merge: "更新并保留编辑"
+  conflict: "手动修改与来源变化重叠。核对并编辑最终稿后，可将它与当前任务关联。"
+  summary: "请先重新生成摘要，然后再更新这份草稿。"
+  approve: "已核对最终稿"
+  approveHint: "将保留当前文字，后续 Excel 使用最新任务和工时。请确认文字与当前数据一致。"
+  approveAction: "关联当前任务"

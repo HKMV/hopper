@@ -12,16 +12,17 @@ const columns = [0, 1, 2, 3, 4, 5, 6];
 export function ScheduleCalendar({ s }: { s: State }) {
   const c = s.colors;
   const year = () => s.span() === 2;
-  const chosen = signal("");
+  const inBoard = s.tab() === 1;
+  const chosen = inBoard ? s.board.day : signal("");
+  if (!inBoard)
+    effect(() => {
+      s.span();
+      s.anchor();
+      chosen.set("");
+    });
   const blocks = computed(() => {
     s.revision();
     return s.go.scheduleCalendar(s.tab(), s.span(), s.anchor()) || [];
-  });
-  effect(() => {
-    s.tab();
-    s.anchor();
-    s.span();
-    chosen.set("");
   });
   const periods = computed(() =>
     (s.data().cells || []).map((it, i) => ({
@@ -49,7 +50,11 @@ export function ScheduleCalendar({ s }: { s: State }) {
     chosen.set(chosen() === key ? "" : key);
   }
   return (
-    <View class="gap-2" onLayout={({ bounds }) => width.set(bounds.size.width)}>
+    <View
+      class="gap-2 min-w-0"
+      style={{ width: "100%" }}
+      onLayout={({ bounds }) => width.set(bounds.size.width)}
+    >
       <View class="flex-row items-center gap-2 flex-wrap">
         <Text class="flex-1" style={{ fontSize: 16, fontWeight: 600, color: c().text }}>
           {t(year() ? "scheduleViews.heat" : "scheduleViews.calendar")}
@@ -282,7 +287,7 @@ export function ScheduleCalendar({ s }: { s: State }) {
 // view, including weeks crossing a month or year boundary.
 export function WeekAgenda({ s }: { s: State }) {
   const c = s.colors;
-  const chosen = signal("");
+  const chosen = s.board.day;
   const days = computed(() => {
     const start = s.go.view(1, 0, s.data().previous || "").next || "";
     const end = s.data().next || "";

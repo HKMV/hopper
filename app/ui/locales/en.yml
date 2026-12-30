@@ -771,3 +771,36 @@ reportNext:
   period: "Week"
   date: "Planned date"
   note: "Notes"
+
+finder:
+  create: "New with schedule"
+
+capacityNext:
+  hide: "Hide details"
+  unestimated: "No estimate for %{count} requests. Their effort is not counted."
+  unscheduled: "%{count} without an assignee or date are excluded from weekly load."
+  after: "Load after assignment · by start week"
+  booking: "%{booked} booked + %{added} selected days · %{percent}%"
+  projected: "Spread across weeks · %{days} days this week"
+  warning: "%{owner} will be %{days} days over capacity"
+  carryWarning: "%{owner} will be %{days} days over including carryover"
+  multiple: "Check %{count} weekly loads over capacity after assignment."
+  allWeeks: "View all weekly loads"
+  options: "Available slots · choose to replace assignee and date"
+  anyway: "Assign anyway"
+
+reportSafe:
+  changed: "Source changed. Open the draft to compare and update it."
+  delta: "%{added} added · %{removed} removed · %{updated} changed · %{days} person-days difference"
+  legacy: "No task snapshot exists for this older draft. Review and update it before exporting Excel."
+  stale: "Use the older draft?"
+  copy: "Copy old draft"
+  copyHint: "The tasks or summary changed. This will copy your draft without updating it."
+  export: "Export draft"
+  exportHint: "This exports the older draft. Excel will also use task details and hours from the saved draft."
+  merge: "Update and keep edits"
+  conflict: "Your edits overlap source changes. Review and edit the final text before linking it to the current tasks."
+  summary: "Generate a fresh summary before updating this draft."
+  approve: "Final text reviewed"
+  approveHint: "Keep your text and use the latest tasks and hours for Excel. Confirm that the text matches the latest data."
+  approveAction: "Link tasks"

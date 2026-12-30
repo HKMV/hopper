@@ -223,8 +223,8 @@ func TestMatrixAssignment(t *testing.T) {
 	wait("direct-owner")
 	press("direct-apply")
 	a.WaitUntil(3*time.Second, func() bool { return !a.Exists("id:direct-apply") && !a.Exists("id:pool-handoff-cancel") })
-	selectSection(a, 2)
-	press("matrix-0-1")
+	// Saving returns directly to the original cell without another tap.
+	wait("matrix-detail")
 	wait("matrix-item-1")
 	a.WaitFor("id:matrix-item-1 >> text:林川", time.Second)
 }

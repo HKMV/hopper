@@ -11,7 +11,7 @@ import (
 	"github.com/HKMV/hopper/internal/planner"
 )
 
-type reportGrouping struct{ Text, Fingerprint string }
+type reportGrouping struct{ Text, Fingerprint, Snapshot string }
 
 // Group by the project and module together: module names are only unique inside a project.
 func reportBuckets(tasks []planner.Task, by, missing string) map[string][]planner.Task {
@@ -62,20 +62,20 @@ func (w *Workspace) GroupReport(span int, start, by, missing string) reportGroup
 		}
 		text.WriteString("\n")
 	}
-	return reportGrouping{Text: text.String(), Fingerprint: fmt.Sprintf("%x", hash.Sum(nil))}
+	return reportGrouping{Text: text.String(), Snapshot: reportSnapshot(tasks), Fingerprint: fmt.Sprintf("%x", hash.Sum(nil))}
 }
 
 type exportRequest struct {
-	Span                                              int
-	Start, By, Text, Extension, Path, Missing         string
-	Summary, Details, Overview, Final, TaskList, Week string
-	SummaryLabels, DetailLabels                       []string
+	Span                                                int
+	Start, By, Text, Extension, Path, Missing, Snapshot string
+	Summary, Details, Overview, Final, TaskList, Week   string
+	SummaryLabels, DetailLabels                         []string
 }
 
 type exportResult struct{ Error, URL string }
 
-// ExportReport snapshots the approved text before the file picker completes. The
-// workbook separates edited prose from the original, machine-readable source data.
+// ExportReport renders the same task snapshot the user reviewed, including
+// when they explicitly choose to export an older local draft.
 func (w *Workspace) ExportReport(_ context.Context, r exportRequest) exportResult {
 	if strings.TrimSpace(r.Text) == "" || (r.By != "owner" && r.By != "project" && r.By != "module") || r.Span < 0 || r.Span > 2 || parseDate(r.Start).IsZero() {
 		return exportResult{Error: "reportNext.failed"}
@@ -91,7 +91,12 @@ func (w *Workspace) ExportReport(_ context.Context, r exportRequest) exportResul
 		if len(r.SummaryLabels) != 4 || len(r.DetailLabels) != 7 {
 			return exportResult{Error: "reportNext.failed"}
 		}
-		data, err = reportWorkbook(r, w.reportTasks(r.Span, r.Start))
+		period := planner.Period{Anchor: parseDate(r.Start), Unit: planner.Span(r.Span)}
+		tasks, ok := readReportRows(r.Snapshot, period)
+		if !ok || date(period.Start()) != r.Start {
+			return exportResult{Error: "reportNext.failed"}
+		}
+		data, err = reportWorkbook(r, tasks)
 	default:
 		return exportResult{Error: "reportNext.failed"}
 	}

@@ -6,11 +6,20 @@ import type { State } from "../state";
 import { Note } from "../shared/Typography";
 import { sharedRowAction } from "../shared/ActionFooter";
 
-export function ReportExport(p: { s: State; text: () => string; group: () => string; disabled: boolean }) {
+export function ReportExport(p: {
+  s: State;
+  text: () => string;
+  group: () => string;
+  snapshot: () => string;
+  request: (write: () => void) => void;
+  disabled: boolean;
+}) {
   const s = p.s;
   const status = signal("");
   const busy = signal("");
-  const identity = computed(() => [s.span(), s.data().reportStart, p.group(), p.text()].join("/"));
+  const identity = computed(() =>
+    [s.span(), s.data().reportStart, p.group(), p.text(), p.snapshot()].join("/"),
+  );
   let previous = "";
   async function write(extension: string) {
     if (busy() || p.disabled || !p.text().trim()) return;
@@ -20,7 +29,9 @@ export function ReportExport(p: { s: State; text: () => string; group: () => str
     const desktop = ["windows", "macos", "linux"].includes(platform.os);
     const span = s.span(),
       start = s.data().reportStart || "";
-    const by = p.group();
+    const by = p.group(),
+      snapshot = p.snapshot(),
+      text = p.text();
     const label = (key: string) => t("reportNext." + key);
     const name = `Hopper-${["week", "month", "year"][span]}-${start}.${extension}`;
     try {
@@ -35,7 +46,8 @@ export function ReportExport(p: { s: State; text: () => string; group: () => str
       const result = await s.go.exportReport({
         span,
         start,
-        text: p.text(),
+        text,
+        snapshot,
         by,
         path,
         extension,
@@ -60,7 +72,7 @@ export function ReportExport(p: { s: State; text: () => string; group: () => str
   return (
     <View class="gap-2">
       <Text style={{ fontSize: 14, fontWeight: 600, color: s.colors().text }}>{t("reportNext.export")}</Text>
-      <Note s={s} text={t("reportNext.exportHint")} />
+      <Note s={s} text={t(p.snapshot() ? "reportNext.exportHint" : "reportSafe.legacy")} />
       <View class="flex-row gap-2">
         <Each of={["md", "xlsx"]} key="index">
           {(ext) => (
@@ -69,9 +81,9 @@ export function ReportExport(p: { s: State; text: () => string; group: () => str
               style={s.phone() ? sharedRowAction : {}}
               variant="outline"
               busy={busy() === ext()}
-              disabled={p.disabled || !!busy() || !p.text().trim()}
+              disabled={p.disabled || !!busy() || !p.text().trim() || (ext() === "xlsx" && !p.snapshot())}
               text={ext() === "md" ? "Markdown" : "Excel"}
-              onPress={() => write(ext())}
+              onPress={() => p.request(() => write(ext()))}
             />
           )}
         </Each>

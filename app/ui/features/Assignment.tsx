@@ -1,9 +1,10 @@
 import { ActionFooter } from "../shared/ActionFooter";
 import { cleanup, computed, effect, keymap, Scroll, signal, Text, View } from "nsgo";
-import { Button, DatePicker, Input } from "nsgo/ui";
+import { Button, DatePicker, Input, Meter } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { State } from "../state";
 import type { card } from "hopper/native";
+import { animateDisclosure } from "../shared/motion";
 import { Note } from "../shared/Typography";
 import { ActionPanel } from "../shared/ActionPanel";
 import { DiscardChanges } from "./DiscardChanges";
@@ -24,6 +25,7 @@ export function Assignment(p: {
   });
   const tasks = p.tasks.slice();
   const base = tasks.length === 1 ? tasks[0] : undefined;
+  const allWeeks = signal(false);
   const preset = s.pool.handoff();
   const changed = signal<Partial<Record<Field, string>>>({
     ...(preset?.owner ? { owner: preset.owner } : {}),
@@ -68,20 +70,30 @@ export function Assignment(p: {
     changed.set(next);
     error.set("");
   }
-  async function save() {
-    if (busy()) return;
-    busy.set(true);
+  const changes = computed(() => {
     const patch = changed();
+    return {
+      taskIDs: tasks.map((task) => task.id),
+      ...patch,
+      changeDays: patch.days !== undefined,
+      changePlan: patch.plan !== undefined,
+      changeOwner: patch.owner !== undefined,
+      changeProject: patch.project !== undefined,
+      changeModule: patch.module !== undefined,
+    };
+  });
+  const preview = computed(() => {
+    s.revision();
+    return s.go.assignmentPreview(changes());
+  });
+  const weeks = computed(() => preview().weeks || []);
+  const over = computed(() => weeks().filter((w) => w.over || w.projectedOver));
+  const problemKey = () => error() || preview().error || "";
+  async function save() {
+    if (busy() || preview().error) return;
+    busy.set(true);
     try {
-      const problem = await s.go.assign({
-        taskIDs: tasks.map((task) => task.id),
-        ...patch,
-        changeDays: patch.days !== undefined,
-        changePlan: patch.plan !== undefined,
-        changeOwner: patch.owner !== undefined,
-        changeProject: patch.project !== undefined,
-        changeModule: patch.module !== undefined,
-      });
+      const problem = await s.go.assign(changes());
       if (problem) {
         error.set(problem);
         return;
@@ -133,6 +145,8 @@ export function Assignment(p: {
                   text={name()}
                   variant={value(field) === name() ? "tinted" : "secondary"}
                   size={s.touch() ? "default" : "small"}
+                  style={{ maxWidth: "100%", minHeight: s.touch() ? 44 : 32 }}
+                  textStyle={{ flexShrink: 1, minWidth: 0 }}
                   onPress={() => set(field, name())}
                 />
               )}
@@ -142,13 +156,92 @@ export function Assignment(p: {
       </View>
     );
   }
-  function capacity(offset: number) {
-    const load = s.go.preview(value("owner"), s.go.monday(offset), base?.id || 0);
+  const balance = (over: boolean | undefined, days: string | undefined) =>
+    t(over ? "team.over" : "team.available", { days: days || "0" });
+  function capacity() {
     return (
-      t(offset ? "period.nextWeek" : "period.currentWeek") +
-      " · " +
-      t(load.over ? "team.over" : "team.available", { days: load.balance })
+      <View class="gap-2">
+        <If when={!!preview().unestimated}>
+          <Note s={s} text={t("capacityNext.unestimated", { count: preview().unestimated })} />
+        </If>
+        <If when={!!preview().unscheduled && !base}>
+          <Note s={s} text={t("capacityNext.unscheduled", { count: preview().unscheduled })} />
+        </If>
+        <If when={!!weeks().length}>
+          <Text style={{ fontSize: 14, fontWeight: 600, color: c().text }}>{t("capacityNext.after")}</Text>
+        </If>
+        <Each of={allWeeks() ? weeks() : weeks().slice(0, 3)} key="index">
+          {(week, i) => (
+            <View
+              class="gap-2 rounded-xl p-3"
+              style={{ backgroundColor: c().rail }}
+              testID={"direct-load-" + i()}
+            >
+              <Text style={{ fontSize: 14, fontWeight: 600, color: c().text }}>
+                {week().owner + " · " + week().week}
+              </Text>
+              <Meter value={Math.min(1, week().ratio || 0)} variant={week().over ? "warn" : "accent"} />
+              <Text style={{ fontSize: 13, color: week().over ? c().warn : c().text }}>
+                {t("capacityNext.booking", {
+                  booked: week().booked,
+                  added: week().added,
+                  percent: Math.round((week().ratio || 0) * 100),
+                }) +
+                  " · " +
+                  balance(week().over, week().balance)}
+              </Text>
+              <If when={week().carry}>
+                <Text style={{ fontSize: 13, color: week().projectedOver ? c().warn : c().muted }}>
+                  {t("capacityNext.projected", { days: week().projected }) +
+                    " · " +
+                    balance(week().projectedOver, week().projectedBalance)}
+                </Text>
+              </If>
+            </View>
+          )}
+        </Each>
+        <If when={weeks().length > 3}>
+          <Button
+            testID="direct-weeks"
+            style={{ minHeight: s.touch() ? 44 : 32 }}
+            variant="secondary"
+            text={t(allWeeks() ? "capacityNext.hide" : "capacityNext.allWeeks")}
+            onPress={() => {
+              animateDisclosure(s);
+              allWeeks.update((v) => !v);
+            }}
+          />
+        </If>
+        <If when={!!preview().options?.length}>
+          <Text style={{ fontSize: 14, fontWeight: 600, color: c().text }}>{t("capacityNext.options")}</Text>
+          <Each of={preview().options || []} key="index">
+            {(slot, i) => (
+              <Button
+                testID={"direct-slot-" + i()}
+                variant="outline"
+                style={{ minHeight: 44 }}
+                textStyle={{ flexShrink: 1 }}
+                text={slot().owner + " · " + slot().plan}
+                disabled={busy()}
+                onPress={() => {
+                  changed.set({ ...changed(), owner: slot().owner, plan: slot().plan });
+                  error.set("");
+                }}
+              />
+            )}
+          </Each>
+        </If>
+      </View>
     );
+  }
+  function warning() {
+    const row = over()[0];
+    if (!row) return "";
+    if (over().length > 1) return t("capacityNext.multiple", { count: over().length });
+    return t(row.over ? "capacityNext.warning" : "capacityNext.carryWarning", {
+      owner: row.owner,
+      days: row.over ? row.balance : row.projectedBalance,
+    });
   }
   function form() {
     return (
@@ -166,21 +259,6 @@ export function Assignment(p: {
           </View>
         </If>
         {names("owner")}
-        <If when={!!base && !!value("owner").trim()}>
-          <View class="flex-row gap-2">
-            <Each of={[0, 1]}>
-              {(offset) => (
-                <Button
-                  variant="tinted"
-                  style={{ flexGrow: 1, flexBasis: 0, minHeight: s.touch() ? 48 : 36 }}
-                  textStyle={{ flexShrink: 1 }}
-                  text={capacity(offset())}
-                  onPress={() => set("plan", s.go.monday(offset()))}
-                />
-              )}
-            </Each>
-          </View>
-        </If>
         <View class="gap-2">
           <Text style={{ color: c().text, fontWeight: 600, fontSize: 13 }}>{t("editor.planDate")}</Text>
           <DatePicker
@@ -188,7 +266,7 @@ export function Assignment(p: {
             accessibilityLabel={t("editor.planDate")}
             value={value("plan") || null}
             cleanable
-            style={{ width: "100%" }}
+            style={{ width: "100%", minHeight: s.touch() ? 44 : 36 }}
             firstDayOfWeek={1}
             dateFormat="%Y-%m-%d"
             placeholder={t(!base && changed().plan === undefined ? "inbox.mixed" : "editor.noDate")}
@@ -198,6 +276,8 @@ export function Assignment(p: {
             <Button
               testID="direct-week"
               size={s.touch() ? "default" : "small"}
+              style={{ maxWidth: "100%", minHeight: s.touch() ? 44 : 32 }}
+              textStyle={{ flexShrink: 1, minWidth: 0 }}
               variant={value("plan") === s.go.monday(0) ? "tinted" : "outline"}
               text={t("period.currentWeek")}
               onPress={() => set("plan", s.go.monday(0))}
@@ -205,6 +285,8 @@ export function Assignment(p: {
             <Button
               testID="direct-next"
               size={s.touch() ? "default" : "small"}
+              style={{ maxWidth: "100%", minHeight: s.touch() ? 44 : 32 }}
+              textStyle={{ flexShrink: 1, minWidth: 0 }}
               variant={value("plan") === s.go.monday(1) ? "tinted" : "outline"}
               text={t("period.nextWeek")}
               onPress={() => set("plan", s.go.monday(1))}
@@ -212,6 +294,8 @@ export function Assignment(p: {
             <Button
               testID="direct-no-date"
               size={s.touch() ? "default" : "small"}
+              style={{ maxWidth: "100%", minHeight: s.touch() ? 44 : 32 }}
+              textStyle={{ flexShrink: 1, minWidth: 0 }}
               variant={changed().plan === "" ? "tinted" : "outline"}
               text={t("inbox.clearPlan")}
               onPress={() => set("plan", "")}
@@ -220,6 +304,8 @@ export function Assignment(p: {
               <Button
                 testID="direct-no-owner"
                 size={s.touch() ? "default" : "small"}
+                style={{ maxWidth: "100%", minHeight: s.touch() ? 44 : 32 }}
+                textStyle={{ flexShrink: 1, minWidth: 0 }}
                 variant={changed().owner === "" ? "tinted" : "outline"}
                 text={t("inbox.clearOwner")}
                 onPress={() => set("owner", "")}
@@ -228,25 +314,48 @@ export function Assignment(p: {
           </View>
           <If when={!!base}>
             <Text style={{ color: c().text, fontWeight: 600, fontSize: 13 }}>{t("studio.days")}</Text>
-            <Input
-              testID="direct-days"
-              accessibilityLabel={t("studio.days")}
-              value={value("days")}
-              disabled={busy()}
-              style={{ height: 44 }}
-              onChange={({ value }) => set("days", value)}
-            />
+            <View class="flex-row items-center gap-2">
+              <View class="min-w-0 flex-1">
+                <Input
+                  testID="direct-days"
+                  accessibilityLabel={t("studio.days")}
+                  value={value("days")}
+                  disabled={busy()}
+                  style={{ height: 44 }}
+                  onChange={({ value }) => set("days", value)}
+                />
+              </View>
+              <Each of={["0.5", "1", "2"]}>
+                {(days) => (
+                  <Button
+                    testID={"direct-effort-" + days()}
+                    accessibilityLabel={t("compose.duration", { days: days() })}
+                    variant={value("days") === days() ? "tinted" : "outline"}
+                    style={{ minHeight: 44, minWidth: 44 }}
+                    text={days()}
+                    disabled={busy()}
+                    onPress={() => set("days", days())}
+                  />
+                )}
+              </Each>
+            </View>
           </If>
         </View>
+        {capacity()}
       </View>
     );
   }
   function actions() {
     return (
       <View class="gap-2">
-        <If when={!!error()}>
-          <Text class={s.phone() ? "px-4 pt-2" : ""} style={{ fontSize: 13, color: c().warn }}>
-            {t(error())}
+        <If when={!!problemKey() || !!over().length}>
+          <Text
+            testID="direct-warning"
+            role="alert"
+            class={s.phone() ? "px-4 pt-2" : ""}
+            style={{ fontSize: 13, color: c().warn, numberOfLines: 2 }}
+          >
+            {problemKey() ? t(problemKey()) : warning()}
           </Text>
         </If>
         <ActionFooter
@@ -257,9 +366,11 @@ export function Assignment(p: {
           }
           primary={{
             id: "direct-apply",
-            text: t(s.phone() ? "actions.confirmAssignment" : "inbox.apply"),
+            text: t(
+              over().length ? "capacityNext.anyway" : s.phone() ? "actions.confirmAssignment" : "inbox.apply",
+            ),
             busy: busy(),
-            disabled: !dirty(),
+            disabled: !dirty() || !!preview().error,
             press: save,
           }}
         />
@@ -290,7 +401,7 @@ export function Assignment(p: {
         s={s}
         id="assignment-panel"
         title={t(base ? "inbox.quick" : "inbox.batch")}
-        height={base ? 620 : 510}
+        height={690}
         close={() => close()}
         footer={actions()}
       >

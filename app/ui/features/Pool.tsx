@@ -1,3 +1,4 @@
+import { BackHandler } from "nsgo/mobile";
 import { ActionFooter } from "../shared/ActionFooter";
 import { animateDisclosure } from "../shared/motion";
 import {
@@ -48,7 +49,7 @@ export function Pool({ s }: { s: State }) {
     !filters() &&
     !editing().length &&
     s.page() === "home";
-  const focusCapture = () => short() && writing() && !multi();
+  const focusCapture = () => short() && writing() && !multi() && !handoff();
   const nodes = new Map<number, YNode>();
   let searchInput: YNode | undefined;
   const editing = signal<card[]>([]);
@@ -70,6 +71,7 @@ export function Pool({ s }: { s: State }) {
   const filtered = computed(() => {
     const q = s.search().trim().toLowerCase();
     const matches = rows().filter((r) => {
+      if (handoff() && !eligible(r)) return false;
       if (
         (project() && r.project !== project()) ||
         (source() && r.source !== source()) ||
@@ -237,23 +239,36 @@ export function Pool({ s }: { s: State }) {
   function assign(row: card) {
     if (!multi() && !editing().length && eligible(row)) editing.set([row]);
   }
+  effect(() => {
+    if (!s.picking() || editing().length || s.page() !== "home" || s.panelOpen()) return;
+    const cancel = () => {
+      s.finishHandoff();
+      return true;
+    };
+    const off = keymap.bind("escape", cancel),
+      back = BackHandler.onBackPress(cancel, { ignoreEscape: true });
+    return () => {
+      off();
+      back();
+    };
+  });
+  async function undo() {
+    if (s.assigning() || s.page() !== "home" || (s.panelOpen() && filters())) return;
+    const error = await s.go.undoAssignment();
+    s.revision.update((n) => n + 1);
+    if (error) s.notice.set(error);
+    else s.feedback(t("desk.undone"));
+  }
   function done(count: number) {
     batch(() => {
       editing.set([]);
       chosen.set([]);
       multi.set(false);
-      handoff.set(null);
       s.revision.update((n) => n + 1);
+      if (s.picking()) s.finishHandoff();
+      else handoff.set(null);
     });
-    s.feedback(t("inbox.updated", { count }), t("desk.undo"), async () => {
-      if (s.assigning() || s.page() !== "home" || s.panelOpen()) return;
-      const error = await s.go.undoAssignment();
-      if (error) s.notice.set(error);
-      else {
-        s.revision.update((n) => n + 1);
-        s.feedback(t("desk.undone"));
-      }
-    });
+    s.feedback(t("inbox.updated", { count }), t("desk.undo"), undo);
   }
   function move(id: number, step: number) {
     const list = visible();
@@ -639,17 +654,27 @@ export function Pool({ s }: { s: State }) {
           </If>
         </If>
         <If when={!!handoff() && !editing().length}>
-          <View class="flex-row items-center gap-2">
-            <Text class="flex-1" style={{ fontSize: 14, color: c().accent }}>
+          <View class="gap-2 rounded-lg p-2" style={{ backgroundColor: c().tint }}>
+            <Text style={{ fontSize: 14, color: c().accent }}>
               {t("desk.pick", { person: handoff()?.owner || "", date: handoff()?.plan || "" })}
             </Text>
-            <Button
-              testID="pool-handoff-cancel"
-              style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
-              variant="secondary"
-              text={t("common.cancel")}
-              onPress={() => handoff.set(null)}
-            />
+            <View class="flex-row flex-wrap items-center gap-2">
+              <Button
+                testID="pool-handoff-new"
+                style={{ minHeight: 44 }}
+                size="small"
+                text={t("finder.create")}
+                variant="primary"
+                onPress={s.newForPlan}
+              />
+              <Button
+                testID="pool-handoff-cancel"
+                style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
+                variant="secondary"
+                text={t("common.cancel")}
+                onPress={() => s.finishHandoff()}
+              />
+            </View>
           </View>
         </If>
       </View>
@@ -714,7 +739,7 @@ export function Pool({ s }: { s: State }) {
             />
           </If>
         </View>
-        <If when={!!first()}>
+        <If when={!!first() && !handoff()}>
           <View class="rounded-lg gap-2 p-3" style={{ backgroundColor: c().tint }}>
             <View class="flex-row items-center gap-2">
               <Icon name="calendar-days" size={16} color={c().accent} />
@@ -782,7 +807,7 @@ export function Pool({ s }: { s: State }) {
         }}
       >
         <View>
-          <If when={!multi() && (phone() || !editing().length) && (!short() || writing())}>
+          <If when={!handoff() && !multi() && (phone() || !editing().length) && (!short() || writing())}>
             <QuickCapture
               s={s}
               onSaved={s.collected}
@@ -841,12 +866,14 @@ export function Pool({ s }: { s: State }) {
                     anchorContent
                     contentOffset={{ y: s.pool.scroll }}
                     onScroll={({ offset, stale }) => {
-                      if (!stale && !focusCapture()) s.pool.scroll = Math.max(0, offset.y);
+                      if (!stale && !focusCapture() && s.tab() === 0) s.pool.scroll = Math.max(0, offset.y);
                     }}
                     keyboardShouldPersistTaps="handled"
                   >
                     <View class="gap-2">
-                      <DraftTray s={s} />
+                      <If when={!handoff()}>
+                        <DraftTray s={s} />
+                      </If>
                       <If when={filters() && !phone()}>{filterMenu()}</If>
                       <If
                         when={!!rows().length}
@@ -931,7 +958,7 @@ export function Pool({ s }: { s: State }) {
               tasks={editing()}
               cancel={() => {
                 editing.set([]);
-                handoff.set(null);
+                if (!s.picking()) handoff.set(null);
               }}
               done={done}
             />

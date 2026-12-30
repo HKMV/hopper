@@ -227,10 +227,38 @@ func checkReportPreview(t *testing.T, width int) {
 	if a.Exists("id:copy") {
 		t.Fatal("empty period still offers task export")
 	}
+	wait("report-change-summary")
+	scroll("report-copy-final")
+	wait("report-stale-dialog")
+	a.Screenshot(fmt.Sprintf("report-stale-%d", width))
+	if nsgotest.Target() == "" && a.Clipboard == "Keep these notes" {
+		t.Fatal("old draft copied without consent")
+	}
+	press("report-stale-cancel")
+	scroll("report-tools")
+	for _, ext := range []string{"md", "xlsx"} {
+		scroll("report-export-" + ext)
+		press("report-stale-cancel")
+		if a.Exists("id:report-export-status") {
+			t.Fatal("cancelled export wrote a file")
+		}
+	}
 	scroll("report-preview")
 	press("report-review-changes")
+	wait("report-delta")
+	wait("report-approve")
 	press("report-review-changes")
 	press("report-preview-copy")
+	press("report-stale-accept")
+	clipboard("Keep these notes")
+	press("report-review-changes")
+	press("report-approve")
+	press("report-stale-accept")
+	a.WaitUntil(2*time.Second, func() bool { return !a.Exists("id:report-review-changes") })
+	press("report-preview-copy")
+	if a.Exists("id:report-stale-dialog") {
+		t.Fatal("reviewed draft still asks for confirmation")
+	}
 	clipboard("Keep these notes")
 	press("report-preview-reset")
 	press("report-preview-confirm")
