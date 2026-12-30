@@ -1,3 +1,4 @@
+import { Advice } from "./Advice";
 import { Split } from "./Split";
 import type { splitRow } from "hopper/native";
 import { Studio } from "./Studio";
@@ -30,6 +31,7 @@ export function Editor({ s }: { s: State }) {
   let mounted = true;
   cleanup(() => {
     mounted = false;
+    s.planning.set(false);
     s.splitPage.set("");
     s.studio.set(false);
     s.aiSetup.set(false);
@@ -37,6 +39,7 @@ export function Editor({ s }: { s: State }) {
     s.capture.set(null);
   });
   function cancel() {
+    if (s.planning()) { s.planning.set(false); return; }
     if (s.aiSetup()) { s.aiSetup.set(false); return; }
     if (s.splitPage()) { s.splitPage.set(""); return; }
     if (s.studio()) { s.studio.set(false); return; }
@@ -58,9 +61,56 @@ export function Editor({ s }: { s: State }) {
       if (mounted) s.notice.set("capture.denied");
     }
   }
+  const previous = signal<{ owner?: string; days?: string; plan?: string } | null>(null);
+  function accept(owner: string, days: string, plan: string) {
+    const task = draft();
+    previous.set({ owner: task.owner, days: task.days, plan: task.plan });
+    draft.set({ ...task, owner, days, plan });
+    s.notice.set("");
+    s.planning.set(false);
+  }
+  function undoPlan() {
+    const before = previous();
+    if (before) draft.set({ ...draft(), ...before });
+    previous.set(null);
+    s.notice.set("");
+  }
+  function scheduling() {
+    return (
+      <If when={!draft().container && !draft().finished}>
+        <View class="gap-2">
+          <Button
+            testID="open-advice"
+            icon="calendar-days"
+            text={t("advice.open")}
+            variant="tinted"
+            onPress={() => {
+              s.notice.set("");
+              s.planning.set(true);
+            }}
+          />
+          <If when={!!previous()}>
+            <View class="flex-row items-center gap-1">
+              <Text class="flex-1" style={{ fontSize: 13, color: c().accent }}>
+                {t("advice.selected")}
+              </Text>
+              <Button
+                size="small"
+                variant="outline"
+                testID="undo-advice"
+                text={t("advice.undo")}
+                onPress={undoPlan}
+              />
+            </View>
+          </If>
+        </View>
+      </If>
+    );
+  }
   const load = computed(() => s.go.preview(draft().owner || "", draft().plan || "", draft().id));
   type FieldID = "headline" | "source" | "text" | "project" | "module" | "owner" | "days";
   function setField(id: FieldID, value: string) {
+    if (id === "owner" || id === "days") previous.set(null);
     const current = draft();
     const changedProject = id === "project" && current.project?.trim() !== value.trim();
     draft.set({ ...current, [id]: value, ...(changedProject ? { module: "" } : {}) });
@@ -112,12 +162,12 @@ export function Editor({ s }: { s: State }) {
   }
   let saving = false;
   async function commit(finished: boolean, children?: splitRow[]): Promise<string> {
-    if ((!children && (s.studio() || !!s.splitPage())) || !mounted || s.page() !== "edit") return "";
+    if (s.planning() || (!children && (s.studio() || !!s.splitPage())) || !mounted || s.page() !== "edit") return "";
     if (saving) return "";
     saving = true;
     const r = await s.go.save({ ...draft(), finished, children }, s.tab());
     saving = false;
-    if ((!children && (s.studio() || !!s.splitPage())) || !mounted || s.page() !== "edit") return "";
+    if (s.planning() || (!children && (s.studio() || !!s.splitPage())) || !mounted || s.page() !== "edit") return "";
     if (r.error) {
       if (children) return r.error;
       s.notice.set(r.error);
@@ -137,10 +187,12 @@ export function Editor({ s }: { s: State }) {
     void commit(finished);
   }
   function plan(day: string) {
+    previous.set(null);
     draft.set({ ...draft(), plan: day });
   }
   return (
     <View class="flex-1" style={{ paddingBottom: s.phone() ? keyboardFrame().height : 0 }}>
+      <If when={s.planning()} else={
       <If when={!!s.splitPage()} else={
       <If when={s.studio()} else={
         <View class="flex-1">
@@ -218,6 +270,7 @@ export function Editor({ s }: { s: State }) {
               <Icon name="calendar-days" color={c().accent} size={17} />
               <Text style={{ fontSize: 15, fontWeight: 600, color: c().text }}>{t("editor.scheduling")}</Text>
             </View>
+            {scheduling()}
             <View class="flex-row gap-3">
               <View class="flex-1">{field("owner", "owner", "ownerHint")}</View>
               <View style={{ width: s.phone() ? 94 : 104 }}>{field("days", "effort", "estimate")}</View>
@@ -310,6 +363,9 @@ export function Editor({ s }: { s: State }) {
       </If>
       }>
         <Split s={s} draft={draft} rows={picks} setRows={(items) => picks.set(items)} close={() => s.splitPage.set("")} commit={() => commit(false, picks())} />
+      </If>
+      }>
+        <Advice s={s} task={draft} apply={accept} close={() => s.planning.set(false)} />
       </If>
     </View>
   );

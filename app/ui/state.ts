@@ -21,6 +21,7 @@ export function createState(go: Workspace) {
     span = signal(0),
     anchor = signal(""),
     lane = signal(0);
+  const planning = signal(false);
   const splitPage = signal("");
   const studio = signal(false), aiSetup = signal(false);
   const page = signal("home"),
@@ -37,6 +38,9 @@ export function createState(go: Workspace) {
     const dark = colorScheme() === "dark",
       indigo = prefs().theme === "indigo";
     return {
+      track: dark ? "#263139" : "#E9EFF0",
+      amber: dark ? "#F3C577" : "#A46113",
+      amberTint: dark ? "#443321" : "#FFF1D6",
       canvas: token("background"),
       surface: token("surface"),
       text: token("text"),
@@ -74,6 +78,7 @@ export function createState(go: Workspace) {
   }
   function navigate(index: number) {
     notice.set("");
+    planning.set(false);
     tab.set(index);
     splitPage.set("");
     studio.set(false);
@@ -132,6 +137,7 @@ export function createState(go: Workspace) {
     selected,
     notice,
     phone,
+    planning,
     sidebarOpen,
     revision,
     data,

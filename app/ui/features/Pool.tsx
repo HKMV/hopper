@@ -10,6 +10,9 @@ export function Pool({ s }: { s: State }) {
     list = () => s.data().pool || [];
   const current = computed(() => list().find((it) => it.id === s.selected()) || list()[0]);
   const detail = computed(() => s.go.edit(current()?.id || 0));
+  const first = computed(() =>
+    current() && !detail().container && !detail().finished ? s.go.recommend(detail()).options?.[0] : undefined,
+  );
   function weekly(name: string) {
     const load = s.go.preview(name, detail().plan || "", detail().id);
     return name + "    " + t(load.over ? "team.over" : "team.available", { days: load.balance });
@@ -92,6 +95,27 @@ export function Pool({ s }: { s: State }) {
                 text={t("pool.assign")}
                 onPress={() => s.edit(detail().id)}
               />
+              <If when={!!first()}>
+                <View class="rounded-lg gap-2 p-3" style={{ backgroundColor: c().tint }}>
+                  <View class="flex-row items-center gap-2">
+                    <Icon name="calendar-days" size={16} color={c().accent} />
+                    <Text style={{ color: c().accent, fontSize: 13, fontWeight: 600 }}>{t("advice.title")}</Text>
+                  </View>
+                  <Text style={{ color: c().text, fontSize: 16, fontWeight: 600 }}>
+                    {first()?.owner + " · " + first()?.plan}
+                  </Text>
+                  <Note s={s} text={t("advice.finish", { date: first()?.finish })} />
+                  <Button
+                    testID="pool-advice"
+                    text={t("advice.open")}
+                    variant="outline"
+                    onPress={() => {
+                      s.edit(detail().id);
+                      s.planning.set(true);
+                    }}
+                  />
+                </View>
+              </If>
               <If when={detail().plan}>
                 <Heading s={s} title={t("pool.sameWeek")} />
                 <Each of={s.data().people || []}>{(name) => <Note s={s} text={weekly(name())} />}</Each>

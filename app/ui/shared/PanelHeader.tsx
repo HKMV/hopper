@@ -6,6 +6,7 @@ import { type State } from "../state";
 export function PanelHeader(p: {
   s: State;
   title: string;
+  schedule?: boolean;
   directory?: "project" | "person";
   onClose: () => void;
   saveText?: string;
@@ -21,7 +22,7 @@ export function PanelHeader(p: {
       >
         <If when={!s.phone()}>
           <View class="items-center justify-center rounded-lg" style={{ width: 32, height: 32, backgroundColor: c().tint }}>
-            <Icon name={p.directory === "project" ? "inbox" : p.directory ? "users" : p.onSave ? "file-text" : "settings"} size={17} color={c().accent} />
+            <Icon name={p.schedule ? "calendar-days" : p.directory === "project" ? "inbox" : p.directory ? "users" : p.onSave ? "file-text" : "settings"} size={17} color={c().accent} />
           </View>
         </If>
         <Text role="header" class="flex-1" style={{ fontSize: 18, fontWeight: 700, color: c().text }}>
@@ -29,7 +30,7 @@ export function PanelHeader(p: {
         </Text>
         <If when={!!p.onSave} else={
           <IconButton
-            testID={p.directory ? "close-directory" : "close-settings"}
+            testID={p.schedule ? "close-advice" : p.directory ? "close-directory" : "close-settings"}
             icon="x"
             accessibilityLabel={t("common.close")}
             size={s.phone() ? 40 : 32}

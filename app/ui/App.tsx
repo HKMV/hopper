@@ -33,7 +33,7 @@ function Content(props: { go: Workspace }) {
     s.phone() ? windowSize().width : Math.min(windowSize().width - 48, settings() || directory() ? 620 : 960);
   const height = () => {
     if (s.phone()) return windowSize().height;
-    if (s.studio() || s.splitPage()) return Math.min(792, windowSize().height - 64);
+    if (s.planning() || s.studio() || s.splitPage()) return Math.min(792, windowSize().height - 64);
     const settingsHeight = s.aiSetup() ? 730 : 572;
     return Math.min(windowSize().height - 64, directory() ? 580 : settings() ? settingsHeight : 512);
   };
@@ -87,7 +87,9 @@ function Content(props: { go: Workspace }) {
           onOpenChange={({ open, reason }) => {
             if (open) return;
             if (s.aiSetup()) s.aiSetup.set(false);
-            else if (s.splitPage()) {
+            else if (s.planning()) {
+              if (reason === "cancel") s.planning.set(false);
+            } else if (s.splitPage()) {
               if (reason === "cancel") s.splitPage.set("");
             } else if (s.studio()) {
               if (reason === "cancel") s.studio.set(false);
