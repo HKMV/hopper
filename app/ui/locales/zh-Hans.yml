@@ -890,6 +890,25 @@ reportSafe:
   approveHint: "将保留当前文字，后续 Excel 使用最新任务和工时。请确认文字与当前数据一致。"
   approveAction: "关联当前任务"
 
+flowAI:
+  progress: "已确认 %{count}/4"
+  proposal: "待采纳"
+  tasks: "未拆分"
+  planned: "已排期"
+  unscheduled: "待排期"
+  scope: "本次修订范围"
+  all: "本阶段全文"
+  only: "仅修订 %{rule}，保留其他规则、字段和界面预览。"
+  noChange: "所选规则没有可单独采纳的改动，请检查编号或改用整篇修订。"
+  stale: "生成依据已变化。请先核对原文，可放弃旧建议后重新生成。"
+  minimize: "收起并继续编辑"
+  running: "%{stage}正在生成，完成后可保存。"
+  ready: "%{stage}建议已生成，等待核对。"
+  review: "查看"
+  stopTitle: "停止本次生成？"
+  stopHint: "返回编辑器后可继续填写。停止后不会接收本次结果。"
+  stop: "停止生成"
+
 peopleNext:
   usage: "已排 %{used} / %{capacity} 天"
   resize: "调整人员列表宽度"

@@ -16,6 +16,8 @@ export type Part = {
   basis: string;
   version: number;
   candidate?: proposal;
+  candidateBasis?: string;
+  candidateRule?: string;
   instruction: string;
 };
 export type Book = Record<Section, Part> & {
@@ -120,6 +122,30 @@ export function confirmed(b: Book, d: draft, kind: Section) {
     p.basis === baseline(b, d, kind)
   );
 }
+export function stageStatus(b: Book, d: draft, kind: Section) {
+  const part = b[kind];
+  if (
+    kind !== "requirements" &&
+    (part.approved || part.candidate || part.body) &&
+    !confirmed(b, d, "requirements")
+  )
+    return "review";
+  const basis = baseline(b, d, kind);
+  if (part.candidate) return part.candidateBasis && part.candidateBasis !== basis ? "review" : "proposal";
+  if (confirmed(b, d, kind)) return "confirmed";
+  if (part.basis && part.basis !== basis) return "review";
+  return part.body ? "draft" : "empty";
+}
+
+export function nextStage(b: Book, d: draft) {
+  if (!confirmed(b, d, "requirements")) return "requirements";
+  const status = (key: Section) => stageStatus(b, d, key);
+  return (
+    sections.find((key) => status(key) === "review" || status(key) === "proposal") ||
+    sections.find((key) => status(key) !== "confirmed")
+  );
+}
+
 export function delivery(b: Book, d: draft) {
   const lines = [
     "# " + (d.headline || d.text?.split("\n")[0] || t("studio.title")),

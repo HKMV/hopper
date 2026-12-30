@@ -890,6 +890,25 @@ reportSafe:
   approveHint: "Keep your text and use the latest tasks and hours for Excel. Confirm that the text matches the latest data."
   approveAction: "Link tasks"
 
+flowAI:
+  progress: "%{count}/4 approved"
+  proposal: "Proposed"
+  tasks: "No subtasks"
+  planned: "Scheduled"
+  unscheduled: "Not scheduled"
+  scope: "Revision scope"
+  all: "Whole stage"
+  only: "Revise only %{rule}. Keep other rules, fields and the UI preview."
+  noChange: "No independent edits for this rule. Check the ID or revise the whole stage."
+  stale: "Inputs have changed. Check the source and discard this suggestion to generate a new one."
+  minimize: "Minimize"
+  running: "Generating %{stage}. Save when finished."
+  ready: "%{stage} is ready for review."
+  review: "View"
+  stopTitle: "Stop generation?"
+  stopHint: "You can keep editing while it runs. Stopping discards the pending result."
+  stop: "Stop"
+
 peopleNext:
   usage: "%{used} / %{capacity} days used"
   resize: "Resize people list"

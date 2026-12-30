@@ -9,6 +9,9 @@ import { Split } from "./Split";
 import { keepLocalDraft, loadLocalDraft, removeLocalDraft } from "./DraftTray";
 import type { draft as RequestDraft, splitRow } from "hopper/native";
 import { Studio } from "./Studio";
+import { DesignFlow } from "./DesignFlow";
+import { createGeneration } from "./generation";
+import { ConfirmDialog } from "../shared/ConfirmDialog";
 import {
   Clipboard,
   Keyboard,
@@ -56,10 +59,28 @@ export function Editor({ s }: { s: State }) {
   const busy = signal(false),
     detached = signal(false),
     justSaved = signal(false);
+  const job = createGeneration(s);
+  const stopping = signal(false);
+  const blocked = () => busy() || job.busy();
+  function openSplit() {
+    if (blocked()) return;
+    stopping.set(false);
+    job.stop();
+    s.splitPage.set("raw");
+  }
+  function showResult() {
+    const stage = job.hidden();
+    if (!stage || job.busy()) return;
+    if (stage === "split") openSplit();
+    else openStudio(stage);
+  }
   const studioBack = { request: undefined as (() => void) | undefined };
   const studioSection = signal<Section>("requirements");
   const canDesign = computed(() => !!draft().design && confirmed(readBook(draft()), draft(), "requirements"));
   function openStudio(section: Section) {
+    if (blocked()) return;
+    stopping.set(false);
+    job.stop();
     Keyboard.dismiss();
     fieldError.set("");
     studioSection.set(section);
@@ -182,6 +203,10 @@ export function Editor({ s }: { s: State }) {
       else s.studio.set(false);
       return;
     }
+    if (job.busy()) {
+      stopping.set(!stopping());
+      return;
+    }
     if (picks().length || localID >= 0 || JSON.stringify(draft()) !== initial) {
       s.notice.set("");
       Keyboard.dismiss();
@@ -245,7 +270,7 @@ export function Editor({ s }: { s: State }) {
           <Button
             testID="open-advice"
             style={s.phone() ? { height: 44, borderRadius: 12 } : {}}
-            disabled={busy()}
+            disabled={blocked()}
             icon="calendar-days"
             text={t("advice.open")}
             variant="tinted"
@@ -443,6 +468,7 @@ export function Editor({ s }: { s: State }) {
         original = s.go.edit(0);
         const preset = { ...original, ...s.planDraft() };
         initial = JSON.stringify(preset);
+        job.stop();
         studioSection.set("requirements");
         picks.set([]);
         draft.set(preset);
@@ -479,7 +505,7 @@ export function Editor({ s }: { s: State }) {
     }
   }
   function save(finished: boolean, again = false) {
-    if (busy() || picker() || dialog() || s.planning() || s.studio() || s.splitPage()) return;
+    if (blocked() || picker() || dialog() || s.planning() || s.studio() || s.splitPage()) return;
     if (picks().length) {
       pendingFinish = finished;
       addNext = again;
@@ -751,8 +777,53 @@ export function Editor({ s }: { s: State }) {
                           onClose={cancel}
                           saveText={t(draft().id || s.phone() ? "common.save" : "editor.saveNew")}
                           busy={busy()}
+                          disabled={job.busy()}
                           onSave={() => save(!!draft().finished)}
                         />
+                        <If when={!!job.hidden()}>
+                          <View
+                            class="flex-row items-center px-4 py-2 gap-2"
+                            style={{ backgroundColor: c().tint }}
+                          >
+                            <Text
+                              role="alert"
+                              testID="flow-notice"
+                              class="flex-1"
+                              style={{ fontSize: 13, color: job.failure() ? c().warn : c().accent }}
+                            >
+                              {t(job.busy() ? "flowAI.running" : job.failure() || "flowAI.ready", {
+                                stage: t(
+                                  job.hidden() === "split"
+                                    ? "studioFlow.split"
+                                    : "studio." + (job.hidden() || "requirements"),
+                                ),
+                              })}
+                            </Text>
+                            <Button
+                              testID={job.busy() ? "flow-stop" : "flow-review"}
+                              variant="outline"
+                              style={optionStyle()}
+                              text={t(job.busy() ? "common.cancel" : "flowAI.review")}
+                              onPress={() => (job.busy() ? job.stop() : showResult())}
+                            />
+                          </View>
+                        </If>
+                        <If when={stopping() && job.busy()}>
+                          <ConfirmDialog
+                            s={s}
+                            id="flow-stop-dialog"
+                            title={t("flowAI.stopTitle")}
+                            description={t("flowAI.stopHint")}
+                            cancelID="flow-wait"
+                            cancel={() => stopping.set(false)}
+                            confirmID="flow-cancel"
+                            confirmText={t("flowAI.stop")}
+                            confirm={() => {
+                              stopping.set(false);
+                              job.stop();
+                            }}
+                          />
+                        </If>
                         <Scroll
                           class="flex-1"
                           ref={(node) => {
@@ -807,7 +878,7 @@ export function Editor({ s }: { s: State }) {
                                 <Button
                                   testID="open-studio"
                                   style={s.phone() ? sharedRowAction : {}}
-                                  disabled={busy()}
+                                  disabled={blocked()}
                                   icon="file-text"
                                   variant="tinted"
                                   text={t(s.phone() ? "actions.design" : "studio.title")}
@@ -818,31 +889,25 @@ export function Editor({ s }: { s: State }) {
                                   <Button
                                     testID="open-split"
                                     style={s.phone() ? sharedRowAction : {}}
-                                    disabled={busy()}
+                                    disabled={blocked()}
                                     icon="columns-3"
                                     variant="outline"
                                     text={t(s.phone() ? "studioFlow.split" : "split.title")}
                                     accessibilityLabel={t("split.title")}
-                                    onPress={() => s.splitPage.set("raw")}
+                                    onPress={openSplit}
                                   />
                                 </If>
                               </View>
-                              <If when={canDesign()}>
-                                <View class="flex-row flex-wrap gap-2">
-                                  <Each of={["technical", "ux", "ui"] as Section[]}>
-                                    {(section) => (
-                                      <Button
-                                        testID={"edit-design-" + section()}
-                                        style={optionStyle()}
-                                        disabled={busy()}
-                                        size="small"
-                                        variant="outline"
-                                        text={t("studio." + section())}
-                                        onPress={() => openStudio(section())}
-                                      />
-                                    )}
-                                  </Each>
-                                </View>
+                              <If when={!!draft().design}>
+                                <DesignFlow
+                                  s={s}
+                                  task={draft()}
+                                  staged={picks().length}
+                                  disabled={blocked()}
+                                  open={openStudio}
+                                  split={openSplit}
+                                  plan={() => s.planning.set(true)}
+                                />
                               </If>
                               <If when={!!picks().length}>
                                 <View class="rounded-lg p-3 gap-2" style={{ backgroundColor: c().tint }}>
@@ -855,10 +920,11 @@ export function Editor({ s }: { s: State }) {
                                   {stagedSummary()}
                                   <Button
                                     testID="staged-review"
+                                    disabled={blocked()}
                                     style={s.phone() ? { height: 44, borderRadius: 12 } : {}}
                                     variant="outline"
                                     text={t("uxedit.review")}
-                                    onPress={() => s.splitPage.set("raw")}
+                                    onPress={openSplit}
                                   />
                                 </View>
                               </If>
@@ -1065,6 +1131,7 @@ export function Editor({ s }: { s: State }) {
                                 <If when={!!draft().id}>
                                   <Button
                                     testID="toggle"
+                                    disabled={blocked()}
                                     style={s.phone() ? touchAction : {}}
                                     variant="tinted"
                                     text={t(draft().finished ? "editor.reopen" : "editor.complete")}
@@ -1081,7 +1148,7 @@ export function Editor({ s }: { s: State }) {
                             primary={{
                               id: "save-next",
                               variant: "tinted",
-                              disabled: busy() || !draft().text?.trim(),
+                              disabled: blocked() || !draft().text?.trim(),
                               text: t("uxedit.saveAgain"),
                               press: () => save(false, true),
                             }}
@@ -1091,6 +1158,7 @@ export function Editor({ s }: { s: State }) {
                     }
                   >
                     <Studio
+                      job={job}
                       back={studioBack}
                       section={studioSection}
                       staged={picks().length}
@@ -1106,6 +1174,7 @@ export function Editor({ s }: { s: State }) {
                 }
               >
                 <Split
+                  job={job}
                   s={s}
                   back={splitBack}
                   draft={draft}

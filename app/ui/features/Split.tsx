@@ -10,7 +10,10 @@ import { ActionFooter } from "../shared/ActionFooter";
 import { PanelHeader } from "../shared/PanelHeader";
 import { confirmed, readBook, sections, type Section } from "./design";
 
+import type { Generation } from "./generation";
+
 type ReviewProps = {
+  job: Generation;
   s: State;
   draft: () => draft;
   rows: () => splitRow[];
@@ -32,7 +35,7 @@ export function Split(p: ReviewProps) {
   const fromLines = s.splitPage() === "lines";
   const source = signal(fromLines ? "raw" : s.splitPage() || "raw");
   const pending = signal(false),
-    busy = signal(false),
+    busy = p.job.busy,
     saving = signal(false),
     error = signal("");
 
@@ -101,20 +104,17 @@ export function Split(p: ReviewProps) {
   const note = (value: string) => (
     <Text style={{ color: c().muted, fontSize: 12, lineHeight: 18 }}>{value}</Text>
   );
-  function append(plan: splitPlan) {
+  function append(plan: splitPlan, minimized = false): string {
     if (plan.error || !plan.rows?.length) {
-      error.set(plan.error || "ai.invalid");
-      return;
+      return plan.error || "ai.invalid";
     }
     const rows = p.rows();
     if (rows.length + plan.rows.length > 40) {
-      error.set("split.limit");
-      return;
+      return "split.limit";
     }
     const ids = plan.rows.map((r) => r.code);
     if (ids.some((id, i) => !id || ids.indexOf(id) !== i)) {
-      error.set("split.badCode");
-      return;
+      return "split.badCode";
     }
     const remap = (id: string) => {
       const i = ids.indexOf(id);
@@ -125,34 +125,41 @@ export function Split(p: ReviewProps) {
       code: remap(r.code || ""),
       needs: (r.needs || []).map(remap),
     }));
-    clearing.set(false);
     p.setRows([...rows, ...added]);
-    active.set(added[0].code);
-    error.set("");
-    pending.set(false);
+    if (!minimized) {
+      clearing.set(false);
+      active.set(added[0].code);
+      pending.set(false);
+      error.set("");
+    }
+    return "";
   }
-  if (fromLines && !p.rows().length) append(s.go.splitLines(material()));
-  let sequence = 0;
+  function splitLines() {
+    error.set(append(s.go.splitLines(material())));
+  }
+  if (fromLines && !p.rows().length) splitLines();
   function stop() {
-    sequence++;
-    if (busy()) s.go.cancelAI();
-    busy.set(false);
+    p.job.stop();
     pending.set(false);
   }
-  cleanup(stop);
   async function generate() {
     if (frozen()) return;
-    const token = ++sequence;
-    busy.set(true);
+    const input = material(),
+      original = p.draft();
     error.set("");
-    try {
-      const response = await s.go.proposeSplit(material());
-      if (sequence === token) append(response);
-    } catch {
-      if (sequence === token) error.set("ai.connection");
-    } finally {
-      if (sequence === token) busy.set(false);
-    }
+    await p.job.run(
+      () => s.go.proposeSplit(input),
+      (result, minimized) => {
+        if (
+          minimized &&
+          (p.draft().text !== original.text ||
+            (input.kind !== "raw" && !confirmed(doc, p.draft(), input.kind as Section)))
+        )
+          return "split.sourceChanged";
+        return append(result, minimized);
+      },
+      (key) => error.set(key),
+    );
   }
   async function commit() {
     if (frozen() || review().error || !review().count || pending()) return;
@@ -195,7 +202,7 @@ export function Split(p: ReviewProps) {
     id: "split-local",
     text: t("split.local"),
     disabled: frozen(),
-    press: () => append(s.go.splitLines(material())),
+    press: splitLines,
   });
   const aiAction = () => ({
     id: "split-prepare",
@@ -213,6 +220,7 @@ export function Split(p: ReviewProps) {
       <View class="gap-2 rounded-xl p-3" style={{ backgroundColor: c().tint }}>
         {note((config().endpoint || "") + " · " + (config().model || ""))}
         {note(t("split.disclosure"))}
+        <If when={busy()}>{note(t("studio.generating"))}</If>
         <Text style={{ color: c().text, fontSize: 12 }}>{preview()}</Text>
       </View>
     );
@@ -307,7 +315,7 @@ export function Split(p: ReviewProps) {
             text={t("split.add")}
             disabled={frozen()}
             onPress={() => {
-              append({ rows: [{ code: "new", selected: true }] });
+              error.set(append({ rows: [{ code: "new", selected: true }] }));
               if (!error()) select(active());
             }}
           />
@@ -462,14 +470,16 @@ export function Split(p: ReviewProps) {
         inline
         secondary={{ id: "split-cancel", text: t("common.cancel"), press: stop }}
         primary={
-          config().enabled
-            ? {
-                id: "split-send",
-                text: t(busy() ? "studio.generating" : "studio.send"),
-                disabled: !preview() || busy(),
-                press: generate,
-              }
-            : { id: "split-config", text: t("studio.configureAI"), press: () => s.aiSetup.set(true) }
+          busy()
+            ? { id: "split-minimize", text: t("flowAI.minimize"), press: () => p.job.minimize("split") }
+            : config().enabled
+              ? {
+                  id: "split-send",
+                  text: t(busy() ? "studio.generating" : "studio.send"),
+                  disabled: !preview() || busy(),
+                  press: generate,
+                }
+              : { id: "split-config", text: t("studio.configureAI"), press: () => s.aiSetup.set(true) }
         }
       />
     );

@@ -4,7 +4,7 @@ import { Button as Stage } from "nsgo/base";
 import { fadeOnChange } from "../shared/motion";
 import { StudioReader } from "./StudioReader";
 import { StudioHistory } from "./StudioHistory";
-import { Button, Input, Switch } from "nsgo/ui";
+import { Button, Input, Select, Switch } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { draft, requestData, suggestedField } from "hopper/native";
 import type { State } from "../state";
@@ -19,6 +19,8 @@ import {
   reviewedRules,
   baseline,
   confirmed,
+  stageStatus,
+  nextStage,
   delivery,
   readBook,
   sections,
@@ -27,7 +29,10 @@ import {
   type Section,
 } from "./design";
 
+import type { Generation } from "./generation";
+
 export function Studio(p: {
+  job: Generation;
   back: { request: (() => void) | undefined };
   section: { (): Section; set(value: Section): void };
   staged: number;
@@ -50,37 +55,36 @@ export function Studio(p: {
     contextOpen = signal(false);
   const error = signal(""),
     copied = signal(false),
-    busy = signal(false);
+    busy = p.job.busy;
   const pending = signal<requestData | null>(null);
-  const wide = () => !s.phone() && kind() !== "ui";
+  const wide = () => !s.phone();
   const baseReady = () => confirmed(book(), p.draft(), "requirements");
   const canDesign = () => kind() === "requirements" || baseReady();
   const isApproved = () => confirmed(book(), p.draft(), kind());
-  const status = (key: Section) => {
-    const doc = book()[key];
-    if (key !== "requirements" && doc.approved && !baseReady()) return "review";
-    if (confirmed(book(), p.draft(), key)) return "confirmed";
-    if (doc.basis && doc.basis !== baseline(book(), p.draft(), key)) return "review";
-    return doc.body || doc.candidate ? "draft" : "empty";
-  };
-  const next = computed(() => {
-    if (!baseReady()) return "requirements";
-    return (
-      sections.find((key) => status(key) === "review") ||
-      sections.find((key) => !confirmed(book(), p.draft(), key))
-    );
-  });
+  const status = (key: Section) => stageStatus(book(), p.draft(), key);
+  const next = computed(() => nextStage(book(), p.draft()));
+  const stale = () =>
+    !canDesign() || (!!part().candidateBasis && part().candidateBasis !== baseline(book(), p.draft(), kind()));
+  const rule = signal("");
+  const rules = computed(() => s.go.changedRules("", part().body) || []);
+  const selectedRule = () => (rules().includes(rule()) ? rule() : "");
+  const changes = computed(() =>
+    !part().body || !part().candidate
+      ? []
+      : (s.go.compareDesign(part().body, part().candidate?.body || "") || []).filter(
+          (line) => line.kind !== "same",
+        ),
+  );
+  const comparing = signal(false);
   const canSplit = () => !p.draft().parentID && !p.draft().finished && (isApproved() || !!p.staged);
   const canPlan = () => !p.draft().container && !p.draft().finished && !p.staged && isApproved();
   const disabled = () => busy() || !!pending();
-  let sequence = 0;
+
   function stop() {
-    sequence++;
-    if (busy()) s.go.cancelAI();
-    busy.set(false);
+    p.job.stop();
     pending.set(null);
   }
-  cleanup(stop);
+
   p.back.request = back;
   cleanup(() => {
     p.back.request = undefined;
@@ -122,6 +126,8 @@ export function Studio(p: {
     pending.set(null);
     error.set("");
     editingSpec.set(false);
+    rule.set("");
+    comparing.set(false);
     kind.set(key);
   }
   const changed = computed(() => {
@@ -143,6 +149,7 @@ export function Studio(p: {
     inspecting.set(false);
     pending.set({
       kind: kind(),
+      rule: selectedRule(),
       language: t("studio.language"),
       requirements: book().requirements.approved,
       previous: part().body,
@@ -159,44 +166,71 @@ export function Studio(p: {
   async function generate() {
     const request = pending();
     if (!request || busy()) return;
-    const token = ++sequence;
-    busy.set(true);
+    const target = kind(),
+      current = book(),
+      basis = baseline(current, p.draft(), target);
+    const data = requestDraft();
     error.set("");
-    try {
-      const response = await s.go.generateDesign(requestDraft(), request);
-      if (sequence !== token) return;
-      if (response.error || !response.body) {
-        error.set(response.error || "ai.invalid");
-        return;
-      }
-      patch({ candidate: response });
-      pending.set(null);
-    } catch {
-      if (sequence === token) error.set("ai.connection");
-    } finally {
-      if (sequence === token) busy.set(false);
-    }
+    await p.job.run(
+      () => s.go.generateDesign(data, request),
+      (response, minimized) => {
+        if (response.error || !response.body) return response.error || "ai.invalid";
+        const change = { candidate: response, candidateBasis: basis, candidateRule: request.rule };
+        if (minimized) {
+          // Keep any changes made to the form during generation. Only stage the
+          // new proposal; it cannot replace an approved or manually edited draft.
+          const next = { ...current, [target]: { ...current[target], ...change } };
+          p.setDraft({ ...p.draft(), design: JSON.stringify(next) });
+        } else {
+          comparing.set(!!request.rule);
+          patch(change);
+        }
+        return "";
+      },
+      (key) => error.set(key),
+    );
+  }
+  function discardProposal() {
+    patch({ candidate: undefined, candidateBasis: undefined, candidateRule: undefined });
   }
   const revisions = computed(() => {
     const proposed = part().candidate?.body;
-    if (!proposed || !part().body || kind() === "ui") return [];
+    if (!proposed || !part().body || kind() === "ui" || part().candidateRule || stale()) return [];
     return (s.go.changedRules(part().body, proposed) || []).filter(
       (id) => s.go.mergeRule(part().body, proposed, id) !== part().body,
     );
   });
   function adoptRule(id: string) {
     const body = s.go.mergeRule(part().body, part().candidate?.body || "", id);
-    patch({ body });
+    patch({ body, basis: part().basis || baseline(book(), p.draft(), kind()) });
   }
   function useProposal() {
     const next = part().candidate;
-    if (!next?.body) return;
+    if (!next?.body || stale() || !canDesign()) return;
     const previous = part();
+    if (previous.candidateRule) {
+      const body = s.go.mergeRule(previous.body, next.body, previous.candidateRule);
+      if (body === previous.body) {
+        error.set("flowAI.noChange");
+        return;
+      }
+      patch({
+        body,
+        basis: previous.basis || baseline(book(), p.draft(), kind()),
+        candidate: undefined,
+        candidateBasis: undefined,
+        candidateRule: undefined,
+        instruction: "",
+      });
+      return;
+    }
     const revised = {
       ...previous,
       body: next.body,
       spec: next.spec || "",
       candidate: undefined,
+      candidateBasis: undefined,
+      candidateRule: undefined,
       basis: previous.approved ? previous.basis : baseline(book(), p.draft(), kind()),
       instruction: "",
     };
@@ -360,6 +394,12 @@ export function Studio(p: {
     return (
       <View class="rounded-lg p-3 gap-2" style={{ backgroundColor: c().tint }}>
         {label("send")}
+        <If when={!!pending()?.rule}>
+          <Note s={s} text={t("flowAI.only", { rule: pending()?.rule || "" })} />
+        </If>
+        <If when={busy()}>
+          <Note s={s} text={t("studio.generating")} />
+        </If>
         <Note s={s} text={(config().model || "") + " · " + (config().endpoint || "")} />
         <Note s={s} text={t("studio.privacy") + (pending()?.directory ? " " + t("studio.names") : "")} />
         <Button
@@ -381,12 +421,15 @@ export function Studio(p: {
         s={s}
         inline={!s.phone()}
         secondary={{ id: "studio-cancel", text: t("common.cancel"), press: back }}
-        primary={{
-          id: "studio-send",
-          text: t(busy() ? "studio.generating" : error() ? "studio.retry" : "studio.send"),
-          disabled: busy(),
-          press: generate,
-        }}
+        primary={
+          busy()
+            ? { id: "studio-minimize", text: t("flowAI.minimize"), press: () => p.job.minimize(kind()) }
+            : {
+                id: "studio-send",
+                text: t(error() ? "studio.retry" : "studio.send"),
+                press: generate,
+              }
+        }
       />
     );
   }
@@ -427,9 +470,9 @@ export function Studio(p: {
         secondary: {
           id: "studio-reject",
           text: t("studio.discard"),
-          press: () => patch({ candidate: undefined }),
+          press: discardProposal,
         },
-        primary: { id: "studio-adopt", text: t("studio.adopt"), press: useProposal },
+        primary: { id: "studio-adopt", text: t("studio.adopt"), disabled: stale(), press: useProposal },
       };
     if (!part().body.trim()) return { primary: assistAction() };
     return {
@@ -458,7 +501,7 @@ export function Studio(p: {
           </If>
           <View class="rounded-lg px-2 py-1" style={{ backgroundColor: c().tint }}>
             <Text style={{ color: status(kind()) === "review" ? c().warn : c().accent, fontSize: 12 }}>
-              {t("studio." + status(kind()))}
+              {t(status(kind()) === "proposal" ? "flowAI.proposal" : "studio." + status(kind()))}
             </Text>
           </View>
         </View>
@@ -479,7 +522,41 @@ export function Studio(p: {
         </If>
         <If when={part().candidate?.body}>
           <View class="gap-3 rounded-xl p-3" style={{ backgroundColor: c().tint }}>
-            {label("proposed")}
+            <Text style={{ color: c().text, fontSize: 14, fontWeight: 600 }}>
+              {part().candidateRule
+                ? t("flowAI.only", { rule: part().candidateRule || "" })
+                : t("studio.proposed")}
+            </Text>
+            <If when={stale()}>
+              <Text role="alert" testID="studio-stale-proposal" style={{ color: c().warn, fontSize: 13 }}>
+                {t("flowAI.stale")}
+              </Text>
+            </If>
+            <If when={!!changes().length}>
+              <Button
+                testID="studio-compare"
+                variant="outline"
+                style={{ minHeight: s.touch() ? 44 : 32 }}
+                text={t(comparing() ? "compose.hide" : "compose.changes")}
+                onPress={() => comparing.set(!comparing())}
+              />
+              <If when={comparing()}>
+                <Each of={changes()} key="index">
+                  {(line, i) => (
+                    <Text
+                      testID={"studio-delta-" + i()}
+                      style={{
+                        color: line().kind === "remove" ? c().warn : c().accent,
+                        fontSize: 14,
+                        lineHeight: 21,
+                      }}
+                    >
+                      {(line().kind === "remove" ? "− " : "+ ") + line().text}
+                    </Text>
+                  )}
+                </Each>
+              </If>
+            </If>
             <Button
               testID="studio-read-proposal"
               size="small"
@@ -516,13 +593,14 @@ export function Studio(p: {
                   testID="studio-adopt"
                   variant="primary"
                   text={t("studio.adopt")}
+                  disabled={stale() || !canDesign()}
                   onPress={useProposal}
                 />
                 <Button
                   testID="studio-reject"
                   variant="secondary"
                   text={t("studio.discard")}
-                  onPress={() => patch({ candidate: undefined })}
+                  onPress={discardProposal}
                 />
               </If>
             </View>
@@ -585,6 +663,41 @@ export function Studio(p: {
         </If>
         <If when={!part().candidate && !pending()}>
           <If when={!!config().enabled}>
+            <If when={!!rules().length}>
+              <Text style={{ color: c().muted, fontSize: 13 }}>{t("flowAI.scope")}</Text>
+              <If
+                when={rules().length <= 4}
+                else={
+                  <Select
+                    testID="studio-rule"
+                    searchable
+                    accessibilityLabel={t("flowAI.scope")}
+                    style={{ width: "100%", minHeight: 44 }}
+                    value={selectedRule() || "all"}
+                    options={["all", ...rules()].map((value) => ({
+                      value,
+                      label: value === "all" ? t("flowAI.all") : value,
+                    }))}
+                    onChange={({ value }) => rule.set(value === "all" ? "" : value)}
+                  />
+                }
+              >
+                <View class="flex-row flex-wrap gap-2">
+                  <Each of={["all", ...rules()]} key="index">
+                    {(id) => (
+                      <Button
+                        testID={"studio-rule-" + id()}
+                        variant={(selectedRule() || "all") === id() ? "tinted" : "outline"}
+                        size="small"
+                        style={s.touch() ? { minWidth: 44, minHeight: 44 } : {}}
+                        text={id() === "all" ? t("flowAI.all") : id()}
+                        onPress={() => rule.set(id() === "all" ? "" : id())}
+                      />
+                    )}
+                  </Each>
+                </View>
+              </If>
+            </If>
             {area(
               "instruction",
               () => part().instruction,
@@ -676,7 +789,11 @@ export function Studio(p: {
                       selected={kind() === key()}
                       disabled={busy()}
                       onPress={() => select(key())}
-                      accessibilityLabel={t("studio." + key()) + " · " + t("studio." + status(key()))}
+                      accessibilityLabel={
+                        t("studio." + key()) +
+                        " · " +
+                        t(status(key()) === "proposal" ? "flowAI.proposal" : "studio." + status(key()))
+                      }
                       style={{ minHeight: 54, backgroundColor: kind() === key() ? c().tint : c().canvas }}
                     >
                       <Text
@@ -705,7 +822,9 @@ export function Studio(p: {
                             ? "studioFlow.recheck"
                             : status(key()) === "empty"
                               ? "studioFlow.empty"
-                              : "studio." + status(key()),
+                              : status(key()) === "proposal"
+                                ? "flowAI.proposal"
+                                : "studio." + status(key()),
                         )}
                       </Text>
                     </Stage>
@@ -803,6 +922,14 @@ export function Studio(p: {
                     borderColor: c().line,
                   }}
                 >
+                  <If when={!!part().body && !!part().candidate}>
+                    <View class="gap-2 p-4" style={{ backgroundColor: c().surface }}>
+                      {label("body")}
+                      <Text testID="studio-before" style={{ color: c().text, fontSize: 14, lineHeight: 21 }}>
+                        {part().body}
+                      </Text>
+                    </View>
+                  </If>
                   {sourcePanel()}
                 </Scroll>
                 <Scroll class="flex-1">{sectionPanel()}</Scroll>

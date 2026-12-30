@@ -162,8 +162,8 @@ type proposal struct {
 type suggestedField struct{ Name, Value, Quote string }
 
 type requestData struct {
-	Kind, Language, Requirements, Context, Answers, Previous, Instruction, PreviousSpec string
-	Directory                                                                           bool
+	Kind, Language, Requirements, Context, Answers, Previous, Instruction, PreviousSpec, Rule string
+	Directory                                                                                 bool
 }
 
 // Build an explicit allowlist. Never serialize the full draft, other task text,
@@ -185,6 +185,9 @@ func (w *Workspace) DesignPayload(d draft, r requestData) string {
 		"previous":     r.Previous,
 		"instruction":  r.Instruction,
 		"language":     r.Language,
+	}
+	if r.Rule != "" {
+		input["reviseOnly"] = r.Rule
 	}
 	if r.Kind == "ui" && assistant.ValidSpec(r.PreviousSpec) {
 		input["previousSpec"] = json.RawMessage(r.PreviousSpec)
@@ -214,6 +217,12 @@ func (w *Workspace) GenerateDesign(parent context.Context, d draft, r requestDat
 	if r.Kind != "requirements" && strings.TrimSpace(r.Requirements) == "" {
 		return proposal{Error: "ai.baseline"}
 	}
+	if r.Rule != "" {
+		if !slices.Contains(assistant.ChangedRules("", r.Previous), r.Rule) {
+			return proposal{Error: "flowAI.noChange"}
+		}
+		system += ` Revise only the rule named by reviseOnly. In body, give its full standalone replacement, beginning with its original R-number. Keep unrelated rules, fields, questions and preview data unchanged.`
+	}
 	ctx, done := w.beginAI(parent)
 	defer done()
 	raw := w.DesignPayload(d, r)
@@ -233,6 +242,15 @@ func (w *Workspace) GenerateDesign(parent context.Context, d draft, r requestDat
 	}
 	if r.Kind != "requirements" && !assistant.KnownRules(r.Requirements, suggestion.Body) {
 		return proposal{Error: "ai.unknownRule"}
+	}
+	// Enforce the selected scope locally even if a provider rewrites unrelated
+	// rules or tries to change the preview, clarification list or task fields.
+	if r.Rule != "" {
+		merged := assistant.MergeRule(r.Previous, suggestion.Body, r.Rule)
+		if merged == r.Previous {
+			return proposal{Error: "flowAI.noChange"}
+		}
+		return proposal{Body: merged}
 	}
 	out := proposal{Body: suggestion.Body, Spec: suggestion.Spec, Questions: suggestion.Questions}
 	if r.Kind == "requirements" {
