@@ -1,0 +1,279 @@
+import { BackHandler } from "nsgo/mobile";
+import { Clipboard, keymap, cleanup, computed, effect, signal, Text, untracked, View } from "nsgo";
+import { Button, Icon, IconButton } from "nsgo/ui";
+import { t } from "nsgo/i18n";
+import type { Highlight, reportPreview } from "hopper/native";
+import type { State } from "../state";
+import { Heading, Note } from "../shared/Typography";
+import { Cards } from "../shared/TaskCards";
+
+export function Report({ s }: { s: State }) {
+  const c = s.colors;
+  const title = () => t(["report.weekly", "report.monthly", "report.annual"][s.span()]);
+  const language = computed(() => s.prefs().language);
+  const totals = () => t("report.summary", { count: s.data().count, days: s.data().days });
+  const preview = signal<reportPreview | null>(null);
+  const items = signal<Highlight[]>([]);
+  const busy = signal(false),
+    inspecting = signal(false),
+    batch = signal(0);
+  const error = signal(""),
+    copied = signal(""),
+    expanded = signal(-1);
+  const cited = computed(() => new Set(items().flatMap((h) => h.taskIDs || [])).size);
+  const tasks = computed(() => (s.data().groups || []).flatMap((g) => g.items || []));
+  let sequence = 0;
+  function stop() {
+    sequence++;
+    if (busy()) s.go.cancelAI();
+    busy.set(false);
+    preview.set(null);
+    inspecting.set(false);
+    batch.set(0);
+    error.set("");
+  }
+  cleanup(stop);
+  function back() {
+    if (s.page() !== "home") return false;
+    if (inspecting()) inspecting.set(false);
+    else if (preview() || error()) stop();
+    else if (expanded() >= 0) expanded.set(-1);
+    else return false;
+    return true;
+  }
+  keymap.bind("escape", back);
+  cleanup(BackHandler.onBackPress(back, { ignoreEscape: true }));
+  // Keep a reviewed result while inspecting a task. A save or period change
+  // invalidates it. Leaving home also cancels any pending model request.
+  effect(() => {
+    s.span();
+    s.data().reportStart;
+    s.revision();
+    language();
+    untracked(() => {
+      stop();
+      items.set([]);
+      expanded.set(-1);
+      copied.set("");
+    });
+  });
+  effect(() => {
+    if (s.page() !== "home") untracked(stop);
+  });
+  function prepare() {
+    stop();
+    const request = s.go.previewReport(s.span(), s.data().reportStart || "", t("studio.language"));
+    if (request.error) error.set(request.error);
+    else preview.set(request);
+  }
+  async function send() {
+    const request = preview();
+    if (!request || busy()) return;
+    const token = ++sequence;
+    busy.set(true);
+    error.set("");
+    inspecting.set(false);
+    try {
+      const result = await s.go.generateReport(request);
+      if (token !== sequence) return;
+      if (result.error || !result.highlights?.length) {
+        error.set(result.error || "report.invalid");
+        if (result.error === "report.changed") preview.set(null);
+        return;
+      }
+      items.set(result.highlights);
+      expanded.set(-1);
+      copied.set("");
+      preview.set(null);
+    } catch {
+      if (token === sequence) error.set("ai.connection");
+    } finally {
+      if (token === sequence) busy.set(false);
+    }
+  }
+  function summaryText() {
+    const lines = items().map(
+      (h, i) => `${i + 1}. ${h.text}  ${(h.taskIDs || []).map((id) => "#" + id).join(" ")}`,
+    );
+    return [`${title()} · ${s.data().label}`, totals(), "", ...lines].join("\n");
+  }
+  async function copy(brief: boolean) {
+    const token = sequence;
+    try {
+      await Clipboard.writeText(brief ? summaryText() : s.data().report || "");
+      if (token === sequence) copied.set(brief ? "brief" : "full");
+    } catch {
+      if (token === sequence) copied.set("failed");
+    }
+  }
+  return (
+    <View
+      class="gap-3 rounded-xl"
+      style={{
+        padding: s.phone() ? 12 : 18,
+        backgroundColor: c().surface,
+        borderColor: c().line,
+        borderWidth: 1,
+      }}
+    >
+      <View class="flex-row flex-wrap gap-3 items-center">
+        <View class="gap-1 min-w-0" style={{ flexGrow: 1 }}>
+          <Heading s={s} title={title()} />
+          <Note s={s} text={s.data().count ? totals() : t("report.empty")} />
+        </View>
+        <If when={s.data().count}>
+          <View class="flex-row flex-wrap gap-2">
+            <Button
+              testID="copy"
+              variant="outline"
+              text={t(copied() === "full" ? "report.copied" : "report.copy")}
+              onPress={() => copy(false)}
+            />
+            <If when={!preview()}>
+              <Button
+                testID="report-prepare"
+                variant="primary"
+                text={t(items().length ? "report.regenerate" : "report.brief")}
+                onPress={prepare}
+              />
+            </If>
+          </View>
+        </If>
+      </View>
+      <If when={!!preview()}>
+        <View class="gap-3 p-3 rounded-lg" style={{ backgroundColor: c().rail }}>
+          <Text style={{ fontSize: 14, fontWeight: 600, color: c().accent }}>
+            {preview()?.model + " · " + preview()?.endpoint}
+          </Text>
+          <Note s={s} text={t("report.privacy")} />
+          <If when={(preview()?.calls || 0) > 1}>
+            <Note s={s} text={t("report.batches", { count: preview()?.calls })} />
+          </If>
+          <View class="flex-row flex-wrap items-center gap-2">
+            <If when={!busy()} else={<Note s={s} text={t("studio.generating")} />}>
+              <Button
+                testID="report-send"
+                text={t(error() ? "studio.retry" : "studio.send")}
+                variant="primary"
+                onPress={send}
+              />
+            </If>
+            <Button testID="report-cancel" text={t("common.cancel")} variant="outline" onPress={stop} />
+            <If when={!busy()}>
+              <Button
+                testID="report-inspect"
+                text={t(inspecting() ? "report.hide" : "studio.inspect")}
+                variant="tinted"
+                onPress={() => inspecting.set(!inspecting())}
+              />
+            </If>
+          </View>
+          <If when={inspecting()}>
+            <If when={(preview()?.payloads?.length || 0) > 1}>
+              <View class="flex-row flex-wrap items-center gap-2">
+                <IconButton
+                  size={40}
+                  icon="chevron-left"
+                  accessibilityLabel={t("period.previous")}
+                  disabled={!batch()}
+                  onPress={() => batch.update((n) => n - 1)}
+                />
+                <Note
+                  s={s}
+                  text={t("report.batch", { index: batch() + 1, count: preview()?.payloads?.length })}
+                />
+                <IconButton
+                  size={40}
+                  icon="chevron-right"
+                  accessibilityLabel={t("period.next")}
+                  disabled={batch() + 1 >= (preview()?.payloads?.length || 0)}
+                  onPress={() => batch.update((n) => n + 1)}
+                />
+              </View>
+            </If>
+            <Text testID="report-payload" style={{ fontSize: 12, lineHeight: 18, color: c().text }}>
+              {preview()?.payloads?.[batch()]}
+            </Text>
+          </If>
+        </View>
+      </If>
+      <If when={!!error()}>
+        <Text testID="report-error" style={{ fontSize: 14, color: c().warn }}>
+          {t(error())}
+        </Text>
+        <If
+          when={["ai.secret", "ai.disabled", "ai.auth", "ai.endpoint", "ai.connection"].includes(error())}
+        >
+          <Button
+            testID="report-setup"
+            text={t("studio.configureAI")}
+            variant="tinted"
+            onPress={() => {
+              s.page.set("settings");
+              s.aiSetup.set(true);
+            }}
+          />
+        </If>
+      </If>
+      <If when={copied() === "failed"}>
+        <Note s={s} text={t("report.copyError")} />
+      </If>
+      <If when={items().length}>
+        <View
+          class="flex-row flex-wrap gap-2 items-center pt-3"
+          style={{ borderTopWidth: 1, borderColor: c().line }}
+        >
+          <Icon name="file-text" size={17} color={c().accent} />
+          <Text class="flex-1" style={{ color: c().accent, fontSize: 15, fontWeight: 700 }}>
+            {t("report.brief")}
+          </Text>
+          <Button
+            testID="report-copy-brief"
+            variant="tinted"
+            text={t(copied() === "brief" ? "studio.copied" : "report.copyBrief")}
+            onPress={() => copy(true)}
+          />
+        </View>
+        <Note s={s} text={t("report.review", { used: cited(), total: s.data().count })} />
+        <Each of={items()} key="index">
+          {(item, i) => (
+            <View class="gap-2 pt-3" style={{ borderTopWidth: 1, borderColor: c().line }}>
+              <View class="flex-row flex-wrap items-center gap-2">
+                <Text
+                  testID={"report-point-" + i()}
+                  style={{
+                    flexBasis: s.phone() ? "100%" : 0,
+                    flexGrow: 1,
+                    color: c().text,
+                    fontSize: 15,
+                    lineHeight: 23,
+                  }}
+                >
+                  {item().text}
+                </Text>
+                <Button
+                  testID={"report-sources-" + i()}
+                  size={s.phone() ? "default" : "small"}
+                  variant="tinted"
+                  text={
+                    expanded() === i()
+                      ? t("report.hide")
+                      : t("report.sources", { count: item().taskIDs?.length })
+                  }
+                  onPress={() => expanded.set(expanded() === i() ? -1 : i())}
+                />
+              </View>
+              <If when={expanded() === i()}>
+                <Cards
+                  s={s}
+                  prefix="report-source-"
+                  list={tasks().filter((task) => item().taskIDs?.includes(task.id))}
+                />
+              </If>
+            </View>
+          )}
+        </Each>
+      </If>
+    </View>
+  );
+}

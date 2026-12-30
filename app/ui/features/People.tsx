@@ -1,4 +1,4 @@
-import { Clipboard, Text, View } from "nsgo";
+import { Text, View } from "nsgo";
 import { Button, Meter } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { type State } from "../state";
@@ -8,17 +8,9 @@ import { Cards } from "../shared/TaskCards";
 export function People({ s }: { s: State }) {
   const c = s.colors,
     report = () => s.tab() === 3;
-  async function copy() {
-    try {
-      await Clipboard.writeText(s.data().report || "");
-      s.notice.set("report.copied");
-    } catch {
-      s.notice.set("report.copyError");
-    }
-  }
   return (
     <View class="gap-3">
-      <If when={report()} else={
+      <If when={!report()}>
         <View class="flex-row items-center gap-2">
           <View class="flex-1 min-w-0">
             <Heading s={s} title={t("team.workload")} />
@@ -31,18 +23,7 @@ export function People({ s }: { s: State }) {
             onPress={() => s.page.set("person")}
           />
         </View>
-      }>
-        <Heading s={s} title={t(["report.weekly", "report.monthly", "report.annual"][s.span()])} />
-      </If>
-      <If when={report()} else={<Note s={s} text={t("team.workDays", { days: s.data().capacity })} />}>
-        <Note s={s} text={t("report.summary", { count: s.data().count, days: s.data().days })} />
-        <If when={s.data().count} else={<Note s={s} text={t("report.empty")} />}>
-          <Button
-            testID="copy" variant="primary"
-            text={t(s.notice() === "report.copied" ? "report.copied" : "report.copy")}
-            onPress={copy}
-          />
-        </If>
+        <Note s={s} text={t("team.workDays", { days: s.data().capacity })} />
       </If>
       <If when={!report() && !s.data().count}>
         <Note s={s} text={t("team.noPlans")} />

@@ -100,6 +100,7 @@ type group struct {
 type snapshot struct {
 	Failed, PreferenceError             bool
 	Label, Previous, Next, Days, Report string
+	ReportStart                         string
 	Capacity, Count, Unplanned          int
 	People                              []string
 	Inbox, Pool, Waiting, Unowned       []card
@@ -186,6 +187,7 @@ func (w *Workspace) View(tab, span int, anchor string) snapshot {
 		return s
 	}
 	if tab == 3 {
+		s.ReportStart = date(p.Start())
 		s.Report = planner.ReportText(list)
 	}
 	byName := planner.ByPerson(list)

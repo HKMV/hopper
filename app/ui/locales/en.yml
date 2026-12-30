@@ -107,6 +107,17 @@ report:
   copyError: "Could not copy the report"
   copied: "Copied to clipboard"
   empty: "No tasks completed in this period."
+  brief: "AI summary"
+  privacy: "Sends the period, language and each completed task’s ID, title, project, module and completion date. A missing title uses the first line. Text fields are limited to 160 characters."
+  batches: "Up to %{count} requests. The same model combines highlights from batches."
+  batch: "Batch %{index} of %{count}"
+  hide: "Hide details"
+  invalid: "Invalid summary or task references. Try again."
+  changed: "The report or model changed. Review the data again."
+  review: "Cites %{used} of %{total} tasks. Check the sources before copying."
+  sources: "View sources (%{count})"
+  copyBrief: "Copy summary"
+  regenerate: "Regenerate"
 
 settings:
   logo: "Logo"

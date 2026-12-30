@@ -60,7 +60,7 @@ function Content(props: { go: Workspace }) {
       <If when={s.data().preferenceError && !popup()}>
         <Note s={s} text={t("settings.error")} />
       </If>
-      <If when={!popup() && s.notice() && s.notice() !== "report.copied"}>
+      <If when={!popup() && s.notice()}>
         <Text class="px-4 py-2" style={{ color: c().warn }}>
           {t(s.notice())}
         </Text>

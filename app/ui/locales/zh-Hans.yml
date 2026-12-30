@@ -107,6 +107,17 @@ report:
   copyError: "复制报告失败"
   copied: "已复制到剪贴板"
   empty: "这段时间没有已完成的任务。"
+  brief: "AI 摘要"
+  privacy: "仅发送周期、语言及已完成任务的编号、标题、项目、模块和完成日期。无标题时使用原文首行，各文本字段最多 160 字。"
+  batches: "最多请求 %{count} 次，分批提炼后将要点交给同一模型汇总。"
+  batch: "第 %{index} 批，共 %{count} 批"
+  hide: "收起内容"
+  invalid: "摘要格式或任务引用无效，请重试。"
+  changed: "报告数据或模型已变更，请重新核对发送内容。"
+  review: "摘要引用了 %{used} / %{total} 项任务，复制前请核对。"
+  sources: "查看 %{count} 项依据"
+  copyBrief: "复制摘要"
+  regenerate: "重新生成"
 
 settings:
   logo: "标志配色"

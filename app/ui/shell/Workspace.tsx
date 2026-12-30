@@ -3,7 +3,8 @@ import { Button, Icon, IconButton, SidebarShell, TabShell } from "nsgo/ui";
 import { Button as NavItem } from "nsgo/base";
 import { t } from "nsgo/i18n";
 import { tabs, type State } from "../state";
-import { Timeline } from "../shared/Timeline";
+import { Report } from "../features/Report";
+import { Timeline, PeriodOverview } from "../shared/Timeline";
 import { Pool } from "../features/Pool";
 import { Board } from "../features/Board";
 import { People } from "../features/People";
@@ -26,6 +27,8 @@ function Home({ s }: { s: State }) {
           >
             <View class="gap-4">
               <Timeline s={s} />
+              <If when={s.tab() === 3}><Report s={s} /></If>
+              <PeriodOverview s={s} />
               <If when={s.tab() === 1} else={<People s={s} />}>
                 <Board s={s} />
               </If>
