@@ -1,6 +1,8 @@
-import { Clipboard, cleanup, computed, Keyboard, signal, Scroll, Text, View } from "nsgo";
+import { clearCopiedLabel } from "../shared/copyFeedback";
+import { Clipboard, cleanup, computed, Keyboard, platform, signal, Scroll, Text, View } from "nsgo";
 import { Button as Stage } from "nsgo/base";
 import { fadeOnChange } from "../shared/motion";
+import { StudioReader } from "./StudioReader";
 import { StudioHistory } from "./StudioHistory";
 import { Button, Input, Switch } from "nsgo/ui";
 import { t } from "nsgo/i18n";
@@ -39,6 +41,7 @@ export function Studio(p: {
   const book = signal(readBook({ ...p.draft(), text: s.capture()?.text || p.draft().text }));
   const kind = p.section;
   const showHistory = signal(false);
+  const reading = signal<"" | "body" | "proposal">("");
   const opacity = fadeOnChange(s, () => `${kind()}/${showHistory()}`);
   const restoring = signal<Revision | null>(null);
   const part = computed(() => book()[kind()]);
@@ -83,6 +86,10 @@ export function Studio(p: {
     p.back.request = undefined;
   });
   function back() {
+    if (reading()) {
+      reading.set("");
+      return;
+    }
     if (pending()) {
       stop();
       error.set("");
@@ -245,6 +252,7 @@ export function Studio(p: {
     const key = names[field.name || ""];
     update({ fields: book().fields.filter((v) => v.name !== field.name) }, { [key]: field.value });
   }
+  clearCopiedLabel(copied, () => copied.set(false));
   async function copy() {
     try {
       await Clipboard.writeText(delivery(book(), p.draft()));
@@ -261,6 +269,7 @@ export function Studio(p: {
       <Input
         testID={"studio-" + id}
         multiline
+        scrollbar
         disabled={busy()}
         accessibilityLabel={t("studio." + id)}
         style={{ height }}
@@ -471,7 +480,22 @@ export function Studio(p: {
         <If when={part().candidate?.body}>
           <View class="gap-3 rounded-xl p-3" style={{ backgroundColor: c().tint }}>
             {label("proposed")}
-            <Text style={{ fontSize: 14, lineHeight: 21, color: c().text }}>{part().candidate?.body}</Text>
+            <Button
+              testID="studio-read-proposal"
+              size="small"
+              variant="outline"
+              style={{ minHeight: s.phone() || platform.idiom === "pad" ? 44 : 32, alignSelf: "flex-start" }}
+              text={t("compose.readCandidate")}
+              onPress={() => {
+                Keyboard.dismiss();
+                reading.set("proposal");
+              }}
+            />
+            <Text
+              style={{ fontSize: 14, lineHeight: 21, color: c().text, numberOfLines: s.phone() ? 8 : 14 }}
+            >
+              {part().candidate?.body}
+            </Text>
             <If when={!!part().candidate?.spec}>
               <DesignPreview s={s} spec={part().candidate?.spec || ""} />
             </If>
@@ -523,6 +547,19 @@ export function Studio(p: {
           (body) => patch({ body }),
           s.phone() ? 156 : 228,
         )}
+        <If when={!!part().body.trim() && !pending()}>
+          <Button
+            testID="studio-read"
+            size="small"
+            variant="secondary"
+            style={{ minHeight: s.phone() || platform.idiom === "pad" ? 44 : 32, alignSelf: "flex-start" }}
+            text={t("compose.read")}
+            onPress={() => {
+              Keyboard.dismiss();
+              reading.set("body");
+            }}
+          />
+        </If>
         <If when={kind() === "ui" && !part().candidate}>
           <Button
             testID="studio-edit-preview"
@@ -856,7 +893,23 @@ export function Studio(p: {
       <If
         when={showHistory()}
         else={
-          <If when={s.aiSetup()} else={layout()}>
+          <If
+            when={s.aiSetup()}
+            else={
+              <If when={!!reading()} else={layout()}>
+                <StudioReader
+                  s={s}
+                  title={
+                    t("studio." + kind()) +
+                    " · " +
+                    t(reading() === "proposal" ? "compose.readCandidate" : "studio.body")
+                  }
+                  body={reading() === "proposal" ? part().candidate?.body || "" : part().body}
+                  back={back}
+                />
+              </If>
+            }
+          >
             <AISettings
               s={s}
               close={() => {

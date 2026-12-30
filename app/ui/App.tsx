@@ -102,7 +102,7 @@ function Content(props: { go: Workspace }) {
                     : "directory.people",
               )}
               width={settings() && !s.aiSetup() ? 816 : 684}
-              height={settings() ? (s.aiSetup() ? 730 : 546) : 620}
+              height={settings() ? (s.aiSetup() ? 730 : 646) : 620}
               instant={s.instantSettings()}
               close={() => (settings() ? s.backSettings() : s.closeDirectory.request?.())}
             >

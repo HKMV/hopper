@@ -55,7 +55,7 @@ function SettingsButton({ s }: { s: State }) {
       icon="settings"
       accessibilityLabel={t("nav.settings")}
       tooltip={t("nav.settings")}
-      size={s.phone() ? 44 : 32}
+      size={s.touch() ? 44 : 32}
       iconSize={17}
       onPress={() => s.openSettings()}
     />
@@ -143,7 +143,7 @@ export function Desktop({ s }: { s: State }) {
           <NavItem
             testID="rail-projects"
             class="flex-row items-center px-3 gap-3 rounded-lg active:opacity-75"
-            style={{ minHeight: 40 }}
+            style={{ minHeight: s.touch()?44:40 }}
             onPress={() => s.guarded(()=>s.page.set("project"))}
           >
             <Icon name="inbox" size={16} color={s.colors().muted} />
@@ -152,7 +152,7 @@ export function Desktop({ s }: { s: State }) {
           <NavItem
             testID="rail-people"
             class="flex-row items-center px-3 gap-3 rounded-lg active:opacity-75"
-            style={{ minHeight: 40 }}
+            style={{ minHeight: s.touch()?44:40 }}
             onPress={() => s.guarded(()=>s.page.set("person"))}
           >
             <Icon name="users" size={16} color={s.colors().muted} />
@@ -162,7 +162,7 @@ export function Desktop({ s }: { s: State }) {
             testID={open() ? "settings" : "hidden-settings"}
             accessibilityLabel={t("nav.settings")}
             class="flex-row items-center px-3 gap-3 rounded-lg active:opacity-75"
-            style={{ minHeight: 40 }}
+            style={{ minHeight: s.touch()?44:40 }}
             onPress={() => s.openSettings()}
           >
             <Icon name="settings" size={16} color={s.colors().muted} />
@@ -177,7 +177,7 @@ export function Desktop({ s }: { s: State }) {
               {(key, index) => (
                 <IconButton
                   testID={"nav-" + index()}
-                  size={34}
+                  size={s.touch()?44:34}
                   iconSize={17}
                   icon={icons[index()]}
                   accessibilityLabel={t(key())}

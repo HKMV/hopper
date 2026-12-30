@@ -78,22 +78,36 @@ export function Cards(p: {
                     </If>
                   </View>
                 </If>
-                <Text style={{ fontSize: 12, color: c().muted, fontWeight: 500 }}>{"#" + item().id}</Text>
+                <Text style={{ fontSize: s.touch() ? 13 : 12, color: c().muted, fontWeight: 500 }}>
+                  {"#" + item().id}
+                </Text>
                 <Text
                   class="flex-1 min-w-0"
-                  style={{ fontSize: 12, numberOfLines: 1, color: c().accent, fontWeight: 600 }}
+                  style={{
+                    fontSize: s.touch() ? 13 : 12,
+                    numberOfLines: 1,
+                    color: c().accent,
+                    fontWeight: 600,
+                  }}
                 >
                   {item().category || t("task.other")}
                 </Text>
                 <If when={!!item().source}>
-                  <Text style={{ fontSize: 12, numberOfLines: 1, maxWidth: "40%", color: c().muted }}>
+                  <Text
+                    style={{
+                      fontSize: s.touch() ? 13 : 12,
+                      numberOfLines: 1,
+                      maxWidth: "40%",
+                      color: c().muted,
+                    }}
+                  >
                     {item().source}
                   </Text>
                 </If>
               </View>
               <Text
                 style={{
-                  fontSize: 15,
+                  fontSize: s.touch() ? 16 : 15,
                   lineHeight: 22,
                   color: c().text,
                   fontWeight: 600,
@@ -104,14 +118,14 @@ export function Cards(p: {
                 {item().title}
               </Text>
               <If when={item().container || item().parentID}>
-                <Text style={{ color: c().accent, fontSize: 12 }}>
+                <Text style={{ color: c().accent, fontSize: s.touch() ? 13 : 12 }}>
                   {item().container
                     ? t("inbox.progress", { done: item().completed, total: item().childCount })
                     : t("split.parent") + " #" + item().parentID}
                 </Text>
               </If>
               <If when={!!item().designProgress}>
-                <Text style={{ fontSize: 12, color: c().accent }}>
+                <Text style={{ fontSize: s.touch() ? 13 : 12, color: c().accent }}>
                   {t("studio.progress") + " · " + item().designProgress}
                 </Text>
               </If>
@@ -126,11 +140,14 @@ export function Cards(p: {
                         backgroundColor: item().done ? c().accent : item().owner ? c().muted : c().amber,
                       }}
                     />
-                    <Text class="flex-1" style={{ fontSize: 12, color: c().muted, numberOfLines: 1 }}>
+                    <Text
+                      class="flex-1"
+                      style={{ fontSize: s.touch() ? 13 : 12, color: c().muted, numberOfLines: 1 }}
+                    >
                       {item().owner || t("task.pending")}
                     </Text>
                   </View>
-                  <Text style={{ fontSize: 12, color: c().muted }}>
+                  <Text style={{ fontSize: s.touch() ? 13 : 12, color: c().muted }}>
                     {item().done
                       ? t("task.doneDate", { date: item().done })
                       : item().schedule || t("task.unscheduled")}
@@ -140,7 +157,7 @@ export function Cards(p: {
                       class="rounded-md px-2 py-1"
                       style={{ backgroundColor: chosen(item().id) ? c().surface : c().canvas }}
                     >
-                      <Text style={{ fontSize: 12, color: c().text, fontWeight: 600 }}>
+                      <Text style={{ fontSize: s.touch() ? 13 : 12, color: c().text, fontWeight: 600 }}>
                         {t("common.days", { days: item().days })}
                       </Text>
                     </View>

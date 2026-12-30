@@ -51,10 +51,32 @@ export function NameOptions(p: {
   field: NameField;
   names: string[];
   selected: string;
+  taskID: number;
   choose: (value: string) => void;
 }) {
   const c = p.s.colors,
     query = signal("");
+  // Show the same weekly availability as scheduling, excluding the task being edited.
+  const weeks = [p.s.go.monday(0), p.s.go.monday(1)];
+  const capacity = (name: string, offset: number) => {
+    const load = p.s.go.preview(name, weeks[offset], p.taskID);
+    const balance =
+      load.balance === "0"
+        ? t("compose.full")
+        : t(load.over ? "team.over" : "team.available", { days: load.balance });
+    return {
+      over: !!load.over,
+      text: t("compose.capacity", { week: t(offset ? "period.nextWeek" : "period.currentWeek"), balance }),
+    };
+  };
+  const loads = computed(
+    () =>
+      new Map(
+        p.field === "owner"
+          ? p.names.map((name) => [name, [capacity(name, 0), capacity(name, 1)]] as const)
+          : [],
+      ),
+  );
   const term = () => query().trim();
   const results = computed(() => p.names.filter((v) => v.toLowerCase().includes(term().toLowerCase())));
   return (
@@ -62,7 +84,7 @@ export function NameOptions(p: {
       <Input
         testID="option-search"
         accessibilityLabel={t("directory.search")}
-        placeholder={t("editor." + p.field + "Hint")}
+        placeholder={t("directory.search") + " · " + t("editor." + p.field)}
         value={query()}
         onChange={({ value }) => query.set(value)}
         style={{ height: 44 }}
@@ -92,18 +114,26 @@ export function NameOptions(p: {
             {(name) => (
               <Row
                 testID={"option-" + name()}
-                class="flex-row items-center rounded-lg px-3 active:opacity-75"
+                class="justify-center rounded-lg px-3 py-2 gap-1 active:opacity-75"
                 style={{ minHeight: 46, backgroundColor: p.selected === name() ? c().tint : c().rail }}
                 selected={p.selected === name()}
-                accessibilityLabel={name()}
+                accessibilityLabel={[name(), ...(loads().get(name()) || []).map((v) => v.text)].join(" · ")}
                 onPress={() => p.choose(name())}
               >
-                <Text
-                  class="flex-1"
-                  style={{ fontSize: 15, color: p.selected === name() ? c().accent : c().text }}
-                >
+                <Text style={{ fontSize: 15, color: p.selected === name() ? c().accent : c().text }}>
                   {name()}
                 </Text>
+                <If when={p.field === "owner"}>
+                  <View class="flex-row flex-wrap gap-2" testID={"availability-" + name()}>
+                    <Each of={loads().get(name()) || []} key="index">
+                      {(load) => (
+                        <Text style={{ fontSize: 13, color: load().over ? c().warn : c().muted }}>
+                          {load().text}
+                        </Text>
+                      )}
+                    </Each>
+                  </View>
+                </If>
               </Row>
             )}
           </Each>

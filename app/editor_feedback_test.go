@@ -52,6 +52,8 @@ func TestEditorSaveWithSearch(t *testing.T) {
 	wait("item-1")
 	wait("item-2")
 	press("draft-resume-0")
-	wait("text")
-	a.WaitFor("id:editor-dialog >> text:Pending draft", 2*time.Second)
+	wait("editor-draft-state")
+	a.WaitFor("text:Local draft loaded", 2*time.Second)
+	a.Type("id:text", " edited")
+	a.WaitFor("text:Unsaved edits", 2*time.Second)
 }

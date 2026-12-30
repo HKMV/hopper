@@ -156,7 +156,7 @@ export function createState(go: Workspace) {
       muted: dark ? "#A7B8C0" : "#586C75",
       line: dark ? "#324049" : "#DCE5E7",
       warn: dark ? "#FFB398" : "#A64122",
-      amber: dark ? "#F3C577" : "#A46113",
+      amber: dark ? "#F3C577" : "#90500A",
       amberTint: dark ? "#443321" : "#FFF1D6",
       accent,
       solid: indigo ? "#554BC0" : "#087465",

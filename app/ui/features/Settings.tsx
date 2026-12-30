@@ -3,8 +3,21 @@ import { fadeOnChange } from "../shared/motion";
 import { AISettings } from "./AISettings";
 import { Button } from "nsgo/base";
 import { BackHandler } from "nsgo/mobile";
-import { cleanup, keymap, platform, reduceMotion, Scroll, Text, View, type YNode } from "nsgo";
-import { FormRow, FormSection, Icon, Switch, Tabs } from "nsgo/ui";
+import {
+  appInfo,
+  cleanup,
+  signal,
+  computed,
+  Keyboard,
+  keymap,
+  platform,
+  reduceMotion,
+  Scroll,
+  Text,
+  View,
+  type YNode,
+} from "nsgo";
+import { Input, FormRow, FormSection, Icon, Switch, Tabs } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { type State } from "../state";
 import { PanelHeader } from "../shared/PanelHeader";
@@ -12,6 +25,7 @@ import { Note } from "../shared/Typography";
 
 export function Settings({ s }: { s: State }) {
   const c = s.colors;
+  const version = appInfo().version;
   const group = s.settingsGroup;
   const opacity = fadeOnChange(s, group);
   let scroll: YNode | undefined;
@@ -33,8 +47,55 @@ export function Settings({ s }: { s: State }) {
     { key: "interaction", icon: "sliders-horizontal" },
     { key: "captureTab", icon: "clipboard-list" },
     { key: "aiTab", icon: "sparkles" },
+    { key: "aboutTab", icon: "info" },
   ];
+  const query = signal("");
+  const matches = computed(() =>
+    sections.filter(({ key }) => {
+      const words: Record<string, string[]> = {
+        appearance: [
+          "settings.logo",
+          "settings.language",
+          "settings.mode",
+          "settings.accent",
+          "settings.teal",
+          "settings.indigo",
+        ],
+        interaction: ["inbox.density", "settings.shortcuts", "settings.reduced"],
+        captureTab: ["capture.title", "settings.global"],
+        aiTab: ["ai.model", "aiSettings.title"],
+        aboutTab: ["desk.version"],
+      };
+      return [
+        t("settings." + key),
+        ...words[key].map((k) => t(k)),
+        key === "aiTab" ? "API Key" : "",
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(query().trim().toLowerCase());
+    }),
+  );
+  function find() {
+    return (
+      <View class="gap-2">
+        <Input
+          testID="settings-search"
+          style={{ height: 44 }}
+          accessibilityLabel={t("desk.search")}
+          placeholder={t("desk.search")}
+          value={query()}
+          onChange={({ value }) => query.set(value)}
+        />
+        <If when={!matches().length}>
+          <Note s={s} text={t("work.noMatch")} />
+        </If>
+      </View>
+    );
+  }
   function choose(key: string) {
+    Keyboard.dismiss();
+    query.set("");
     if (key === "aiTab") s.aiSetup.set(true);
     else {
       group.set(key);
@@ -74,6 +135,7 @@ export function Settings({ s }: { s: State }) {
   function mobileGroups() {
     const ai = s.go.aiSettings();
     function summary(key: string) {
+      if (key === "aboutTab") return version ? "Hopper · " + version : "Hopper";
       if (key === "appearance") {
         const lang = s.prefs().language;
         return [
@@ -104,13 +166,18 @@ export function Settings({ s }: { s: State }) {
       );
     }
     return (
-      <Scroll testID="settings-groups" class="flex-1" style={{ backgroundColor: c().canvas }}>
+      <Scroll
+        keyboardShouldPersistTaps="handled"
+        testID="settings-groups"
+        class="flex-1"
+        style={{ backgroundColor: c().canvas }}
+      >
         <View class="gap-4 p-4 self-center" style={{ width: "100%", maxWidth: 600 }}>
+          {find()}
           <FormSection cardStyle={{ backgroundColor: c().surface }}>
-            {sections.slice(0, 2).map(entry)}
-          </FormSection>
-          <FormSection cardStyle={{ backgroundColor: c().surface }}>
-            {sections.slice(2).map(entry)}
+            <Each of={matches()} key={(row) => row.key}>
+              {(section) => entry(section())}
+            </Each>
           </FormSection>
         </View>
       </Scroll>
@@ -326,8 +393,12 @@ export function Settings({ s }: { s: State }) {
               class="gap-1 p-3 pt-5"
               style={{ backgroundColor: c().rail, width: 188, borderColor: c().line, borderRightWidth: 1 }}
             >
-              {sections.map(sectionLink)}
-              <View class="flex-1" />
+              {find()}
+              <Scroll class="flex-1" keyboardShouldPersistTaps="handled">
+                <Each of={matches()} key={(row) => row.key}>
+                  {(section) => sectionLink(section())}
+                </Each>
+              </Scroll>
               <Text class="px-3 pb-2" style={{ fontSize: 12, numberOfLines: 1, color: c().muted }}>
                 {t("settings.aiTab") + " · " + (ai.enabled ? ai.model || t("ai.model") : t("studio.off"))}
               </Text>
@@ -336,6 +407,7 @@ export function Settings({ s }: { s: State }) {
           <If when={!s.phone() || !!group()} else={mobileGroups()}>
             <Scroll
               class="flex-1"
+              keyboardShouldPersistTaps="handled"
               ref={(node) => {
                 scroll = node;
               }}
@@ -351,12 +423,25 @@ export function Settings({ s }: { s: State }) {
                   paddingBottom: 20,
                 }}
               >
+                <If when={!s.phone() && !!s.notice()}>
+                  <Note s={s} text={t(s.notice())} />
+                </If>
                 <If when={s.data().preferenceError}>
                   <Note s={s} text={t("settings.error")} />
                 </If>
                 <If when={current() === "appearance"}>{display()}</If>
                 <If when={current() === "interaction"}>{interaction()}</If>
                 <If when={current() === "captureTab"}>{capture()}</If>
+                <If when={current() === "aboutTab"}>
+                  <View class="items-center gap-3 py-6">
+                    <Icon name={s.logo()} size={64} />
+                    <Text style={{ fontSize: 22, fontWeight: 700, color: c().text }}>Hopper</Text>
+                    <If when={!!version}>
+                      <Note s={s} text={t("desk.version") + " " + version} />
+                    </If>
+                    <Note s={s} text={t("desk.about")} />
+                  </View>
+                </If>
               </View>
             </Scroll>
           </If>

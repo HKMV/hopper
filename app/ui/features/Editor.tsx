@@ -2,14 +2,26 @@ import { ActionFooter, touchAction, sharedRowAction } from "../shared/ActionFoot
 import { ActionPanel } from "../shared/ActionPanel";
 import { PageDialog } from "../shared/PageDialog";
 import { RequestFields, NameOptions, type NameField } from "./RequestFields";
-import type { Section } from "./design";
+import { confirmed, readBook, type Section } from "./design";
 import { BackHandler } from "nsgo/mobile";
 import { Advice } from "./Advice";
 import { Split } from "./Split";
 import { keepLocalDraft, loadLocalDraft, removeLocalDraft } from "./DraftTray";
 import type { draft as RequestDraft, splitRow } from "hopper/native";
 import { Studio } from "./Studio";
-import { Clipboard, Keyboard, cleanup, keymap, computed, signal, Scroll, Text, View } from "nsgo";
+import {
+  Clipboard,
+  Keyboard,
+  cleanup,
+  keymap,
+  computed,
+  signal,
+  Scroll,
+  Text,
+  View,
+  type YNode,
+  platform,
+} from "nsgo";
 import { Button, DatePicker, Icon, IconButton, Input } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { type State } from "../state";
@@ -17,6 +29,11 @@ import { PanelHeader } from "../shared/PanelHeader";
 
 export function Editor({ s }: { s: State }) {
   const c = s.colors;
+  const touch = () => s.phone() || platform.idiom === "pad";
+  const optionStyle = () => (touch() ? { minHeight: 44, minWidth: 44 } : {});
+  const compact = () => s.phone() && platform.idiom !== "phone";
+  const loaded = signal("");
+  const fieldError = signal("");
   const detailed = signal(
     !s.phone() || !!s.selected() || s.resumeID() >= 0 || !!s.splitPage() || s.instantEditor(),
   );
@@ -40,6 +57,13 @@ export function Editor({ s }: { s: State }) {
     justSaved = signal(false);
   const studioBack = { request: undefined as (() => void) | undefined };
   const studioSection = signal<Section>("requirements");
+  const canDesign = computed(() => !!draft().design && confirmed(readBook(draft()), draft(), "requirements"));
+  function openStudio(section: Section) {
+    Keyboard.dismiss();
+    fieldError.set("");
+    studioSection.set(section);
+    s.studio.set(true);
+  }
   const splitBack = { request: undefined as (() => void) | undefined };
   let pendingFinish = false,
     addNext = false;
@@ -61,6 +85,8 @@ export function Editor({ s }: { s: State }) {
     return matches(modules(), term);
   });
   const picks = signal<splitRow[]>([]);
+  const restored = computed(() => !!loaded() && loaded() === JSON.stringify([draft(), picks()]));
+  const modified = computed(() => !restored() && (picks().length > 0 || JSON.stringify(draft()) !== initial));
   const staged = computed(() => (picks().length ? s.go.reviewSplit(draft(), picks()) : undefined));
   function stagedSummary() {
     return (
@@ -105,6 +131,7 @@ export function Editor({ s }: { s: State }) {
       );
       initial = JSON.stringify(original);
       picks.set(entry.rows);
+      loaded.set(JSON.stringify([draft(), picks()]));
       dialog.set("");
     } catch {
       if (mounted) dialog.set("failed");
@@ -188,6 +215,7 @@ export function Editor({ s }: { s: State }) {
         s.notice.set("capture.empty");
         return;
       }
+      fieldError.set("");
       draft.set({ ...draft(), text });
       s.notice.set("");
     } catch {
@@ -198,6 +226,7 @@ export function Editor({ s }: { s: State }) {
   function accept(owner: string, days: string, plan: string) {
     const task = draft();
     previous.set({ owner: task.owner, days: task.days, plan: task.plan });
+    fieldError.set("");
     draft.set({ ...task, owner, days, plan });
     s.notice.set("");
     s.planning.set(false);
@@ -244,12 +273,32 @@ export function Editor({ s }: { s: State }) {
   }
   const load = computed(() => s.go.preview(draft().owner || "", draft().plan || "", draft().id));
   type FieldID = "headline" | "source" | "text" | "project" | "module" | "owner" | "days";
+  const fieldsByError: Record<string, string> = {
+    "editor.emptyText": "text",
+    "editor.needOwner": "owner",
+    "editor.invalidDays": "days",
+    "editor.invalidDate": "date",
+  };
+  const invalid = () => fieldsByError[fieldError()];
+  const controls: Record<string, YNode> = {};
+  let form: YNode | undefined;
+  // Measure in page coordinates so the same logic works in one or two columns.
+  async function reveal(target: string) {
+    const container = form,
+      input = controls[target];
+    if (!container || !input) return;
+    const [viewport, box] = await Promise.all([container.measure(), input.measure()]);
+    if (!mounted || !viewport || !box || form !== container || controls[target] !== input) return;
+    container.scrollBy({ y: box.pagePosition.y - viewport.pagePosition.y - (touch() ? 68 : 52) });
+    if (target !== "date") input.focus();
+  }
   function setField(id: FieldID, value: string) {
     if (busy()) return;
     justSaved.set(false);
     if (id === "owner" || id === "days") previous.set(null);
     const current = draft();
     const changedProject = id === "project" && current.project?.trim() !== value.trim();
+    if (invalid() === id) fieldError.set("");
     draft.set({ ...current, [id]: value, ...(changedProject ? { module: "" } : {}) });
     s.notice.set("");
   }
@@ -258,26 +307,28 @@ export function Editor({ s }: { s: State }) {
       <View class="gap-2">
         <View
           class="flex-row items-center"
-          style={{ minHeight: id === "text" || id === "source" ? 30 : s.phone() ? 36 : 26 }}
+          style={{ minHeight: id === "source" || id === "headline" ? 20 : touch() ? 44 : 30 }}
         >
           <Text class="flex-1" style={{ color: c().text, fontWeight: 600, fontSize: 13 }}>
             {t("editor." + name)}
           </Text>
-          <If when={s.phone() && (id === "project" || id === "module" || id === "owner")}>
+          <If when={id === "project" || id === "module" || id === "owner"}>
             <IconButton
               icon="chevron-right"
-              size={36}
+              size={touch() ? 44 : 30}
               iconSize={15}
               accessibilityLabel={t("nav.choose", { field: t("editor." + name) })}
               testID={"choose-" + id}
               onPress={() => choose(id as NameField)}
             />
           </If>
-          <If when={(id === "project" || id === "module" || id === "owner") && !!draft()[id]}>
+          <If
+            when={(id === "owner" || (!s.phone() && (id === "project" || id === "module"))) && !!draft()[id]}
+          >
             <IconButton
               testID={"clear-" + id}
               icon="x"
-              size={s.phone() ? 36 : 26}
+              size={touch() ? 44 : 30}
               iconSize={14}
               accessibilityLabel={t("uxedit.clear", { field: t("editor." + name) })}
               onPress={() => setField(id, "")}
@@ -296,14 +347,25 @@ export function Editor({ s }: { s: State }) {
         </View>
         <Input
           testID={id}
+          ref={(node) => {
+            controls[id] = node;
+          }}
+          autoFocus={id === "text" && !draft().id && !draft().text && !touch()}
+          invalid={invalid() === id}
           disabled={busy()}
           accessibilityLabel={t("editor." + name)}
           multiline={id === "text"}
+          scrollbar={id === "text"}
           value={draft()[id] || ""}
-          placeholder={t("editor." + hint)}
+          placeholder={id === "headline" ? t("compose.firstLine") : t("editor." + hint)}
           onChange={(e) => setField(id, e.value)}
-          style={{ height: id === "text" ? (s.phone() ? 104 : 150) : s.phone() ? 44 : 40 }}
+          style={{ height: id === "text" ? (s.phone() ? 104 : 150) : touch() ? 44 : 40 }}
         />
+        <If when={invalid() === id && id !== "days" && id !== "owner"}>
+          <Text testID={"invalid-" + id} role="alert" style={{ color: c().warn, fontSize: 13 }}>
+            {t(fieldError())}
+          </Text>
+        </If>
         <If
           when={
             !!draft()[id]?.trim() &&
@@ -327,6 +389,7 @@ export function Editor({ s }: { s: State }) {
             {(value) => (
               <Button
                 size="small"
+                style={optionStyle()}
                 testID={"suggest-" + id + "-" + value()}
                 text={value()}
                 variant={draft()[id] === value() ? "tinted" : "outline"}
@@ -354,7 +417,10 @@ export function Editor({ s }: { s: State }) {
       if (r.error) {
         if (!s.splitPage()) {
           dialog.set("");
-          s.notice.set(r.error);
+          const field = fieldsByError[r.error];
+          fieldError.set(field ? r.error : "");
+          s.notice.set(field ? "" : r.error);
+          if (field) void reveal(field);
         }
         return r.error;
       }
@@ -375,13 +441,17 @@ export function Editor({ s }: { s: State }) {
         s.selected.set(0);
         original = s.go.edit(0);
         initial = JSON.stringify(original);
+        studioSection.set("requirements");
         picks.set([]);
         draft.set(original);
         previous.set(null);
         detached.set(false);
+        fieldError.set("");
+        loaded.set("");
         justSaved.set(true);
         dialog.set("");
         s.notice.set(cleanupFailed ? "uxedit.leftover" : "");
+        void reveal("text");
         return "";
       }
       if (r.anchor) s.anchor.set(r.anchor);
@@ -530,12 +600,15 @@ export function Editor({ s }: { s: State }) {
   function plan(day: string) {
     if (busy()) return;
     previous.set(null);
+    s.notice.set("");
+    fieldError.set("");
     draft.set({ ...draft(), plan: day });
   }
   function weeks() {
     return (
       <View class="flex-row flex-wrap gap-1">
         <Button
+          style={optionStyle()}
           testID="this-week"
           size="small"
           variant={draft().plan === s.go.monday(0) ? "tinted" : "outline"}
@@ -543,6 +616,7 @@ export function Editor({ s }: { s: State }) {
           onPress={() => plan(s.go.monday(0))}
         />
         <Button
+          style={optionStyle()}
           testID="next-week"
           size="small"
           variant={draft().plan === s.go.monday(1) ? "tinted" : "outline"}
@@ -550,6 +624,7 @@ export function Editor({ s }: { s: State }) {
           onPress={() => plan(s.go.monday(1))}
         />
         <Button
+          style={optionStyle()}
           testID="later-week"
           size="small"
           variant={draft().plan === s.go.monday(2) ? "tinted" : "outline"}
@@ -557,6 +632,7 @@ export function Editor({ s }: { s: State }) {
           onPress={() => plan(s.go.monday(2))}
         />
         <Button
+          style={optionStyle()}
           testID="clear-week"
           size="small"
           variant={!draft().plan ? "tinted" : "outline"}
@@ -577,6 +653,7 @@ export function Editor({ s }: { s: State }) {
           picker() === "project" ? projects() : picker() === "module" ? modules() : s.data().people || []
         }
         selected={draft()[picker() || "project"] || ""}
+        taskID={draft().id}
         choose={(value) => {
           const id = picker();
           if (id) setField(id, value);
@@ -614,8 +691,14 @@ export function Editor({ s }: { s: State }) {
         <If
           when={!!picker()}
           else={
-            <Scroll class="flex-1" keyboardShouldPersistTaps="handled">
-              <View class="gap-2 px-4 py-2">
+            <Scroll
+              class="flex-1"
+              ref={(node) => {
+                form = node;
+              }}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View class="gap-2 px-4 py-2 self-center" style={{ width: "100%", maxWidth: 620 }}>
                 <If when={!!s.notice()}>
                   <Text style={{ color: c().warn, fontSize: 13 }}>{t(s.notice())}</Text>
                 </If>
@@ -665,8 +748,14 @@ export function Editor({ s }: { s: State }) {
                           busy={busy()}
                           onSave={() => save(!!draft().finished)}
                         />
-                        <Scroll class="flex-1" keyboardShouldPersistTaps="handled">
-                          <If when={detached() || justSaved() || busy()}>
+                        <Scroll
+                          class="flex-1"
+                          ref={(node) => {
+                            form = node;
+                          }}
+                          keyboardShouldPersistTaps="handled"
+                        >
+                          <If when={detached() || (justSaved() && !modified()) || busy()}>
                             <Text
                               class="px-4 pt-3"
                               style={{ color: detached() ? c().warn : c().accent, fontSize: 14 }}
@@ -674,7 +763,14 @@ export function Editor({ s }: { s: State }) {
                               {t(detached() ? "uxedit.detached" : busy() ? "uxedit.busy" : "uxedit.saved")}
                             </Text>
                           </If>
-                          <View style={{ flexDirection: s.phone() ? "column" : "row" }}>
+                          <View
+                            class="self-center"
+                            style={{
+                              width: "100%",
+                              maxWidth: compact() ? 660 : 1016,
+                              flexDirection: s.phone() ? "column" : "row",
+                            }}
+                          >
                             <View
                               class="gap-4 min-w-0"
                               style={{
@@ -683,15 +779,25 @@ export function Editor({ s }: { s: State }) {
                                 flexBasis: s.phone() ? "auto" : 0,
                               }}
                             >
-                              <If when={!s.phone()}>
-                                <Text style={{ fontSize: 15, fontWeight: 600, color: c().text }}>
+                              <View class="flex-row items-center gap-2">
+                                <Text
+                                  role="header"
+                                  class="flex-1"
+                                  style={{ fontSize: 16, fontWeight: 600, color: c().text }}
+                                >
                                   {t("uxedit.group")}
                                 </Text>
-                              </If>
-                              <If when={!!draft().headline || !!draft().design}>
-                                {field("headline", "headline", "headline")}
-                              </If>
+                                <If when={restored() || modified()}>
+                                  <Text
+                                    testID="editor-draft-state"
+                                    style={{ fontSize: 13, color: restored() ? c().accent : c().muted }}
+                                  >
+                                    {t(restored() ? "compose.restored" : "compose.changed")}
+                                  </Text>
+                                </If>
+                              </View>
                               {field("text", "requirement", "sourceHint")}
+                              {field("headline", "headline", "headline")}
                               <View class="flex-row flex-wrap gap-2">
                                 <Button
                                   testID="open-studio"
@@ -701,7 +807,7 @@ export function Editor({ s }: { s: State }) {
                                   variant="tinted"
                                   text={t(s.phone() ? "actions.design" : "studio.title")}
                                   accessibilityLabel={t("studio.title")}
-                                  onPress={() => s.studio.set(true)}
+                                  onPress={() => openStudio(canDesign() ? studioSection() : "requirements")}
                                 />
                                 <If when={!draft().parentID && !draft().finished}>
                                   <Button
@@ -716,6 +822,23 @@ export function Editor({ s }: { s: State }) {
                                   />
                                 </If>
                               </View>
+                              <If when={canDesign()}>
+                                <View class="flex-row flex-wrap gap-2">
+                                  <Each of={["technical", "ux", "ui"] as Section[]}>
+                                    {(section) => (
+                                      <Button
+                                        testID={"edit-design-" + section()}
+                                        style={optionStyle()}
+                                        disabled={busy()}
+                                        size="small"
+                                        variant="outline"
+                                        text={t("studio." + section())}
+                                        onPress={() => openStudio(section())}
+                                      />
+                                    )}
+                                  </Each>
+                                </View>
+                              </If>
                               <If when={!!picks().length}>
                                 <View class="rounded-lg p-3 gap-2" style={{ backgroundColor: c().tint }}>
                                   <Text
@@ -734,7 +857,6 @@ export function Editor({ s }: { s: State }) {
                                   />
                                 </View>
                               </If>
-                              <If when={s.phone()}>{scheduling()}</If>
                               <If when={related().length > 0}>
                                 <Text style={{ color: c().warn, fontSize: 13 }}>{t("split.similar")}</Text>
                                 <Each of={related()} key="index">
@@ -768,6 +890,14 @@ export function Editor({ s }: { s: State }) {
                                   {(v) => <Text style={{ fontSize: 13, color: c().muted }}>{v()}</Text>}
                                 </Each>
                               </If>
+                              <View class="pt-4" style={{ borderTopWidth: 1, borderColor: c().line }}>
+                                <Text
+                                  role="header"
+                                  style={{ fontSize: 16, fontWeight: 600, color: c().text }}
+                                >
+                                  {t("compose.classification")}
+                                </Text>
+                              </View>
                               <If when={s.capture() !== null}>
                                 <Text
                                   testID="capture-status"
@@ -833,18 +963,44 @@ export function Editor({ s }: { s: State }) {
                                     {t("editor.scheduling")}
                                   </Text>
                                 </View>
-                                <If when={!s.phone()}>{scheduling()}</If>
+                                {scheduling()}
                                 <View class="flex-row gap-3">
                                   <View class="flex-1">{field("owner", "owner", "ownerHint")}</View>
                                   <View style={{ width: s.phone() ? 94 : 104 }}>
                                     {field("days", "effort", "estimate")}
                                   </View>
                                 </View>
+                                <If when={invalid() === "days" || invalid() === "owner"}>
+                                  <Text
+                                    testID={"invalid-" + invalid()}
+                                    role="alert"
+                                    style={{ color: c().warn, fontSize: 13 }}
+                                  >
+                                    {t(fieldError())}
+                                  </Text>
+                                </If>
+                                <View class="flex-row gap-1">
+                                  <Each of={["0.5", "1", "2", "3", "5"]}>
+                                    {(days) => (
+                                      <Button
+                                        testID={"effort-" + days()}
+                                        variant={draft().days === days() ? "tinted" : "outline"}
+                                        text={days()}
+                                        size="small"
+                                        disabled={busy()}
+                                        style={{ ...optionStyle(), flexBasis: 0, flexGrow: 1 }}
+                                        accessibilityLabel={t("compose.duration", { days: days() })}
+                                        onPress={() => setField("days", days())}
+                                      />
+                                    )}
+                                  </Each>
+                                </View>
                                 <If when={owners().length}>
                                   <View class="flex-row flex-wrap gap-2">
                                     <Each of={owners()}>
                                       {(name) => (
                                         <Button
+                                          style={optionStyle()}
                                           testID={"pick-" + name()}
                                           size="small"
                                           text={name()}
@@ -855,12 +1011,18 @@ export function Editor({ s }: { s: State }) {
                                     </Each>
                                   </View>
                                 </If>
-                                <View class="gap-3 pt-4" style={{ borderTopWidth: 1, borderColor: c().line }}>
+                                <View
+                                  ref={(node) => {
+                                    controls.date = node;
+                                  }}
+                                  class="gap-3 pt-4"
+                                  style={{ borderTopWidth: 1, borderColor: c().line }}
+                                >
                                   <Text style={{ fontSize: 13, fontWeight: 600, color: c().text }}>
                                     {t("editor.planDate")}
                                   </Text>
                                   <DatePicker
-                                    style={{ width: "100%" }}
+                                    style={{ width: "100%", minHeight: touch() ? 44 : 36 }}
                                     testID="date"
                                     accessibilityLabel={t("editor.planDate")}
                                     placeholder={t("editor.noDate")}
@@ -870,6 +1032,15 @@ export function Editor({ s }: { s: State }) {
                                     dateFormat="%Y-%m-%d"
                                     onChange={(e) => plan(typeof e.value === "string" ? e.value : "")}
                                   />
+                                  <If when={invalid() === "date"}>
+                                    <Text
+                                      testID="invalid-date"
+                                      role="alert"
+                                      style={{ fontSize: 13, color: c().warn }}
+                                    >
+                                      {t(fieldError())}
+                                    </Text>
+                                  </If>
                                   {weeks()}
                                 </View>
 
