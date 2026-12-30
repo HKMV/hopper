@@ -36,10 +36,20 @@ func boardActions(t *testing.T, width int) {
 	wait("text")
 	a.Type("id:text", "复核订单导出列")
 	a.Type("id:owner", "林川")
+	a.Type("id:days", "1.5")
 	press("this-week")
 	click("save")
 	wait("item-1")
 	wait("board-track")
+	if phone {
+		wait("board-stage-1")
+		a.WaitFor("text:预计 1.5 人天", time.Second)
+		progress := a.Find("id:board-rate").WindowFrame()
+		effort := a.Find("id:board-planned-days").WindowFrame()
+		if progress.Origin.Y != effort.Origin.Y || progress.Origin.X+progress.Size.Width > effort.Origin.X || effort.Origin.X+effort.Size.Width > 320 {
+			t.Fatalf("planned summary outside one row: %v %v", progress, effort)
+		}
+	}
 	if a.Exists("id:board-progress") && a.Find("id:board-progress").Bounds().Size.Width > 0 {
 		t.Fatal("one active task must not fill completion bar")
 	}
@@ -60,6 +70,9 @@ func boardActions(t *testing.T, width int) {
 	click("board-save")
 	closed()
 	wait("board-backlog-1")
+	if phone && (a.Exists("id:board-planned-days") || a.Exists("text:0 项 · 0 人天")) {
+		t.Fatal("an unscheduled task produced a planned effort summary")
+	}
 	if a.Exists("id:board-track") {
 		t.Fatal("unscheduled task included in period progress")
 	}
@@ -224,4 +237,55 @@ func TestBoardActionsDependencies(t *testing.T) {
 	a.Press("id:board-cancel")
 	closePanel()
 	a.WaitFor("id:board-column-2 >> id:item-"+first, time.Second)
+}
+
+// Verify that changing the time range never pushes the working board below
+// a full calendar. Check navigation from a summary back to its actual tasks.
+func TestDisplayModes(t *testing.T) {
+	env := core.Environment{OS: core.OSAndroid, Idiom: core.IdiomPhone, Locale: "zh-CN"}
+	a := nsgotest.Start(t, App, nsgotest.Size(320, 640), nsgotest.Environment(env))
+	wait := func(id string) { t.Helper(); a.WaitFor("id:"+id, 3*time.Second) }
+	press := func(id string) { t.Helper(); wait(id); a.ScrollIntoView("id:" + id); a.Press("id:" + id); a.Settle() }
+	wait("quick-text")
+	a.Resize(320, 640)
+	a.Type("id:quick-text", "导出上月数据")
+	wait("quick-save")
+	a.Press("id:quick-save")
+	wait("item-1")
+	selectSection(a, 1)
+	wait("board-view-board")
+	wait("board-stage-0")
+	a.WaitFor("text:本期暂无排期", time.Second)
+	if a.Exists("text:任务看板") || a.Exists("text:0 项 · 0 人天") || a.Exists("id:board-planned-days") {
+		t.Fatal("mobile board repeats the heading or shows empty scheduled effort")
+	}
+	for _, id := range []string{"span-0", "span-1", "span-2", "today", "next", "previous", "lane-0", "lane-1", "lane-2", "board-view-stats", "board-more-1"} {
+		frame := a.Find("id:" + id).WindowFrame()
+		if frame.Size.Width < 44 || frame.Size.Height < 44 || frame.Origin.X < 0 || frame.Origin.X+frame.Size.Width > 320 {
+			t.Fatalf("%s outside touch bounds %+v", id, frame)
+		}
+	}
+	for _, span := range []string{"span-1", "span-2"} {
+		press(span)
+		wait("item-1")
+		box := a.Find("id:item-1").WindowFrame()
+		t.Log(span, "first card", box)
+		if a.Exists("id:heat-1") || a.Exists("id:calendar-day-1") || box.Origin.Y >= 445 {
+			t.Fatalf("%s: task needs unnecessary scrolling", span)
+		}
+	}
+	a.Screenshot("board-annual-tasks")
+	press("board-view-calendar")
+	wait("heat-1")
+	press("period-1")
+	wait("calendar-day-1")
+	press("period-1")
+	wait("agenda-day-6")
+	press("agenda-day-0")
+	press("board-view-stats")
+	wait("board-stats")
+	press("board-alert-unscheduled")
+	wait("board-review-1")
+	press("board-stat-0")
+	wait("item-1")
 }

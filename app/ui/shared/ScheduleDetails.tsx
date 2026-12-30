@@ -8,6 +8,7 @@ import { Note } from "./Typography";
 export function ScheduleDetails(p: {
   s: State;
   prefix: string;
+  owner?: string;
   title: string;
   summary?: string;
   ids: number[];
@@ -30,6 +31,7 @@ export function ScheduleDetails(p: {
           <Button
             testID={p.prefix + "-drill"}
             size="small"
+            style={{ minHeight: 44 }}
             variant="tinted"
             text={t(s.span() === 2 ? "scheduleViews.month" : "scheduleViews.week")}
             onPress={() => s.period(s.span() - 1, p.start)}
@@ -38,7 +40,7 @@ export function ScheduleDetails(p: {
         <IconButton
           testID={p.prefix + "-close"}
           icon={s.phone() ? "chevron-up" : "x"}
-          size={s.phone() ? 44 : 36}
+          size={44}
           iconSize={16}
           accessibilityLabel={t(s.phone() ? "scheduleViews.collapse" : "preferences.close")}
           onPress={p.dismiss}

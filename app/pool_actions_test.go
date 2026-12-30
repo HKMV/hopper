@@ -55,7 +55,7 @@ func checkPoolActions(t *testing.T, width int) {
 		scroll("direct-2")
 	} else {
 		press("item-2")
-		scroll("direct-open")
+		press("direct-open")
 	}
 	wait("direct-project")
 	a.Type("id:direct-project", "制造")

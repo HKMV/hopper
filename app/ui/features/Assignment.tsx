@@ -8,7 +8,7 @@ import { Note } from "../shared/Typography";
 import { ActionPanel } from "../shared/ActionPanel";
 import { DiscardChanges } from "./DiscardChanges";
 
-type Field = "project" | "module" | "owner" | "plan";
+type Field = "project" | "module" | "owner" | "plan" | "days";
 export function Assignment(p: {
   s: State;
   tasks: card[];
@@ -24,7 +24,12 @@ export function Assignment(p: {
   });
   const tasks = p.tasks.slice();
   const base = tasks.length === 1 ? tasks[0] : undefined;
-  const changed = signal<Partial<Record<Field, string>>>({});
+  const preset = s.pool.handoff();
+  const changed = signal<Partial<Record<Field, string>>>({
+    ...(preset?.owner ? { owner: preset.owner } : {}),
+    ...(preset?.days ? { days: preset.days } : {}),
+    ...(preset?.plan ? { plan: preset.plan } : {}),
+  });
   const value = (field: Field) => changed()[field] ?? base?.[field] ?? "";
   const busy = signal(false),
     error = signal("");
@@ -71,6 +76,7 @@ export function Assignment(p: {
       const problem = await s.go.assign({
         taskIDs: tasks.map((task) => task.id),
         ...patch,
+        changeDays: patch.days !== undefined,
         changePlan: patch.plan !== undefined,
         changeOwner: patch.owner !== undefined,
         changeProject: patch.project !== undefined,
@@ -89,7 +95,7 @@ export function Assignment(p: {
   }
   const projects = s.go.suggestions("") || [];
   const modules = computed(() => (value("project").trim() ? s.go.suggestions(value("project")) || [] : []));
-  function names(field: Exclude<Field, "plan">) {
+  function names(field: Exclude<Field, "plan" | "days">) {
     const list = () =>
       field === "owner" ? s.data().people || [] : field === "project" ? projects : modules();
     const suggestions = computed(() => {
@@ -126,7 +132,7 @@ export function Assignment(p: {
                   testID={"direct-" + field + "-" + name()}
                   text={name()}
                   variant={value(field) === name() ? "tinted" : "secondary"}
-                  size={s.phone() ? "default" : "small"}
+                  size={s.touch() ? "default" : "small"}
                   onPress={() => set(field, name())}
                 />
               )}
@@ -134,6 +140,14 @@ export function Assignment(p: {
           </View>
         </If>
       </View>
+    );
+  }
+  function capacity(offset: number) {
+    const load = s.go.preview(value("owner"), s.go.monday(offset), base?.id || 0);
+    return (
+      t(offset ? "period.nextWeek" : "period.currentWeek") +
+      " · " +
+      t(load.over ? "team.over" : "team.available", { days: load.balance })
     );
   }
   function form() {
@@ -152,6 +166,21 @@ export function Assignment(p: {
           </View>
         </If>
         {names("owner")}
+        <If when={!!base && !!value("owner").trim()}>
+          <View class="flex-row gap-2">
+            <Each of={[0, 1]}>
+              {(offset) => (
+                <Button
+                  variant="tinted"
+                  style={{ flexGrow: 1, flexBasis: 0, minHeight: s.touch() ? 48 : 36 }}
+                  textStyle={{ flexShrink: 1 }}
+                  text={capacity(offset())}
+                  onPress={() => set("plan", s.go.monday(offset()))}
+                />
+              )}
+            </Each>
+          </View>
+        </If>
         <View class="gap-2">
           <Text style={{ color: c().text, fontWeight: 600, fontSize: 13 }}>{t("editor.planDate")}</Text>
           <DatePicker
@@ -168,21 +197,21 @@ export function Assignment(p: {
           <View class="flex-row flex-wrap gap-2">
             <Button
               testID="direct-week"
-              size={s.phone() ? "default" : "small"}
+              size={s.touch() ? "default" : "small"}
               variant={value("plan") === s.go.monday(0) ? "tinted" : "outline"}
               text={t("period.currentWeek")}
               onPress={() => set("plan", s.go.monday(0))}
             />
             <Button
               testID="direct-next"
-              size={s.phone() ? "default" : "small"}
+              size={s.touch() ? "default" : "small"}
               variant={value("plan") === s.go.monday(1) ? "tinted" : "outline"}
               text={t("period.nextWeek")}
               onPress={() => set("plan", s.go.monday(1))}
             />
             <Button
               testID="direct-no-date"
-              size={s.phone() ? "default" : "small"}
+              size={s.touch() ? "default" : "small"}
               variant={changed().plan === "" ? "tinted" : "outline"}
               text={t("inbox.clearPlan")}
               onPress={() => set("plan", "")}
@@ -190,13 +219,24 @@ export function Assignment(p: {
             <If when={!base || !!base.owner}>
               <Button
                 testID="direct-no-owner"
-                size={s.phone() ? "default" : "small"}
+                size={s.touch() ? "default" : "small"}
                 variant={changed().owner === "" ? "tinted" : "outline"}
                 text={t("inbox.clearOwner")}
                 onPress={() => set("owner", "")}
               />
             </If>
           </View>
+          <If when={!!base}>
+            <Text style={{ color: c().text, fontWeight: 600, fontSize: 13 }}>{t("studio.days")}</Text>
+            <Input
+              testID="direct-days"
+              accessibilityLabel={t("studio.days")}
+              value={value("days")}
+              disabled={busy()}
+              style={{ height: 44 }}
+              onChange={({ value }) => set("days", value)}
+            />
+          </If>
         </View>
       </View>
     );

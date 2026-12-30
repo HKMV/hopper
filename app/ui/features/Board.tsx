@@ -8,17 +8,31 @@ import {
   type ResponderGestureState,
 } from "nsgo";
 import { Button as CardButton } from "nsgo/base";
-import { Button, Tabs } from "nsgo/ui";
+import { Button, Meter, Tabs } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { card } from "hopper/native";
 import { stages, type State } from "../state";
 import { Heading, Note } from "../shared/Typography";
+import { touchTab, viewPreference } from "../shared/viewPreference";
+import { ScheduleCalendar, WeekAgenda } from "../shared/ScheduleCalendar";
 import { BoardActions, boardDraft } from "./BoardActions";
 
 const gutter = 12;
 
 export function Board({ s }: { s: State }) {
   const c = s.colors;
+  const mode = viewPreference(s, "board", ["board", "calendar", "stats"]);
+  const split = viewPreference(s, "boardSplit", ["off", "on"]);
+  const canSplit = () => !s.phone() && s.availableWidth() >= 1200;
+  const sideBySide = () => canSplit() && split.current() === "on";
+  const over = computed(() => {
+    // Use the same capacity model as the people page. Avoid one preview
+    // request per card on large boards.
+    s.revision();
+    return new Set(
+      (s.go.view(2, s.span(), s.anchor()).groups || []).filter((g) => g.over).map((g) => g.name),
+    );
+  });
   // Measure the board itself: the native sidebar can be resized independently.
   const width = signal(0);
   const narrow = () => s.phone() || (width() || s.availableWidth() - 52) < 684;
@@ -36,6 +50,13 @@ export function Board({ s }: { s: State }) {
     }),
   );
   const count = () => groups().reduce((n, g) => n + g.scheduled.length, 0);
+  const plannedDays = computed(() =>
+    Number(
+      groups()
+        .reduce((sum, g) => sum + g.days, 0)
+        .toFixed(2),
+    ),
+  );
   const done = () => groups()[2].scheduled.length;
   const percent = () => (count() ? Math.round((done() * 100) / count()) : 0);
   const stageColor = (i: number) => (i === 0 ? c().amber : i === 1 ? c().accent : c().muted);
@@ -94,6 +115,102 @@ export function Board({ s }: { s: State }) {
   const moving = (id: number) => drag()?.id === id;
   const highlight = (lane: number) => drag()?.target === lane && drag()?.lane !== lane;
 
+  const stats = computed(() => {
+    const scheduled = groups().flatMap((g) => g.scheduled);
+    const backlog = groups().flatMap((g) => g.backlog);
+    const open = [...scheduled, ...backlog].filter((item) => !item.done);
+    return [
+      { key: "overdue", rows: open.filter((item) => !!item.overdue) },
+      { key: "blocked", rows: open.filter((item) => !!item.blocked) },
+      { key: "overload", rows: open.filter((item) => !!item.plan && !!item.owner && over().has(item.owner)) },
+      { key: "unassigned", rows: open.filter((item) => !item.owner) },
+      { key: "unscheduled", rows: open.filter((item) => !item.plan) },
+    ].filter((group) => group.rows.length);
+  });
+  const expanded = signal("");
+  function statsPanel() {
+    return (
+      <View testID="board-stats" class="gap-4">
+        <Each of={groups()} key="index">
+          {(g, i) => (
+            <CardButton
+              testID={"board-stat-" + i()}
+              class="gap-2 rounded-xl p-3 active:opacity-70"
+              style={{ backgroundColor: c().surface }}
+              onPress={() => {
+                s.lane.set(i());
+                mode.select("board");
+              }}
+            >
+              <View class="flex-row items-center gap-1">
+                <Text class="flex-1" style={{ fontSize: 15, fontWeight: 600, color: c().text }}>
+                  {t(stages[i()])}
+                </Text>
+                <Text style={{ fontSize: 13, color: c().muted }}>
+                  {g().scheduled.length
+                    ? t("uxboard.effort", { count: g().scheduled.length, days: g().days })
+                    : g().backlog.length
+                      ? t("uxboard.backlog", { count: g().backlog.length })
+                      : t("board.emptyLane")}
+                </Text>
+              </View>
+              <Meter value={g().scheduled.length / Math.max(1, count())} />
+              <If when={!!g().scheduled.length && !!g().backlog.length}>
+                <Note s={s} text={t("uxboard.backlog", { count: g().backlog.length })} />
+              </If>
+            </CardButton>
+          )}
+        </Each>
+        <Heading s={s} title={t("views.focus")} />
+        <If when={!stats().length}>
+          <Note s={s} text={t("views.allClear")} />
+        </If>
+        <Each of={stats()} key={(g) => g.key}>
+          {(g) => (
+            <View class="gap-1">
+              <CardButton
+                class="flex-row items-center gap-2 active:opacity-70"
+                testID={"board-alert-" + g().key}
+                expanded={expanded() === g().key}
+                style={{ minHeight: 44, borderBottomWidth: 1, borderColor: c().line }}
+                onPress={() => expanded.set(expanded() === g().key ? "" : g().key)}
+              >
+                <Text class="flex-1" style={{ fontSize: 15, color: c().warn, fontWeight: 600 }}>
+                  {g().key === "overload"
+                    ? t("views.overload") + " · " + g().rows.length
+                    : t("views." + g().key, { count: g().rows.length })}
+                </Text>
+                <Text style={{ color: c().muted }}>{expanded() === g().key ? "−" : "+"}</Text>
+              </CardButton>
+              <If when={expanded() === g().key}>
+                <Each of={g().rows} key={(row) => row.id}>
+                  {(item) => (
+                    <CardButton
+                      class="justify-center px-2 py-1 active:opacity-70"
+                      testID={"board-review-" + item().id}
+                      style={{ minHeight: 44 }}
+                      onPress={() => s.edit(item().id)}
+                    >
+                      <Text style={{ color: c().text, fontSize: 14, numberOfLines: 2 }}>
+                        {"#" + item().id + "  " + item().title}
+                      </Text>
+                    </CardButton>
+                  )}
+                </Each>
+              </If>
+            </View>
+          )}
+        </Each>
+      </View>
+    );
+  }
+  function calendar() {
+    return (
+      <If when={s.span() > 0} else={<WeekAgenda s={s} />}>
+        <ScheduleCalendar s={s} />
+      </If>
+    );
+  }
   function cards(items: () => card[], lane: number) {
     return (
       <Each of={items()} key={(row) => row.id}>
@@ -134,7 +251,7 @@ export function Board({ s }: { s: State }) {
                 if (!action()) s.edit(item().id);
               }}
             >
-              <View class="flex-row items-center gap-2" style={{ paddingRight: s.phone() ? 40 : 32 }}>
+              <View class="flex-row items-center gap-2" style={{ paddingRight: 40 }}>
                 <Text style={{ fontSize: 12, color: c().muted }}>{"#" + item().id}</Text>
                 <Text
                   class="flex-1 min-w-0"
@@ -150,7 +267,7 @@ export function Board({ s }: { s: State }) {
                   fontWeight: 600,
                   color: c().text,
                   numberOfLines: 3,
-                  paddingRight: s.phone() ? 38 : 0,
+                  paddingRight: 38,
                 }}
               >
                 {item().title}
@@ -175,8 +292,19 @@ export function Board({ s }: { s: State }) {
                   {t("uxboard.blocked", { id: item().blocked })}
                 </Text>
               </If>
+              <If when={!item().done && !!item().owner && !!item().plan && over().has(item().owner)}>
+                <Text
+                  testID={"board-over-" + item().id}
+                  style={{ color: c().warn, fontSize: 13, fontWeight: 600 }}
+                >
+                  {t("views.overload")}
+                </Text>
+              </If>
               <View class="flex-row flex-wrap items-center gap-2">
-                <Text class="flex-1 min-w-0" style={{ fontSize: 13, color: c().text, numberOfLines: 1 }}>
+                <Text
+                  class="flex-1 min-w-0"
+                  style={{ fontSize: 13, color: item().owner ? c().text : c().warn, numberOfLines: 1 }}
+                >
                   {item().owner || t("task.pending")}
                 </Text>
                 <If when={Number(item().days) > 0}>
@@ -204,8 +332,8 @@ export function Board({ s }: { s: State }) {
                 position: "absolute",
                 right: 1,
                 top: 1,
-                width: s.phone() ? 44 : 36,
-                height: s.phone() ? 44 : 32,
+                width: 44,
+                height: 44,
               }}
               hoverStyle={{ backgroundColor: c().tint }}
               onPress={() => open(item())}
@@ -217,130 +345,191 @@ export function Board({ s }: { s: State }) {
       </Each>
     );
   }
+  function lanes() {
+    return (
+      <View class="flex-1 min-w-0" style={{ gap: s.phone() ? 8 : 12 }}>
+        <View
+          class="flex-row flex-wrap items-center justify-between gap-2"
+          testID={s.phone() ? "board-stage-" + s.lane() : undefined}
+        >
+          <If when={!s.phone()}>
+            <Heading s={s} title={t("board.title")} />
+            <View class="flex-1" />
+            <If when={!narrow()}>
+              <Note s={s} text={t("uxboard.drag")} />
+            </If>
+          </If>
+          <Text testID="board-rate" style={{ fontSize: 13, color: c().accent, fontWeight: 600 }}>
+            {count()
+              ? t("uxboard.progress", { count: count(), done: done(), percent: percent() })
+              : t("uxboard.none")}
+          </Text>
+          <If when={s.phone() && plannedDays() > 0}>
+            <Text testID="board-planned-days" style={{ fontSize: 13, color: c().muted }}>
+              {t("advice.estimate", { days: plannedDays() })}
+            </Text>
+          </If>
+        </View>
+        <If when={!!count()}>
+          <View
+            testID="board-track"
+            class="rounded-full"
+            role="progressbar"
+            accessibilityLabel={t("board.scheduled", { count: count() })}
+            accessibilityValue={{ min: 0, max: count(), now: done() }}
+            style={{ height: 5, backgroundColor: c().track }}
+          >
+            <View
+              class="rounded-full"
+              testID="board-progress"
+              style={{ height: 5, backgroundColor: c().accent, width: `${percent()}%` }}
+            />
+          </View>
+        </If>
+        <If when={narrow()}>
+          <Tabs
+            variant="segmented"
+            equal
+            tabStyle={touchTab}
+            size="small"
+            accessibilityLabel={t("board.title")}
+            options={stages.map((stage, i) => ({
+              value: String(i),
+              label: t(stage) + "  " + (groups()[i].scheduled.length + groups()[i].backlog.length),
+              testID: `lane-${i}`,
+            }))}
+            value={String(s.lane())}
+            onChange={({ value }) => s.lane.set(Number(value))}
+          />
+        </If>
+        <View
+          class="flex-row"
+          style={{ gap: gutter }}
+          onTouchStartCapture={track}
+          onLayout={({ bounds }) => {
+            height = bounds.size.height;
+            width.set(bounds.size.width);
+          }}
+        >
+          <Each of={stages}>
+            {(stage, i) => (
+              <If when={!narrow() || i() === s.lane()}>
+                <View
+                  class="flex-1 min-w-0 rounded-xl"
+                  testID={"board-column-" + i()}
+                  style={{
+                    gap: s.dense() ? 6 : s.phone() ? 8 : 12,
+                    padding: narrow() ? 0 : s.dense() ? 6 : 9,
+                    backgroundColor: narrow() ? undefined : highlight(i()) ? c().tint : c().track,
+                    borderWidth: narrow() ? 0 : 1,
+                    borderColor: highlight(i()) ? c().accent : "transparent",
+                    zIndex: drag()?.lane === i() ? 1 : 0,
+                  }}
+                >
+                  <If when={!s.phone()}>
+                    <View
+                      class="flex-row flex-wrap items-center gap-2 px-1"
+                      testID={"board-stage-" + i()}
+                      style={{ minHeight: 28 }}
+                    >
+                      <If when={!narrow()}>
+                        <View
+                          class="rounded-full"
+                          style={{ width: 8, height: 8, backgroundColor: stageColor(i()) }}
+                        />
+                        <Text style={{ fontSize: 15, fontWeight: 600, color: c().text }}>{t(stage())}</Text>
+                      </If>
+                      <View class="flex-1" />
+                      <If when={!!groups()[i()].scheduled.length}>
+                        <Text style={{ fontSize: 12, color: c().muted }}>
+                          {t("uxboard.effort", {
+                            count: groups()[i()].scheduled.length,
+                            days: groups()[i()].days,
+                          })}
+                        </Text>
+                      </If>
+                    </View>
+                  </If>
+                  {cards(() => groups()[i()].scheduled, i())}
+                  <If when={!groups()[i()].scheduled.length && !groups()[i()].backlog.length}>
+                    <View
+                      class="gap-3 items-center justify-center rounded-lg py-6 px-2"
+                      style={{ borderWidth: 1, borderColor: c().line }}
+                    >
+                      <Note s={s} text={t("board.emptyLane")} />
+                      <If when={i() === 0 && !s.data().pool?.length}>
+                        <Button
+                          testID="board-add"
+                          style={{ minHeight: s.touch() ? 44 : 32 }}
+                          size="small"
+                          variant="tinted"
+                          text={t("editor.new")}
+                          onPress={() => s.edit(0)}
+                        />
+                      </If>
+                    </View>
+                  </If>
+                  <If when={!!groups()[i()].backlog.length}>
+                    <View
+                      class="flex-row items-center gap-2 px-1"
+                      style={{ paddingTop: s.phone() && !groups()[i()].scheduled.length ? 0 : 8 }}
+                    >
+                      <Text
+                        testID={"board-backlog-" + i()}
+                        style={{ fontSize: 13, fontWeight: 600, color: c().warn }}
+                      >
+                        {t("uxboard.backlog", { count: groups()[i()].backlog.length })}
+                      </Text>
+                      <View class="flex-1" style={{ height: 1, backgroundColor: c().line }} />
+                    </View>
+                    {cards(() => groups()[i()].backlog, i())}
+                  </If>
+                </View>
+              </If>
+            )}
+          </Each>
+        </View>
+      </View>
+    );
+  }
   return (
     <View class="gap-3">
-      <View class="flex-row flex-wrap items-center gap-2">
-        <Heading s={s} title={t("board.title")} />
-        <View class="flex-1" />
-        <If when={!narrow()}>
-          <Note s={s} text={t("uxboard.drag")} />
-        </If>
-        <Text testID="board-rate" style={{ fontSize: 13, color: c().accent, fontWeight: 600 }}>
-          {count()
-            ? t("uxboard.progress", { count: count(), done: done(), percent: percent() })
-            : t("uxboard.none")}
-        </Text>
-      </View>
-      <If when={!!count()}>
-        <View
-          testID="board-track"
-          class="rounded-full"
-          role="progressbar"
-          accessibilityLabel={t("board.scheduled", { count: count() })}
-          accessibilityValue={{ min: 0, max: count(), now: done() }}
-          style={{ height: 5, backgroundColor: c().track }}
-        >
-          <View
-            class="rounded-full"
-            testID="board-progress"
-            style={{ height: 5, backgroundColor: c().accent, width: `${percent()}%` }}
+      <View class="flex-row items-center gap-2">
+        <View class="flex-1 min-w-0" style={{ maxWidth: 480 }}>
+          <Tabs
+            variant="underline"
+            tabStyle={touchTab}
+            equal
+            value={mode.current()}
+            accessibilityLabel={t("nav.board")}
+            options={["board", "calendar", "stats"].map((value) => ({
+              value,
+              label: t(value === "board" ? "nav.board" : "views." + value),
+              testID: "board-view-" + value,
+            }))}
+            onChange={({ value }) => mode.select(value)}
           />
         </View>
-      </If>
-      <If when={narrow()}>
-        <Tabs
-          variant="segmented"
-          equal
-          size="small"
-          accessibilityLabel={t("board.title")}
-          options={stages.map((stage, i) => ({
-            value: String(i),
-            label: t(stage) + "  " + (groups()[i].scheduled.length + groups()[i].backlog.length),
-            testID: `lane-${i}`,
-          }))}
-          value={String(s.lane())}
-          onChange={({ value }) => s.lane.set(Number(value))}
-        />
-      </If>
-      <View
-        class="flex-row"
-        style={{ gap: gutter }}
-        onTouchStartCapture={track}
-        onLayout={({ bounds }) => {
-          height = bounds.size.height;
-          width.set(bounds.size.width);
-        }}
-      >
-        <Each of={stages}>
-          {(stage, i) => (
-            <If when={!narrow() || i() === s.lane()}>
-              <View
-                class="flex-1 min-w-0 rounded-xl"
-                testID={"board-column-" + i()}
-                style={{
-                  gap: s.dense() ? 6 : s.phone() ? 8 : 12,
-                  padding: narrow() ? 0 : s.dense() ? 6 : 9,
-                  backgroundColor: narrow() ? undefined : highlight(i()) ? c().tint : c().track,
-                  borderWidth: narrow() ? 0 : 1,
-                  borderColor: highlight(i()) ? c().accent : "transparent",
-                  zIndex: drag()?.lane === i() ? 1 : 0,
-                }}
-              >
-                <View
-                  class="flex-row flex-wrap items-center gap-2 px-1"
-                  testID={"board-stage-" + i()}
-                  style={{ minHeight: 28 }}
-                >
-                  <If when={!narrow()}>
-                    <View
-                      class="rounded-full"
-                      style={{ width: 8, height: 8, backgroundColor: stageColor(i()) }}
-                    />
-                    <Text style={{ fontSize: 15, fontWeight: 600, color: c().text }}>{t(stage())}</Text>
-                  </If>
-                  <View class="flex-1" />
-                  <Text style={{ fontSize: 12, color: c().muted }}>
-                    {t("uxboard.effort", {
-                      count: groups()[i()].scheduled.length,
-                      days: groups()[i()].days,
-                    })}
-                  </Text>
-                </View>
-                {cards(() => groups()[i()].scheduled, i())}
-                <If when={!groups()[i()].scheduled.length && !groups()[i()].backlog.length}>
-                  <View
-                    class="gap-3 items-center justify-center rounded-lg py-6 px-2"
-                    style={{ borderWidth: 1, borderColor: c().line }}
-                  >
-                    <Note s={s} text={t("board.emptyLane")} />
-                    <If when={i() === 0 && !s.data().pool?.length}>
-                      <Button
-                        testID="board-add"
-                        size="small"
-                        variant="tinted"
-                        text={t("editor.new")}
-                        onPress={() => s.edit(0)}
-                      />
-                    </If>
-                  </View>
-                </If>
-                <If when={!!groups()[i()].backlog.length}>
-                  <View class="flex-row items-center gap-2 px-1 pt-2">
-                    <Text
-                      testID={"board-backlog-" + i()}
-                      style={{ fontSize: 13, fontWeight: 600, color: c().amber }}
-                    >
-                      {t("uxboard.backlog", { count: groups()[i()].backlog.length })}
-                    </Text>
-                    <View class="flex-1" style={{ height: 1, backgroundColor: c().line }} />
-                  </View>
-                  {cards(() => groups()[i()].backlog, i())}
-                </If>
-              </View>
-            </If>
-          )}
-        </Each>
+        <If when={mode.current() === "board" && canSplit()}>
+          <Button
+            testID="board-side-calendar"
+            text={t(sideBySide() ? "views.single" : "views.split")}
+            variant="secondary"
+            style={{ minHeight: 44 }}
+            onPress={() => split.select(sideBySide() ? "off" : "on")}
+          />
+        </If>
       </View>
+      <If when={mode.current() === "board"}>
+        <View class="flex-row gap-4">
+          {lanes()}
+          <If when={sideBySide()}>
+            <View style={{ width: "33%" }}>{calendar()}</View>
+          </If>
+        </View>
+      </If>
+      <If when={mode.current() === "calendar"}>{calendar()}</If>
+      <If when={mode.current() === "stats"}>{statsPanel()}</If>
       <If when={!!action() && s.page() === "home"}>
         <BoardActions s={s} draft={action()!} close={() => action.set(null)} />
       </If>

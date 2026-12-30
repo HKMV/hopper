@@ -1,3 +1,4 @@
+import { clearCopiedLabel } from "../shared/copyFeedback";
 import { ActionFooter } from "../shared/ActionFooter";
 import { PageHeader } from "../shared/PageHeader";
 import { ConfirmDialog } from "../shared/ConfirmDialog";
@@ -20,12 +21,12 @@ import {
 import { PageDialog } from "../shared/PageDialog";
 import { language, t } from "nsgo/i18n";
 import { BackHandler } from "nsgo/mobile";
-import { Button, IconButton, Input, Tabs } from "nsgo/ui";
+import { Button, IconButton, Input, Select, Tabs } from "nsgo/ui";
 import type { State } from "../state";
 
 const formats = ["details", "brief", "combined"] as const;
 type Format = (typeof formats)[number];
-type Drafts = Partial<Record<Format, Draft>>;
+type Drafts = Partial<Record<Format, Draft>> & { preferred?: Format };
 type Draft = { source: string; text: string };
 // Serialize edits across unmounts (tab change or switching to the compact shell).
 // Keep a failed write in memory so reopening the report can recover it and retry.
@@ -48,17 +49,32 @@ export function ReportPreview(p: {
   header: () => string;
   details: () => string;
   brief: () => string;
+  group: () => string;
+  changeGroup: (group: string) => void;
 }) {
   const s = p.s,
     c = s.colors;
-  const key = computed(() => `hopper.report.v1.${language()}.${s.span()}.${s.data().reportStart}`);
+  const baseKey = computed(() => `hopper.report.v1.${language()}.${s.span()}.${s.data().reportStart}`);
+  const groupKey = (by: string) => baseKey() + (by === "owner" ? "" : "." + by);
+  const key = computed(() => groupKey(p.group()));
+  const otherDraft = signal(false);
   const drafts = signal<Drafts>({});
   const hasDraft = computed(() => formats.some((format) => !!drafts()[format]));
   const state = signal<"loading" | "ready" | "saving" | "failed" | "unreadable">("loading");
   const choices = computed(() =>
     formats.filter((format) => format === "details" || p.brief() || drafts()[format]),
   );
-  const format = signal<Format>("details");
+  const choice = signal<Format | null>(null);
+  const format = computed<Format>(() => {
+    const preferred = choice() || drafts().preferred;
+    if (preferred && choices().includes(preferred)) return preferred;
+    if (drafts().combined) return "combined";
+    if (drafts().details) return "details";
+    if (drafts().brief) return "brief";
+    return p.brief() ? "combined" : "details";
+  });
+  const comparing = signal(false),
+    rawCopied = signal(false);
   const draft = computed(() => drafts()[format()]);
   const source = computed(() => {
     if (format() === "brief") return p.brief();
@@ -69,6 +85,11 @@ export function ReportPreview(p: {
     editing = signal(false),
     confirming = signal(false);
   const feedback = signal("");
+  clearCopiedLabel(
+    () => feedback() === "studio.copied",
+    () => feedback.set(""),
+  );
+  clearCopiedLabel(rawCopied, () => rawCopied.set(false));
   const text = computed(() => draft()?.text ?? source());
   const stale = () => !!draft() && draft()?.source !== source();
   let sequence = 0;
@@ -76,6 +97,7 @@ export function ReportPreview(p: {
     open.set(false);
     editing.set(false);
     confirming.set(false);
+    comparing.set(false);
     feedback.set("");
   }
   effect(() => {
@@ -83,6 +105,9 @@ export function ReportPreview(p: {
     const token = ++sequence;
     close();
     drafts.set({});
+    choice.set(null);
+    rawCopied.set(false);
+    otherDraft.set(false);
     state.set("loading");
     async function restore() {
       try {
@@ -118,19 +143,39 @@ export function ReportPreview(p: {
   effect(() => {
     if (s.page() !== "home") close();
   });
+  // Keep the grouping control reachable if the last completed task is reopened
+  // while the selected grouping has no draft but another one still does.
+  effect(() => {
+    const id = key();
+    if (s.data().count || hasDraft()) return;
+    const others = ["owner", "project", "module"].map(groupKey).filter((key) => key !== id);
+    let active = true;
+    Promise.all(others.map(async (key) => pending.has(key) || !!(await Storage.getItem(key))))
+      .then((found) => {
+        if (active) otherDraft.set(found.some(Boolean));
+      })
+      .catch(() => {
+        if (active) otherDraft.set(true);
+      });
+    return () => {
+      active = false;
+    };
+  });
   function changeFormat(next: Format) {
     editing.set(false);
     feedback.set("");
-    format.set(next);
+    comparing.set(false);
+    choice.set(next);
+    if (hasDraft() && state() !== "unreadable") save(draft());
   }
   function show() {
-    changeFormat(p.brief() || drafts().combined ? "combined" : drafts().brief ? "brief" : "details");
+    feedback.set("");
     open.set(true);
   }
   function save(value?: Draft) {
     const token = ++sequence;
     feedback.set("");
-    drafts.set({ ...drafts(), [format()]: value });
+    drafts.set({ ...drafts(), preferred: format(), [format()]: value });
     state.set("saving");
     persist(key(), drafts()).then(
       () => {
@@ -141,13 +186,16 @@ export function ReportPreview(p: {
       },
     );
   }
-  async function copy() {
-    const value = text();
+  async function copy(raw = false) {
+    const value = raw ? s.data().report || "" : text();
+    const id = key();
     try {
       await Clipboard.writeText(value);
-      if (value === text() && open()) feedback.set("studio.copied");
+      if (id !== key()) return;
+      rawCopied.set(raw);
+      feedback.set(value === text() && !raw ? "studio.copied" : "");
     } catch {
-      if (value === text() && open()) feedback.set("report.copyError");
+      if (id === key()) feedback.set("report.copyError");
     }
   }
   const insets = safeAreaInsets();
@@ -157,7 +205,8 @@ export function ReportPreview(p: {
   const padding = () => (s.phone() ? 16 : 22);
   const short = () => available() < 320;
   function back() {
-    if (editing() && s.phone()) editing.set(false);
+    if (comparing()) comparing.set(false);
+    else if (editing() && s.phone()) editing.set(false);
     else close();
     return true;
   }
@@ -170,15 +219,75 @@ export function ReportPreview(p: {
     return draft() ? "reportPreview.saved" : "reportPreview.hint";
   };
   return (
-    <If when={open() || !!s.data().count || hasDraft() || state() === "failed" || state() === "unreadable"}>
-      <Button
-        testID="report-preview"
-        style={s.phone() ? { height: 44, borderRadius: 12, flexBasis: 0, flexGrow: 1 } : {}}
-        variant="tinted"
-        disabled={state() === "loading"}
-        text={t(hasDraft() ? "reportPreview.resume" : "reportPreview.open")}
-        onPress={show}
-      />
+    <If
+      when={
+        open() ||
+        !!s.data().count ||
+        hasDraft() ||
+        otherDraft() ||
+        state() === "failed" ||
+        state() === "unreadable"
+      }
+    >
+      <View class="gap-2">
+        <View class={s.phone() ? "gap-2" : "flex-row flex-wrap gap-3 items-center"}>
+          <View class="flex-row items-center gap-2">
+            <Select
+              testID="report-group"
+              style={{ width: s.phone() ? 146 : 172, minHeight: 44 }}
+              accessibilityLabel={t("reportNext.group")}
+              value={p.group()}
+              options={["owner", "project", "module"].map((value) => ({
+                value,
+                label: t("reportNext." + value),
+              }))}
+              onChange={({ value }) => p.changeGroup(value)}
+            />
+            <Text style={{ fontSize: 13, color: c().muted }}>{t("reportPreview." + format())}</Text>
+          </View>
+          <If when={!!s.data().count || hasDraft() || state() === "failed" || state() === "unreadable"}>
+            <View style={s.phone() ? {} : { flexGrow: 1 }}>
+              <ActionFooter
+                s={s}
+                inline
+                equal
+                secondary={{
+                  id: "report-preview",
+                  text: t(hasDraft() ? "reportPreview.resume" : "reportPreview.open"),
+                  disabled: state() === "loading",
+                  press: show,
+                }}
+                primary={{
+                  id: "report-copy-final",
+                  text: t(feedback() === "studio.copied" ? feedback() : "reportPreview.copy"),
+                  disabled: state() === "loading" || state() === "unreadable" || !text().trim(),
+                  press: () => copy(),
+                }}
+              />
+            </View>
+          </If>
+        </View>
+        <If
+          when={
+            stale() || state() === "unreadable" || state() === "failed" || feedback() === "report.copyError"
+          }
+        >
+          <Text style={{ fontSize: 13, color: c().warn }}>{t(status())}</Text>
+        </If>
+        <If when={!!s.data().count || hasDraft()}>
+          <View class="flex-row flex-wrap items-center gap-2">
+            <If when={s.data().count}>
+              <Button
+                testID="copy"
+                variant="outline"
+                style={{ minHeight: 44 }}
+                text={t(rawCopied() ? "studio.copied" : "reportNext.raw")}
+                onPress={() => copy(true)}
+              />
+            </If>
+          </View>
+        </If>
+      </View>
       <If when={open()}>
         <PageDialog
           s={s}
@@ -248,6 +357,7 @@ export function ReportPreview(p: {
                 <View style={{ paddingHorizontal: padding(), paddingTop: 10 }}>
                   <Tabs
                     variant="segmented"
+                    tabStyle={{ minHeight: 44, minWidth: 44 }}
                     size={s.phone() ? "small" : "default"}
                     value={format()}
                     accessibilityLabel={t("reportPreview.title")}
@@ -263,9 +373,46 @@ export function ReportPreview(p: {
               <If
                 when={editing()}
                 else={
-                  <Scroll class="flex-1">
-                    <ReportPaper s={s} text={text} header={p.header} />
-                  </Scroll>
+                  <View class="flex-1">
+                    <If when={stale()}>
+                      <Button
+                        testID="report-review-changes"
+                        variant="tinted"
+                        style={{ minHeight: 44 }}
+                        text={t(comparing() ? "reportNext.return" : "reportNext.changes")}
+                        onPress={() => comparing.set(!comparing())}
+                      />
+                    </If>
+                    <If
+                      when={comparing() && stale()}
+                      else={<ReportPaper s={s} text={text} header={p.header} />}
+                    >
+                      <Scroll class="flex-1">
+                        <View class="p-4 gap-2">
+                          <Each
+                            of={(s.go.compareDesign(draft()?.source || "", source()) || []).filter(
+                              (line) => line.kind !== "same",
+                            )}
+                            key="index"
+                          >
+                            {(line) => (
+                              <Text
+                                style={{
+                                  padding: 10,
+                                  fontSize: 14,
+                                  lineHeight: 21,
+                                  color: line().kind === "add" ? c().accent : c().warn,
+                                  backgroundColor: line().kind === "add" ? c().tint : c().amberTint,
+                                }}
+                              >
+                                {(line().kind === "add" ? "+ " : "− ") + line().text}
+                              </Text>
+                            )}
+                          </Each>
+                        </View>
+                      </Scroll>
+                    </If>
+                  </View>
                 }
               >
                 <View class="flex-1 min-h-0" style={{ padding: short() ? 4 : padding() }}>
@@ -330,13 +477,16 @@ export function ReportPreview(p: {
                     disabled: state() === "unreadable",
                     variant: "outline",
                     text: t(editing() ? "reportPreview.open" : "reportPreview.edit"),
-                    press: () => editing.set(!editing()),
+                    press: () => {
+                      comparing.set(false);
+                      editing.set(!editing());
+                    },
                   }}
                   primary={{
                     id: "report-preview-copy",
                     text: t(feedback() === "studio.copied" ? feedback() : "reportPreview.copy"),
                     disabled: !text().trim(),
-                    press: copy,
+                    press: () => copy(),
                   }}
                 />
               </View>
@@ -355,6 +505,7 @@ export function ReportPreview(p: {
                   confirming.set(false);
                   editing.set(false);
                   save();
+                  comparing.set(false);
                   if (!p.brief()) changeFormat("details");
                 }}
               />
@@ -387,64 +538,103 @@ function ReportPaper(p: { s: State; text: () => string; header: () => string }) 
     if (blocks[0] === p.header()) blocks.shift();
     return blocks;
   });
+  const section = signal("");
+  const contents = computed(() =>
+    paragraphs().flatMap((block, index) =>
+      block.endsWith("：") && !block.includes("\n")
+        ? [{ value: String(index), label: block.slice(0, -1) }]
+        : [],
+    ),
+  );
+  const visible = computed(() => {
+    const index = contents().findIndex((x) => x.value === section());
+    if (index < 0) return paragraphs();
+    return paragraphs().slice(Number(section()), Number(contents()[index + 1]?.value ?? paragraphs().length));
+  });
+  let body: import("nsgo").YNode | undefined;
   return (
-    <View testID="report-preview-text" style={{ padding: s.phone() ? 16 : 26 }}>
-      <If when={p.text() === p.header() || p.text().startsWith(p.header() + "\n\n")}>
-        <View class="gap-1 pb-4" style={{ borderBottomWidth: 1, borderColor: c().line }}>
-          <Text
-            role="header"
-            testID="report-paper-title"
-            style={{
-              color: c().text,
-              fontSize: s.phone() ? 20 : 24,
-              fontWeight: 700,
-              lineHeight: s.phone() ? 27 : 32,
+    <View class="flex-1">
+      <If when={contents().length > 1}>
+        <View class="px-4 pt-2">
+          <Select
+            testID="report-contents"
+            searchable
+            style={{ width: "100%", minHeight: 44 }}
+            accessibilityLabel={t("reportNext.sections")}
+            value={section() || "all"}
+            options={[{ value: "all", label: t("reportNext.all") }, ...contents()]}
+            onChange={({ value }) => {
+              section.set(value === "all" ? "" : value);
+              body?.scrollTo({ y: 0, animated: false });
             }}
-          >
-            {heading()[0]}
-          </Text>
-          <Text
-            testID="report-paper-stats"
-            style={{ color: c().muted, fontSize: 13, lineHeight: 20, fontWeight: 500 }}
-          >
-            {heading()[1]}
-          </Text>
+          />
         </View>
       </If>
-      <Each of={paragraphs()} key="index">
-        {(paragraph, i) => (
-          <If
-            when={paragraph().endsWith("：") && !paragraph().includes("\n")}
-            else={
+      <Scroll
+        class="flex-1"
+        ref={(node) => {
+          body = node;
+        }}
+      >
+        <View testID="report-preview-text" style={{ padding: s.phone() ? 16 : 26 }}>
+          <If when={p.text() === p.header() || p.text().startsWith(p.header() + "\n\n")}>
+            <View class="gap-1 pb-4" style={{ borderBottomWidth: 1, borderColor: c().line }}>
               <Text
+                role="header"
+                testID="report-paper-title"
                 style={{
                   color: c().text,
-                  fontSize: 15,
-                  lineHeight: 24,
-                  marginTop:
-                    i() === 0
-                      ? p.text().startsWith(p.header() + "\n\n")
-                        ? 16
-                        : 0
-                      : paragraphs()[i() - 1]?.endsWith("：")
-                        ? 6
-                        : 14,
+                  fontSize: s.phone() ? 20 : 24,
+                  fontWeight: 700,
+                  lineHeight: s.phone() ? 27 : 32,
                 }}
               >
-                {paragraph()}
+                {heading()[0]}
               </Text>
-            }
-          >
-            <Text
-              role="header"
-              testID={"report-paper-group-" + i()}
-              style={{ color: c().accent, fontSize: 17, lineHeight: 24, fontWeight: 600, marginTop: 18 }}
-            >
-              {paragraph()}
-            </Text>
+              <Text
+                testID="report-paper-stats"
+                style={{ color: c().muted, fontSize: 13, lineHeight: 20, fontWeight: 500 }}
+              >
+                {heading()[1]}
+              </Text>
+            </View>
           </If>
-        )}
-      </Each>
+          <Each of={visible()} key="index">
+            {(paragraph, i) => (
+              <If
+                when={paragraph().endsWith("：") && !paragraph().includes("\n")}
+                else={
+                  <Text
+                    style={{
+                      color: c().text,
+                      fontSize: 15,
+                      lineHeight: 24,
+                      marginTop:
+                        i() === 0
+                          ? p.text().startsWith(p.header() + "\n\n")
+                            ? 16
+                            : 0
+                          : visible()[i() - 1]?.endsWith("：")
+                            ? 6
+                            : 14,
+                    }}
+                  >
+                    {paragraph()}
+                  </Text>
+                }
+              >
+                <Text
+                  role="header"
+                  testID={"report-paper-group-" + i()}
+                  style={{ color: c().accent, fontSize: 17, lineHeight: 24, fontWeight: 600, marginTop: 18 }}
+                >
+                  {paragraph()}
+                </Text>
+              </If>
+            )}
+          </Each>
+        </View>
+      </Scroll>
     </View>
   );
 }

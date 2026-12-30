@@ -11,7 +11,7 @@ import { ScheduleDetails } from "../shared/ScheduleDetails";
 export function ScheduleMatrix({ s }: { s: State }) {
   const c = s.colors,
     width = signal(0),
-    page = signal(0),
+    focusColumn = signal(0),
     selected = signal("");
   const matrix = computed(() => {
     s.revision();
@@ -21,6 +21,8 @@ export function ScheduleMatrix({ s }: { s: State }) {
   const nameWidth = () => (available() < 500 ? 68 : 118);
   const size = () => Math.max(2, Math.floor((available() - nameWidth() - 20) / 64));
   const count = () => matrix().columns?.length || 0;
+  // Keep the focused date visible as tablet orientation or sidebar width changes.
+  const page = () => Math.floor(focusColumn() / size());
   const offset = () => page() * size();
   const end = () => Math.min(count(), offset() + size());
   const cols = computed(() =>
@@ -29,7 +31,12 @@ export function ScheduleMatrix({ s }: { s: State }) {
   const rows = computed(() =>
     (matrix().rows || []).map((row, i) => ({
       ...row,
-      entries: cols().map((col) => ({ col, load: row.loads![col.index], key: i + "-" + col.index })),
+      entries: cols().map((col) => ({
+        col,
+        load: row.loads![col.index],
+        id: i + "-" + col.index,
+        key: row.name + "/" + col.start,
+      })),
     })),
   );
   const active = computed(() =>
@@ -42,17 +49,15 @@ export function ScheduleMatrix({ s }: { s: State }) {
   effect(() => {
     s.anchor();
     s.span();
-    size();
-    page.set(0);
-  });
-  effect(() => {
-    s.revision();
-    s.anchor();
-    s.span();
-    page();
-    size();
+    focusColumn.set(0);
     selected.set("");
   });
+  function turn(delta: number) {
+    const first = (page() + delta) * size();
+    if (first < 0 || first >= count()) return;
+    selected.set("");
+    focusColumn.set(first);
+  }
   const status = (load: scheduleLoad, capacity: number) =>
     t(
       load.over
@@ -81,6 +86,18 @@ export function ScheduleMatrix({ s }: { s: State }) {
   }
   return (
     <View
+      testID="matrix-grid"
+      panActivation={{ activeOffsetX: 16, failOffsetY: 12 }}
+      onPanEnd={({ cancelled, translation }) => {
+        if (
+          cancelled ||
+          Math.abs(translation.x) < 42 ||
+          Math.abs(translation.x) < 2 * Math.abs(translation.y)
+        )
+          return;
+        if (translation.x < 0 && end() < count()) turn(1);
+        else if (translation.x > 0 && page()) turn(-1);
+      }}
       class="rounded-xl gap-2"
       style={{ backgroundColor: c().surface, padding: 8, borderWidth: 1, borderColor: c().line }}
       onLayout={({ bounds }) => width.set(bounds.size.width)}
@@ -92,24 +109,24 @@ export function ScheduleMatrix({ s }: { s: State }) {
         <If when={count() > size()}>
           <IconButton
             testID="matrix-prev"
-            size={36}
+            size={44}
             iconSize={16}
             icon="chevron-left"
             disabled={!page()}
             accessibilityLabel={t("period.previous")}
-            onPress={() => page.set(Math.max(0, page() - 1))}
+            onPress={() => turn(-1)}
           />
           <Text style={{ fontSize: 12, color: c().muted }}>
             {offset() + 1 + "–" + end() + " / " + count()}
           </Text>
           <IconButton
             testID="matrix-next"
-            size={36}
+            size={44}
             iconSize={16}
             icon="chevron-right"
             disabled={end() >= count()}
             accessibilityLabel={t("period.next")}
-            onPress={() => page.set(page() + 1)}
+            onPress={() => turn(1)}
           />
         </If>
       </View>
@@ -148,16 +165,15 @@ export function ScheduleMatrix({ s }: { s: State }) {
                 {(item) => (
                   <Cell
                     class="flex-1 min-w-0 rounded-lg justify-center items-center active:opacity-70"
-                    testID={"matrix-" + item().key}
+                    testID={"matrix-" + item().id}
                     selected={selected() === item().key}
                     accessibilityLabel={
-                      row().name +
-                      " · " +
-                      item().col.start +
-                      " · " +
-                      detail(item().load, item().col.capacity)
+                      row().name + " · " + item().col.start + " · " + detail(item().load, item().col.capacity)
                     }
-                    onPress={() => toggle(item().key)}
+                    onPress={() => {
+                      focusColumn.set(item().col.index);
+                      toggle(item().key);
+                    }}
                     style={{
                       height: s.dense() ? 44 : 50,
                       backgroundColor: item().load.over
@@ -205,6 +221,7 @@ export function ScheduleMatrix({ s }: { s: State }) {
               <ScheduleDetails
                 s={s}
                 title={row().name + " · " + range()}
+                owner={row().name}
                 start={active()?.col.start || ""}
                 summary={active() ? detail(active()!.load, active()!.col.capacity) : ""}
                 ids={active()?.load.taskIDs || []}

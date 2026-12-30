@@ -36,7 +36,7 @@ export function ScheduleCalendar({ s }: { s: State }) {
   const label = (d: calendarDay) => d.date + " · " + d.count + (d.title ? " · " + d.title : "");
   const width = signal(0);
   const tight = () => (width() || s.availableWidth() - 52) < 600;
-  const weekWidth = () => (tight() ? 36 : 128);
+  const weekWidth = () => (tight() ? 44 : 128);
   const active = computed(() =>
     chosen()
       ? periods()
@@ -56,7 +56,7 @@ export function ScheduleCalendar({ s }: { s: State }) {
         </Text>
         <If when={year()}>
           <View class="flex-row items-center gap-1">
-            <Text style={{ fontSize: 11, color: c().muted }}>{t("scheduleViews.level")}</Text>
+            <Text style={{ fontSize: 12, color: c().muted }}>{t("scheduleViews.level")}</Text>
             <Each of={[0, 1, 2, 3]} key={(n) => n}>
               {(n) => (
                 <View class="flex-row items-center gap-1">
@@ -64,7 +64,7 @@ export function ScheduleCalendar({ s }: { s: State }) {
                     class="rounded-sm"
                     style={{ width: 10, height: 10, backgroundColor: heat(n()), opacity: opacity(n()) }}
                   />
-                  <Text style={{ fontSize: 11, color: c().muted }}>{n() === 3 ? "3+" : String(n())}</Text>
+                  <Text style={{ fontSize: 12, color: c().muted }}>{n() === 3 ? "3+" : String(n())}</Text>
                 </View>
               )}
             </Each>
@@ -103,7 +103,7 @@ export function ScheduleCalendar({ s }: { s: State }) {
                   <View class="flex-row items-center">
                     <Each of={row().daysInGrid} key={(d) => d.col}>
                       {(day) => (
-                        <View class="flex-1 min-w-0" style={{ paddingHorizontal: 1 }}>
+                        <View class="flex-1 min-w-0" style={{ paddingHorizontal: tight() ? 0 : 1 }}>
                           <If when={!!day().number}>
                             <Cell
                               class="rounded-md justify-center active:opacity-70"
@@ -142,7 +142,7 @@ export function ScheduleCalendar({ s }: { s: State }) {
                                 <If when={day().count > 0}>
                                   <Text
                                     style={{
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       color: chosen() === day().date ? "#FFFFFF" : c().accent,
                                       numberOfLines: 1,
                                       maxWidth: "92%",
@@ -181,9 +181,7 @@ export function ScheduleCalendar({ s }: { s: State }) {
                         backgroundColor: c().canvas,
                       }}
                       testID={"period-" + row().index}
-                      accessibilityLabel={
-                        t("period.weekOf", { date: row().start }) + " · " + summary(row())
-                      }
+                      accessibilityLabel={t("period.weekOf", { date: row().start }) + " · " + summary(row())}
                       onPress={() => drill(row())}
                     >
                       <Text style={{ fontSize: tight() ? 18 : 14, color: c().accent, fontWeight: 600 }}>
@@ -192,7 +190,7 @@ export function ScheduleCalendar({ s }: { s: State }) {
                           : t("period.dayRange", { first: row().first, last: row().last }) + "  ›"}
                       </Text>
                       <If when={!tight()}>
-                        <Text style={{ fontSize: 11, color: c().muted, numberOfLines: 1 }}>
+                        <Text style={{ fontSize: 12, color: c().muted, numberOfLines: 1 }}>
                           {summary(row())}
                         </Text>
                       </If>
@@ -228,9 +226,7 @@ export function ScheduleCalendar({ s }: { s: State }) {
                   }}
                   testID={"period-" + row().index}
                   onPress={() => drill(row())}
-                  accessibilityLabel={
-                    t("period.monthName", { month: row().first }) + " · " + summary(row())
-                  }
+                  accessibilityLabel={t("period.monthName", { month: row().first }) + " · " + summary(row())}
                 >
                   <View class="flex-row items-center">
                     <Text class="flex-1" style={{ fontSize: 14, color: c().text, fontWeight: 600 }}>
@@ -278,6 +274,62 @@ export function ScheduleCalendar({ s }: { s: State }) {
               : "scheduleViews.projected",
         )}
       />
+    </View>
+  );
+}
+
+// Form Monday–Sunday from the same projected calendar days as the month
+// view, including weeks crossing a month or year boundary.
+export function WeekAgenda({ s }: { s: State }) {
+  const c = s.colors;
+  const chosen = signal("");
+  const days = computed(() => {
+    const start = s.go.view(1, 0, s.data().previous || "").next || "";
+    const end = s.data().next || "";
+    const months = start.slice(0, 7) === end.slice(0, 7) ? [start] : [start, end];
+    return months
+      .flatMap((date) => s.go.scheduleCalendar(1, 1, date) || [])
+      .flatMap((week) => week.days || [])
+      .filter((day) => !!day.date && day.date >= start && day.date < end);
+  });
+  const count = computed(() => new Set(days().flatMap((day) => day.taskIDs || [])).size);
+  return (
+    <View class="gap-2">
+      <Text role="header" style={{ fontSize: 16, fontWeight: 600, color: c().text }}>
+        {t("views.schedule")}
+      </Text>
+      <Note s={s} text={t("views.inWeek", { count: count() })} />
+      <Each of={days()} key={(day) => day.date}>
+        {(day, i) => (
+          <View class="gap-1">
+            <Cell
+              class="flex-row items-center gap-2 px-3 py-2 rounded-lg active:opacity-70"
+              testID={"agenda-day-" + i()}
+              style={{ backgroundColor: day().date === chosen() ? c().tint : c().surface, minHeight: 54 }}
+              expanded={day().date === chosen()}
+              onPress={() => chosen.set(day().date === chosen() ? "" : day().date || "")}
+            >
+              <Text style={{ fontSize: 14, fontWeight: 600, color: day().today ? c().accent : c().text }}>
+                {t("scheduleViews.weekdays").split(" ")[i()] + "  " + day().date?.slice(5)}
+              </Text>
+              <Text class="flex-1 min-w-0" style={{ fontSize: 14, color: c().muted, numberOfLines: 2 }}>
+                {day().title || "—"}
+              </Text>
+              <Text style={{ fontSize: 14, color: c().accent }}>{String(day().count) + "  ›"}</Text>
+            </Cell>
+            <If when={day().date === chosen()}>
+              <ScheduleDetails
+                s={s}
+                title={chosen()}
+                start={chosen()}
+                prefix="agenda"
+                ids={day().taskIDs || []}
+                dismiss={() => chosen.set("")}
+              />
+            </If>
+          </View>
+        )}
+      </Each>
     </View>
   );
 }

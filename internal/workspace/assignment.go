@@ -2,16 +2,18 @@ package workspace
 
 import (
 	"context"
+	"math"
 	"slices"
+	"strconv"
 	"strings"
 )
 
 // Changed fields are explicit so scheduling a selection never clears assignees
 // or dates on other rows. An explicitly empty string clears that field.
 type assignment struct {
-	TaskIDs                                              []int
-	Owner, Plan, Project, Module                         string
-	ChangeOwner, ChangePlan, ChangeProject, ChangeModule bool
+	TaskIDs                                                          []int
+	Owner, Plan, Project, Module, Days                               string
+	ChangeOwner, ChangePlan, ChangeProject, ChangeModule, ChangeDays bool
 }
 
 // Assign validates a complete selection against the latest snapshot under the
@@ -33,8 +35,16 @@ func (w *Workspace) Assign(_ context.Context, change assignment) string {
 }
 
 func applyAssignment(data records, change assignment) (records, string) {
-	if len(change.TaskIDs) == 0 || !(change.ChangeOwner || change.ChangePlan || change.ChangeProject || change.ChangeModule) {
+	if len(change.TaskIDs) == 0 || !(change.ChangeOwner || change.ChangePlan || change.ChangeProject || change.ChangeModule || change.ChangeDays) {
 		return data, "inbox.choose"
+	}
+	var days float64
+	if change.ChangeDays && strings.TrimSpace(change.Days) != "" {
+		n, err := strconv.ParseFloat(strings.TrimSpace(change.Days), 64)
+		if err != nil || math.IsNaN(n) || n < 0 || n > 365 {
+			return data, "editor.invalidDays"
+		}
+		days = n
 	}
 	plan := parseDate(change.Plan)
 	if change.ChangePlan && change.Plan != "" && plan.IsZero() {
@@ -69,6 +79,9 @@ func applyAssignment(data records, change assignment) (records, string) {
 		}
 		if change.ChangeOwner {
 			task.Owner = strings.TrimSpace(change.Owner)
+		}
+		if change.ChangeDays {
+			task.Days = days
 		}
 		if change.ChangePlan {
 			task.Plan = plan

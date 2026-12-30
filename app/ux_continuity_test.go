@@ -89,7 +89,6 @@ func TestAssignmentNavigation(t *testing.T) {
 	a.Type("id:quick-text", "订单查询")
 	press("quick-save")
 	wait("item-1")
-	a.ScrollIntoView("id:direct-open")
 	press("direct-open")
 	wait("direct-owner")
 	a.Type("id:direct-owner", "林川")
@@ -105,7 +104,6 @@ func TestAssignmentNavigation(t *testing.T) {
 	wait("span-0")
 	press("nav-0")
 	wait("item-1")
-	a.ScrollIntoView("id:direct-open")
 	press("direct-open")
 	wait("direct-owner")
 	if a.Exists("text:林川") {

@@ -32,9 +32,10 @@ export function Pool({ s }: { s: State }) {
   const c = s.colors;
   const phone = s.phone;
   const narrow = () => phone() || s.availableWidth() < 720;
-  const { scope, project, source, status, order, multi, chosen, folded } = s.pool;
+  const { scope, project, source, status, order, multi, chosen, folded, handoff } = s.pool;
   const expanded = signal(""),
     filters = signal(false),
+    fullText = signal(0),
     writing = signal(true);
   const short = () =>
     phone() &&
@@ -166,6 +167,7 @@ export function Pool({ s }: { s: State }) {
       editing.set([]);
       chosen.set([]);
       multi.set(false);
+      handoff.set(null);
       s.revision.update((n) => n + 1);
     });
     s.feedback(t("inbox.updated", { count }));
@@ -486,9 +488,24 @@ export function Pool({ s }: { s: State }) {
           {current()?.title}
         </Text>
         <If when={detail().text?.trim() !== current()?.title}>
-          <Text style={{ color: c().text, fontSize: 15, lineHeight: 22, numberOfLines: 10 }}>
+          <Text
+            style={{
+              color: c().text,
+              fontSize: 15,
+              lineHeight: 22,
+              numberOfLines: fullText() === current()?.id ? undefined : 6,
+            }}
+          >
             {detail().text}
           </Text>
+        </If>
+        <If when={(detail().text?.length || 0) > 140 || (detail().text?.split("\n").length || 0) > 6}>
+          <Button
+            variant="ghost"
+            size="small"
+            text={t(fullText() === current()?.id ? "desk.collapse" : "desk.more")}
+            onPress={() => fullText.set(fullText() === current()?.id ? 0 : current()?.id || 0)}
+          />
         </If>
         <View class="flex-row flex-wrap gap-2 items-center">
           <If when={!current()?.container}>
@@ -510,22 +527,6 @@ export function Pool({ s }: { s: State }) {
             />
           </If>
         </View>
-        <View class="flex-row flex-wrap gap-2">
-          <If when={!current()?.container && !current()?.done}>
-            <Button
-              testID="direct-open"
-              variant="primary"
-              text={t("inbox.quick")}
-              onPress={() => editing.set([current()])}
-            />
-          </If>
-          <Button
-            testID="assign"
-            text={t("inbox.full")}
-            variant="outline"
-            onPress={() => s.edit(detail().id)}
-          />
-        </View>
         <If when={!!first()}>
           <View class="rounded-lg gap-2 p-3" style={{ backgroundColor: c().tint }}>
             <View class="flex-row items-center gap-2">
@@ -536,8 +537,22 @@ export function Pool({ s }: { s: State }) {
               {first()?.owner + " · " + first()?.plan}
             </Text>
             <Note s={s} text={t("advice.finish", { date: first()?.finish })} />
+            <Note s={s} text={t("advice.estimate", { days: suggestion().days || "0" })} />
+            <Button
+              testID="pool-adopt"
+              style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
+              variant="tinted"
+              text={t("advice.apply")}
+              onPress={() => {
+                const opt = first();
+                if (!opt) return;
+                handoff.set({ owner: opt.owner || "", plan: opt.plan || "", days: suggestion().days });
+                editing.set([current()]);
+              }}
+            />
             <Button
               testID="pool-advice"
+              style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
               text={t("advice.open")}
               variant="outline"
               onPress={() => {
@@ -679,6 +694,24 @@ export function Pool({ s }: { s: State }) {
                 <If when={split()}>
                   <View class="flex-1 pl-2 gap-3">
                     <Scroll class="flex-1">{inspector()}</Scroll>
+                    <View class="flex-row flex-wrap gap-2">
+                      <If when={!current()?.container && !current()?.done}>
+                        <Button
+                          testID="direct-open"
+                          style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
+                          variant="primary"
+                          text={t("inbox.quick")}
+                          onPress={() => editing.set([current()])}
+                        />
+                      </If>
+                      <Button
+                        testID="assign"
+                        style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
+                        text={t("inbox.full")}
+                        variant="outline"
+                        onPress={() => s.edit(detail().id)}
+                      />
+                    </View>
                   </View>
                 </If>
             </View>
@@ -689,6 +722,7 @@ export function Pool({ s }: { s: State }) {
               tasks={editing()}
               cancel={() => {
                 editing.set([]);
+                handoff.set(null);
               }}
               done={done}
             />

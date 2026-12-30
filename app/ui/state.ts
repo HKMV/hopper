@@ -129,6 +129,7 @@ export function createState(go: Workspace) {
     folded: signal<number[]>([]),
     multi: signal(false),
     scroll: 0,
+    handoff: signal<{ owner: string; plan: string; days?: string } | null>(null),
   };
   const leaveAssignment: { request?: (next: () => void) => void } = {};
   function guarded(next: () => void) {

@@ -157,6 +157,8 @@ func checkReportPreview(t *testing.T, width int) {
 			wait("settings-dialog")
 			press("close-settings")
 		}
+		scroll("report-copy-final")
+		clipboard(custom)
 		scroll("copy")
 		clipboard(original)
 	}
@@ -210,6 +212,8 @@ func checkReportPreview(t *testing.T, width int) {
 		t.Fatal("empty period still offers task export")
 	}
 	scroll("report-preview")
+	press("report-review-changes")
+	press("report-review-changes")
 	press("report-preview-copy")
 	clipboard("Keep these notes")
 	press("report-preview-reset")

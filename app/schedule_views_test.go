@@ -46,15 +46,26 @@ func scheduleViews(t *testing.T, width int) {
 	click("save")
 	wait("item-1")
 	selectSection(a, 2)
+	click = func(id string) { t.Helper(); wait(id); a.ScrollIntoView("id:" + id); a.Press("id:" + id) }
+	click("people-view-matrix")
 	if phone {
-		a.WaitFor("text:Schedule matrix", time.Second)
+		a.WaitFor("id:matrix-grid >> text:Schedule matrix", time.Second)
 	} else {
-		a.WaitFor("text:排期矩阵", time.Second)
+		a.WaitFor("id:matrix-grid >> text:排期矩阵", time.Second)
 	}
 	click("matrix-0-0")
 	wait("matrix-item-1")
 	click("matrix-0-1")
 	wait("matrix-item-1")
+	if phone && nsgotest.Target() == "" {
+		a.Resize(720, 780)
+		a.Settle()
+		wait("matrix-0-6")
+		wait("matrix-item-1")
+		a.Resize(320, 780)
+		a.Settle()
+		wait("matrix-item-1")
+	}
 	a.Screenshot(fmt.Sprintf("schedule-week-%d", width))
 	if phone && a.Find("id:matrix-close").WindowFrame().Size.Height < 43 {
 		t.Fatal("collapse button too small")
@@ -68,10 +79,22 @@ func scheduleViews(t *testing.T, width int) {
 		a.WaitUntil(time.Second, func() bool { return !a.Exists("id:matrix-detail") && !a.Exists("id:matrix-0-0") })
 		click("matrix-prev")
 		wait("matrix-0-0")
+		if nsgotest.Target() == "" {
+			a.Pan("id:matrix-grid", core.Point{X: -96})
+			a.WaitUntil(time.Second, func() bool { return !a.Exists("id:matrix-0-0") })
+			a.Pan("id:matrix-grid", core.Point{X: 96})
+			wait("matrix-0-0")
+		}
 	} else {
 		wait("matrix-0-6")
 	}
+	now := time.Now()
+	monday := planner.Monday(now)
 	click("span-1")
+	if now.Month() != monday.Month() {
+		// The task starts on Monday, which can be in the preceding month.
+		click("previous")
+	}
 	wait("calendar-day-1")
 	for n := 1; n <= 28; n++ {
 		rect := a.Find(fmt.Sprintf("id:calendar-day-%d", n)).Bounds()
@@ -82,7 +105,6 @@ func scheduleViews(t *testing.T, width int) {
 			t.Fatalf("day %d hit area: %+v", n, rect)
 		}
 	}
-	monday := planner.Monday(time.Now())
 	click(fmt.Sprintf("calendar-day-%d", monday.Day()))
 	wait("calendar-item-1")
 	a.Screenshot(fmt.Sprintf("schedule-month-%d", width))
@@ -146,6 +168,13 @@ func TestTeamCapacity(t *testing.T) {
 	a.WaitFor("id:new", 4*time.Second)
 	a.Resize(1180, 780)
 	selectSection(a, 2)
+	a.WaitFor("id:team-capacity", 2*time.Second)
+	a.WaitFor("id:next-load-林川", time.Second)
+	a.Press("id:person-detail-0")
+	a.WaitFor("id:people-show-all", time.Second)
+	a.Press("id:people-show-all")
+	a.WaitFor("id:item-1", time.Second)
+	a.Press("id:people-view-matrix")
 	for cell, label := range map[string]string{"4-0": "空闲", "1-0": "有余量", "0-1": "已满", "0-0": "超载", "0-5": "休息"} {
 		a.WaitFor("id:matrix-"+cell+" >> text:"+label, 2*time.Second)
 	}

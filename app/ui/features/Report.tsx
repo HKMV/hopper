@@ -1,8 +1,10 @@
+import { clearCopiedLabel } from "../shared/copyFeedback";
+import { viewPreference } from "../shared/viewPreference";
 import { ActionFooter } from "../shared/ActionFooter";
 import { BackHandler } from "nsgo/mobile";
-import { Clipboard, keymap, cleanup, computed, effect, signal, Text, untracked, View } from "nsgo";
+import { Clipboard, Storage, keymap, cleanup, computed, effect, signal, Text, untracked, View } from "nsgo";
 import { Button, Icon, IconButton } from "nsgo/ui";
-import { t } from "nsgo/i18n";
+import { language as locale, t } from "nsgo/i18n";
 import type { Highlight, reportPreview } from "hopper/native";
 import type { State } from "../state";
 import { Heading, Note } from "../shared/Typography";
@@ -12,7 +14,14 @@ import { ReportPreview } from "./ReportPreview";
 export function Report({ s }: { s: State }) {
   const c = s.colors;
   const title = () => t(["report.weekly", "report.monthly", "report.annual"][s.span()]);
-  const language = computed(() => s.prefs().language);
+  const { current: group, select: changeGroup } = viewPreference(s, "report", ["owner", "project", "module"]);
+  const grouped = computed(() => {
+    s.revision();
+    return s.go.groupReport(s.span(), s.data().reportStart || "", group(), t("task.other"));
+  });
+  const sourceID = computed(() => grouped().fingerprint);
+  const summaryKey = computed(() => `hopper.summary.v1.${locale()}.${s.span()}.${s.data().reportStart}`);
+  const archiveNotice = signal("");
   const totals = () => t("report.summary", { count: s.data().count, days: s.data().days });
   const preview = signal<reportPreview | null>(null);
   const items = signal<Highlight[]>([]);
@@ -22,6 +31,10 @@ export function Report({ s }: { s: State }) {
   const error = signal(""),
     copied = signal(""),
     expanded = signal(-1);
+  clearCopiedLabel(
+    () => copied() === "brief",
+    () => copied.set(""),
+  );
   const cited = computed(() => new Set(items().flatMap((h) => h.taskIDs || [])).size);
   const tasks = computed(() => (s.data().groups || []).flatMap((g) => g.items || []));
   let sequence = 0;
@@ -51,16 +64,44 @@ export function Report({ s }: { s: State }) {
     }
   });
   cleanup(BackHandler.onBackPress(back, { ignoreEscape: true }));
-  // Keep a reviewed result while inspecting a task. A save or period change
-  // invalidates it. Leaving home also cancels any pending model request.
+  // A cached summary is valid only for the exact period, language and completed
+  // tasks it describes. Never send an additional request when restoring it.
   effect(() => {
     s.span();
     s.data().reportStart;
     s.revision();
-    language();
+    const key = summaryKey();
+    const fingerprint = sourceID();
     untracked(() => {
       stop();
       items.set([]);
+      archiveNotice.set("");
+      const token = sequence;
+      Storage.getItem(key)
+        .then((raw) => {
+          if (!raw || token !== sequence) return;
+          const cached = JSON.parse(raw);
+          if (cached.fingerprint !== fingerprint) {
+            if (s.data().count) archiveNotice.set("reportNext.archived");
+            return;
+          }
+          const ids = new Set(tasks().map((task) => task.id));
+          if (
+            !Array.isArray(cached.items) ||
+            !cached.items.every(
+              (h: Highlight) =>
+                typeof h?.text === "string" &&
+                Array.isArray(h.taskIDs) &&
+                h.taskIDs.length &&
+                h.taskIDs.every((id) => ids.has(id)),
+            )
+          )
+            throw new Error();
+          items.set(cached.items);
+        })
+        .catch(() => {
+          if (token === sequence) archiveNotice.set("uxedit.unavailable");
+        });
       expanded.set(-1);
       copied.set("");
     });
@@ -90,6 +131,11 @@ export function Report({ s }: { s: State }) {
         return;
       }
       items.set(result.highlights);
+      archiveNotice.set("");
+      const raw = JSON.stringify({ fingerprint: grouped().fingerprint, items: result.highlights });
+      Storage.setItem(summaryKey(), raw).catch(() => {
+        if (token === sequence) archiveNotice.set("uxedit.localError");
+      });
       expanded.set(-1);
       copied.set("");
       preview.set(null);
@@ -107,12 +153,12 @@ export function Report({ s }: { s: State }) {
     return [header(), "", ...lines].join("\n");
   }
   const briefText = computed(() => (items().length ? summaryText() : ""));
-  const detailText = computed(() => (s.data().report || t("report.empty")).trimEnd());
-  async function copy(brief: boolean) {
+  const detailText = computed(() => (grouped().text || t("report.empty")).trimEnd());
+  async function copyBrief() {
     const token = sequence;
     try {
-      await Clipboard.writeText(brief ? summaryText() : s.data().report || "");
-      if (token === sequence) copied.set(brief ? "brief" : "full");
+      await Clipboard.writeText(summaryText());
+      if (token === sequence) copied.set("brief");
     } catch {
       if (token === sequence) copied.set("failed");
     }
@@ -127,39 +173,30 @@ export function Report({ s }: { s: State }) {
         borderWidth: 1,
       }}
     >
-      <View class={s.phone() ? "gap-3" : "flex-row flex-wrap gap-3 items-center"}>
-        <View class="gap-1 min-w-0" style={{ flexGrow: 1 }}>
-          <Heading s={s} title={title()} />
-          <Note s={s} text={s.data().count ? totals() : t("report.empty")} />
-        </View>
-        <View class={s.phone() ? "gap-2" : "flex-row flex-wrap gap-2"}>
-          <View class="flex-row gap-2">
-            <ReportPreview s={s} header={header} details={detailText} brief={briefText} />
-            <If when={s.data().count}>
-              <Button
-                testID="copy"
-                variant="outline"
-                style={s.phone() ? { height: 44, borderRadius: 12, flexBasis: 0, flexGrow: 1 } : {}}
-                text={t(
-                  copied() === "full" ? (s.phone() ? "studio.copied" : "report.copied") : "report.copy",
-                )}
-                onPress={() => copy(false)}
-              />
-            </If>
-          </View>
-          <If when={!!s.data().count && !preview()}>
-            <ActionFooter
-              s={s}
-              inline
-              primary={{
-                id: "report-prepare",
-                text: t(items().length ? "report.regenerate" : "report.brief"),
-                press: prepare,
-              }}
-            />
-          </If>
-        </View>
+      <View class="gap-1 min-w-0">
+        <Heading s={s} title={title()} />
+        <Note s={s} text={s.data().count ? totals() : t("report.empty")} />
       </View>
+      <ReportPreview
+        s={s}
+        header={header}
+        details={detailText}
+        brief={briefText}
+        group={group}
+        changeGroup={changeGroup}
+      />
+      <If when={!!archiveNotice()}>
+        <Note s={s} text={t(archiveNotice())} />
+      </If>
+      <If when={!!s.data().count && !preview()}>
+        <Button
+          testID="report-prepare"
+          variant="tinted"
+          style={s.phone() ? { height: 44 } : { alignSelf: "flex-start" }}
+          text={t(items().length ? "report.regenerate" : "report.brief")}
+          onPress={prepare}
+        />
+      </If>
       <If when={!!preview()}>
         <View class="gap-3 p-3 rounded-lg" style={{ backgroundColor: c().rail }}>
           <Text style={{ fontSize: 14, fontWeight: 600, color: c().accent }}>
@@ -250,7 +287,7 @@ export function Report({ s }: { s: State }) {
             testID="report-copy-brief"
             variant="tinted"
             text={t(copied() === "brief" ? "studio.copied" : "report.copyBrief")}
-            onPress={() => copy(true)}
+            onPress={copyBrief}
           />
         </View>
         <Note s={s} text={t("report.review", { used: cited(), total: s.data().count })} />

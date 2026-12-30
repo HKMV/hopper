@@ -95,8 +95,11 @@ func checkReportAI(t *testing.T, width int) {
 	a.ScrollIntoView("id:ai-model-id")
 	a.Type("id:ai-model-id", "alpha")
 	a.Press("id:ai-save")
-	wait("close-settings")
+	// Both desktop headers expose close-settings. Only the overview has
+	// open-ai, and it returns once the asynchronous save has succeeded.
+	wait("open-ai")
 	a.Press("id:close-settings")
+	a.WaitUntil(3*time.Second, func() bool { return !a.Exists("id:settings-dialog") })
 	for i := 0; i < 3; i++ {
 		press(fmt.Sprintf("span-%d", i))
 		wait("report-prepare")
@@ -177,6 +180,16 @@ func checkReportAI(t *testing.T, width int) {
 			a.WaitUntil(time.Second, func() bool { return a.Clipboard == "PrivateOwner：\n\n1. Batch filter/1.5\n\n" })
 			checkWidth("copy")
 		}
+	}
+	// Revisit the report and use the exact saved summary draft without a new request.
+	selectSection(a, 0)
+	wait("quick-text")
+	selectSection(a, 3)
+	wait("report-point-0")
+	a.WaitFor("text:"+point, time.Second)
+	if nsgotest.Target() == "" {
+		press("report-copy-final")
+		a.WaitUntil(2*time.Second, func() bool { return a.Clipboard == "Only in summary" })
 	}
 	if calls.Load() != 4 {
 		t.Fatalf("unexpected requests: %d", calls.Load())

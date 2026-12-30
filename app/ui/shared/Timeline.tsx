@@ -2,6 +2,7 @@ import { Text, View } from "nsgo";
 import { Button, IconButton, Tabs } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { type State } from "../state";
+import { touchTab } from "./viewPreference";
 import { ScheduleCalendar } from "./ScheduleCalendar";
 
 export function Timeline({ s }: { s: State }) {
@@ -27,39 +28,43 @@ export function Timeline({ s }: { s: State }) {
         style={{
           borderWidth: 1,
           borderColor: c().line,
-          padding: s.phone() ? 6 : 11,
+          padding: s.phone() ? 4 : 8,
           backgroundColor: c().surface,
-          flexDirection: s.phone() ? "column" : "row",
+          flexDirection: s.phone() || s.availableWidth() < 640 ? "column" : "row",
         }}
       >
         <View class="flex-row items-center gap-1">
           <IconButton
             testID="previous"
             icon="chevron-left"
-            size={s.phone() ? 40 : 32}
+            size={44}
             iconSize={16}
             accessibilityLabel={t("period.previous")}
             onPress={() => s.period(s.span(), s.data().previous || "")}
           />
-          <Text testID="period-label" style={{ fontSize: s.phone() ? 15 : 18, color: c().text, fontWeight: 600 }}>
+          <Text
+            testID="period-label"
+            style={{ fontSize: s.phone() ? 15 : 18, color: c().text, fontWeight: 600 }}
+          >
             {s.data().label}
           </Text>
           <IconButton
             testID="next"
             icon="chevron-right"
-            size={s.phone() ? 40 : 32}
+            size={44}
             iconSize={16}
             accessibilityLabel={t("period.next")}
             onPress={() => s.period(s.span(), s.data().next || "")}
           />
         </View>
-        <If when={!s.phone()}>
+        <If when={!s.phone() && s.availableWidth() >= 640}>
           <View class="flex-1" />
         </If>
         <View class="flex-row items-center gap-1 p-1 rounded-lg" style={{ backgroundColor: c().canvas }}>
           <Button
             variant="secondary"
             testID="today"
+            style={{ height: 44, minWidth: 44 }}
             size="small"
             text={t("common.today")}
             onPress={() => s.period(s.span(), "")}
@@ -67,6 +72,7 @@ export function Timeline({ s }: { s: State }) {
           <View class="justify-center">
             <Tabs
               variant="segmented"
+              tabStyle={touchTab}
               size="small"
               accessibilityLabel={s.data().label}
               options={["period.week", "period.month", "period.year"].map((key, i) => ({

@@ -32,8 +32,8 @@ function Home({ s }: { s: State }) {
                 <Timeline s={s} />
                 <If when={s.tab() === 3}>
                   <Report s={s} />
+                  <PeriodOverview s={s} />
                 </If>
-                <PeriodOverview s={s} />
                 <If when={s.tab() === 1} else={<People s={s} />}>
                   <Board s={s} />
                 </If>
