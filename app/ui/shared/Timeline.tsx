@@ -1,9 +1,8 @@
-import { Button as CellButton } from "nsgo/base";
 import { Text, View } from "nsgo";
 import { Button, IconButton, Tabs } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { type State } from "../state";
-import { Note } from "./Typography";
+import { ScheduleCalendar } from "./ScheduleCalendar";
 
 export function Timeline({ s }: { s: State }) {
   const c = s.colors;
@@ -63,48 +62,9 @@ export function Timeline({ s }: { s: State }) {
 }
 
 export function PeriodOverview({ s }: { s: State }) {
-  const c = s.colors;
-  const peak = () => Math.max(1, ...(s.data().cells || []).map((it) => it.count));
   return (
     <If when={s.span() > 0}>
-      <View class="flex-row flex-wrap">
-        <Each of={s.data().cells || []} key={(cell) => cell.index}>
-          {(cell) => (
-            <View class="p-1" style={{ width: s.phone() ? "50%" : "25%" }}>
-              <CellButton
-                class="rounded-lg gap-1 active:opacity-70"
-                testID={"period-" + cell().index}
-                style={{
-                  paddingHorizontal: s.phone() ? 9 : 13,
-                  paddingVertical: s.phone() ? 9 : 13,
-                  backgroundColor: c().surface,
-                  borderColor: cell().count ? c().accent : c().line,
-                  borderWidth: 1,
-                }}
-                onPress={() => s.period(s.span() - 1, cell().start || "")}
-              >
-                <View class="flex-row items-center">
-                  <Text class="flex-1" style={{ color: c().text, fontSize: 15, fontWeight: 600 }}>
-                    {s.span() === 2
-                      ? t("period.monthName", { month: cell().first })
-                      : t("period.dayRange", { first: cell().first, last: cell().last })}
-                  </Text>
-                  <Text style={{ fontSize: 16, color: c().accent }}>›</Text>
-                </View>
-                <Note s={s} text={t("period.cell", { count: cell().count, days: cell().days })} />
-                <If when={!s.phone()}>
-                  <View class="rounded-full h-1 mt-1" style={{ backgroundColor: c().line }}>
-                    <View
-                      class="rounded-full h-1"
-                      style={{ width: `${(100 * cell().count) / peak()}%`, backgroundColor: c().accent }}
-                    />
-                  </View>
-                </If>
-              </CellButton>
-            </View>
-          )}
-        </Each>
-      </View>
+      <ScheduleCalendar s={s} />
     </If>
   );
 }

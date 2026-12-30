@@ -132,6 +132,35 @@ func checkReportAI(t *testing.T, width int) {
 			wait("report-point-0")
 		}
 		if i == 2 {
+			press("report-preview")
+			wait("report-format-combined")
+			wait("report-paper-title")
+			checkWidth("report-format-brief", "report-format-combined", "report-format-details", "report-preview-copy")
+			a.Screenshot(fmt.Sprintf("report-combined-%d", width))
+			checkCopy := func(brief, details bool) {
+				t.Helper()
+				a.Press("id:report-preview-copy")
+				if nsgotest.Target() == "" {
+					a.WaitUntil(time.Second, func() bool {
+						return strings.Contains(a.Clipboard, point+"  #1") == brief && strings.Contains(a.Clipboard, "PrivateOwner：") == details
+					})
+				}
+			}
+			checkCopy(true, true)
+			a.Press("id:report-format-brief")
+			checkCopy(true, false)
+			a.Press("id:report-preview-edit")
+			wait("report-preview-input")
+			a.Clear("id:report-preview-input")
+			a.Type("id:report-preview-input", "Only in summary")
+			a.Press("id:report-format-details")
+			checkCopy(false, true)
+			a.Press("id:report-format-combined")
+			checkCopy(true, true)
+			a.Press("id:report-format-brief")
+			a.WaitFor("text:Only in summary", 2*time.Second)
+			a.Press("id:report-preview-close")
+			a.WaitUntil(2*time.Second, func() bool { return !a.Exists("id:report-preview-dialog") })
 			a.Screenshot(fmt.Sprintf("report-annual-%d", width))
 			press("report-source-1")
 			wait("editor-dialog")

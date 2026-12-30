@@ -6,6 +6,7 @@ import type { Highlight, reportPreview } from "hopper/native";
 import type { State } from "../state";
 import { Heading, Note } from "../shared/Typography";
 import { Cards } from "../shared/TaskCards";
+import { ReportPreview } from "./ReportPreview";
 
 export function Report({ s }: { s: State }) {
   const c = s.colors;
@@ -91,12 +92,15 @@ export function Report({ s }: { s: State }) {
       if (token === sequence) busy.set(false);
     }
   }
+  const header = () => `${title()} · ${s.data().label}\n${totals()}`;
   function summaryText() {
     const lines = items().map(
       (h, i) => `${i + 1}. ${h.text}  ${(h.taskIDs || []).map((id) => "#" + id).join(" ")}`,
     );
-    return [`${title()} · ${s.data().label}`, totals(), "", ...lines].join("\n");
+    return [header(), "", ...lines].join("\n");
   }
+  const briefText = computed(() => (items().length ? summaryText() : ""));
+  const detailText = computed(() => (s.data().report || t("report.empty")).trimEnd());
   async function copy(brief: boolean) {
     const token = sequence;
     try {
@@ -121,8 +125,9 @@ export function Report({ s }: { s: State }) {
           <Heading s={s} title={title()} />
           <Note s={s} text={s.data().count ? totals() : t("report.empty")} />
         </View>
-        <If when={s.data().count}>
-          <View class="flex-row flex-wrap gap-2">
+        <View class="flex-row flex-wrap gap-2">
+          <ReportPreview s={s} header={header} details={detailText} brief={briefText} />
+          <If when={s.data().count}>
             <Button
               testID="copy"
               variant="outline"
@@ -137,8 +142,8 @@ export function Report({ s }: { s: State }) {
                 onPress={prepare}
               />
             </If>
-          </View>
-        </If>
+          </If>
+        </View>
       </View>
       <If when={!!preview()}>
         <View class="gap-3 p-3 rounded-lg" style={{ backgroundColor: c().rail }}>

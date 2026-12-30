@@ -3,6 +3,7 @@ import { Button, Meter } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { type State } from "../state";
 import { Heading, Note } from "../shared/Typography";
+import { ScheduleMatrix } from "./ScheduleMatrix";
 import { Cards } from "../shared/TaskCards";
 
 export function People({ s }: { s: State }) {
@@ -23,6 +24,9 @@ export function People({ s }: { s: State }) {
             onPress={() => s.page.set("person")}
           />
         </View>
+        <If when={!!s.data().people?.length}>
+          <ScheduleMatrix s={s} />
+        </If>
         <Note s={s} text={t("team.workDays", { days: s.data().capacity })} />
       </If>
       <If when={!report() && !s.data().count}>

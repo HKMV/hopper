@@ -1,0 +1,155 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/HKMV/hopper/internal/planner"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+)
+
+func TestScheduleViews(t *testing.T)      { scheduleViews(t, 1180) }
+func TestScheduleViewsPhone(t *testing.T) { scheduleViews(t, 320) }
+
+func scheduleViews(t *testing.T, width int) {
+	t.Helper()
+	env := core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "zh-CN"}
+	phone := width < 820
+	if phone {
+		env.OS = core.OSAndroid
+		env.Idiom = core.IdiomPhone
+	}
+	a := nsgotest.Start(t, App, nsgotest.Size(core.Points(width), 780), nsgotest.Environment(env))
+	wait := func(id string) { t.Helper(); a.WaitFor("id:"+id, 3*time.Second) }
+	click := func(id string) { t.Helper(); wait(id); a.Press("id:" + id) }
+	wait("new")
+	a.Resize(core.Points(width), 780)
+	if phone {
+		click("settings")
+		click("lang-en")
+		click("theme-indigo")
+		click("mode-dark")
+		click("close-settings")
+	}
+	click("new")
+	wait("text")
+	a.Type("id:text", "跨日交付")
+	a.Type("id:owner", "林川")
+	a.Type("id:days", "1.5")
+	click("this-week")
+	click("save")
+	wait("item-1")
+	selectSection(a, 2)
+	if phone {
+		a.WaitFor("text:Schedule matrix", time.Second)
+	} else {
+		a.WaitFor("text:排期矩阵", time.Second)
+	}
+	click("matrix-0-0")
+	wait("matrix-item-1")
+	click("matrix-0-1")
+	wait("matrix-item-1")
+	a.Screenshot(fmt.Sprintf("schedule-week-%d", width))
+	if phone {
+		click("matrix-next")
+		a.WaitUntil(time.Second, func() bool { return !a.Exists("id:matrix-detail") && !a.Exists("id:matrix-0-0") })
+		click("matrix-prev")
+		wait("matrix-0-0")
+	} else {
+		wait("matrix-0-6")
+	}
+	click("span-1")
+	wait("calendar-day-1")
+	for n := 1; n <= 28; n++ {
+		rect := a.Find(fmt.Sprintf("id:calendar-day-%d", n)).Bounds()
+		if n == 1 {
+			t.Logf("%d calendar cell: %v", width, rect.Size)
+		}
+		if rect.Size.Width < 32 || rect.Size.Height < 44 {
+			t.Fatalf("day %d hit area: %+v", n, rect)
+		}
+	}
+	monday := planner.Monday(time.Now())
+	click(fmt.Sprintf("calendar-day-%d", monday.Day()))
+	wait("calendar-item-1")
+	a.Screenshot(fmt.Sprintf("schedule-month-%d", width))
+	click("calendar-drill")
+	wait("matrix-0-0")
+	a.WaitUntil(time.Second, func() bool { return !a.Exists("id:calendar-day-1") })
+	click("span-2")
+	wait("period-1")
+	wait("heat-1")
+	heat := a.Find("id:heat-1").Children
+	if len(heat) != 35 && len(heat) != 42 {
+		t.Fatalf("January heatmap: %d slots", len(heat))
+	}
+	first, seventh, eighth := heat[0].Bounds(), heat[6].Bounds(), heat[7].Bounds()
+	if first.Origin.Y != seventh.Origin.Y || first.Origin.X != eighth.Origin.X || first.Origin.Y >= eighth.Origin.Y || seventh.Origin.X <= first.Origin.X {
+		t.Fatalf("heatmap rows: %v %v %v", first, seventh, eighth)
+	}
+	t.Logf("%d heatmap cells: %v %v %v", width, first, seventh, eighth)
+	a.Screenshot(fmt.Sprintf("schedule-heat-%d", width))
+	click("matrix-0-0")
+	click("matrix-drill")
+	wait("calendar-day-1")
+	click("period-1")
+	wait("matrix-0-0")
+	click("today")
+	click("matrix-0-0")
+	click("matrix-item-1")
+	wait("editor-dialog")
+}
+
+// Exercise the same import path as a populated workspace, without relying on
+// the user's files. Check that the matrix and heatmap distinguish occupancy.
+func TestTeamCapacity(t *testing.T) {
+	now := time.Now()
+	monday := planner.Monday(now)
+	names := []string{"林川", "周宁", "苏予", "顾晨", "许然"}
+	titles := []string{"订单导出", "批次筛选", "库存同步", "收货校验", "扫码追溯"}
+	var tasks []planner.Task
+	add := func(day time.Time, who int, days float64) {
+		tasks = append(tasks, planner.Task{ID: len(tasks) + 1, Text: titles[who], Owner: names[who], Plan: day, Days: days, Created: day, Project: "仓储"})
+	}
+	add(monday, 0, 2.5)
+	add(monday, 0, 0.5)
+	add(monday, 1, 0.5)
+	add(monday.AddDate(0, 0, 1), 1, 2)
+	add(monday.AddDate(0, 0, 2), 2, 2.5)
+	add(monday.AddDate(0, 0, 3), 3, 2)
+	for month := time.January; month <= time.December; month++ {
+		for i := 0; i < 6; i++ {
+			date := time.Date(monday.Year(), month, 2+i*4, 0, 0, 0, 0, time.UTC)
+			if date.Before(monday.AddDate(0, 0, -6)) || !date.Before(monday.AddDate(0, 0, 7)) {
+				add(date, i%len(names), float64((int(month)+i)%3+1))
+			}
+		}
+	}
+	raw, err := json.Marshal(map[string]any{"Version": 3, "Value": map[string]any{"Tasks": tasks, "People": names, "Projects": []string{"仓储"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := nsgotest.Start(t, App, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "zh-CN"}), nsgotest.Size(1180, 780), nsgotest.Storage(map[string]string{"hopper.tasks": string(raw)}))
+	a.WaitFor("id:new", 4*time.Second)
+	a.Resize(1180, 780)
+	selectSection(a, 2)
+	for cell, label := range map[string]string{"4-0": "空闲", "1-0": "有余量", "0-1": "已满", "0-0": "超载", "0-5": "休息"} {
+		a.WaitFor("id:matrix-"+cell+" >> text:"+label, 2*time.Second)
+	}
+	a.Settle()
+	a.Screenshot("team-capacity")
+	a.Press("id:span-1")
+	a.WaitFor("id:calendar-day-1", 2*time.Second)
+	a.Settle()
+	a.Screenshot("team-calendar")
+	a.Press("id:span-2")
+	for m := time.January; m <= time.December; m++ {
+		start := time.Date(monday.Year(), m, 1, 0, 0, 0, 0, time.UTC)
+		a.WaitFor(fmt.Sprintf("id:heat-%d", start.YearDay()), 2*time.Second)
+	}
+	a.Settle()
+	a.Screenshot("team-heatmap")
+}
