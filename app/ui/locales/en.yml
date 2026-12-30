@@ -45,9 +45,6 @@ pool:
   captureSummary: "Paste now and assign later."
   empty: "Inbox is clear"
   captureHint: "You can leave the project and schedule blank."
-  queue: "%{count} unassigned"
-  details: "Details"
-  assign: "Edit and assign"
   sameWeek: "Team availability this week"
 
 task:
@@ -90,9 +87,7 @@ editor:
 board:
   title: "Task board"
   scheduled: "%{count} scheduled"
-  unplanned: "%{count} unscheduled tasks appear last in each lane"
   emptyLane: "No tasks in this stage"
-  noTasks: "No tasks"
 
 team:
   workload: "Team workload"
@@ -113,7 +108,6 @@ report:
   summary: "By completion date · %{count} done · %{days} person-days"
   copy: "Copy report"
   copyError: "Could not copy the report"
-  copied: "Copied to clipboard"
   empty: "No tasks completed in this period."
   brief: "AI summary"
   privacy: "Missing titles use the first line of the request. Each text field is limited to 160 characters."
@@ -173,7 +167,6 @@ capture:
   empty: "No text on the clipboard."
   denied: "Clipboard unavailable. Paste directly into the text field."
   later: "In 2 weeks"
-  from: "From %{app}"
   browser: "Web selections use the browser name. You can change it to the order system name."
   verify: "Check the source app before saving."
 
@@ -305,8 +298,6 @@ studio:
   proposed: "Proposal · replaces the draft when accepted"
   adopt: "Use draft"
   discard: "Dismiss"
-  compare: "Compare approved text"
-  restore: "Restore approval"
   body: "Document"
   bodyHint: "Write or generate a draft. Use R1, R2 for rules and include testable acceptance criteria."
   instruction: "Revision notes"
@@ -325,7 +316,6 @@ studio:
   copyFailed: "Could not access clipboard"
   back: "Back"
   saveHint: "Saving the task also saves drafts and approvals."
-  fields: "Suggested fields"
 
 ai:
   unknownRule: "The design references unknown rules. Check IDs and retry."
@@ -350,7 +340,6 @@ split:
   depSummary: "Select tasks that must finish first."
   scopeSummary: "Only subtasks count toward schedules and reports."
   title: "Split & review"
-  convert: "Create subtasks"
   source: "Source"
   raw: "Original"
   similar: "Similar requests · local"
@@ -401,14 +390,9 @@ split:
   reopen: "Reopen completed dependents first."
   container: "Update completion on the child tasks."
   unavailable: "Only open top-level requests can be split."
-  root: "Parent request"
   parent: "Parent"
-  stage: "Review pending tasks"
-  approval: "Approve the requirements and selected design first."
   remove: "Clear proposals"
-  original: "Original"
   removeHint: "Only unsaved suggestions will be cleared."
-  required: "Add acceptance criteria."
   sourceChanged: "The source has changed. Review it again."
 
 work:
@@ -417,10 +401,8 @@ work:
   quickHint: "Paste an order or message, or write a request…"
   continue: "Continue"
   quickSplit: "Split lines"
-  filter: "Find title, project or source"
   noMatch: "No matching requests"
   reset: "Clear search"
-  effort: "Effort"
   find: "Search requests"
   emptyHint: "New requests stay here until assigned to the board."
   empty: "Capture a request"
@@ -522,7 +504,6 @@ uxedit:
   backToForm: "Back to editor"
   clear: "Clear %{field}"
   addName: "Added to the directory on save"
-  list: "Task list"
   prev: "Previous"
   next: "Next"
   clearTitle: "Clear all proposals and edits?"
@@ -532,7 +513,6 @@ uxedit:
   busy: "Saving…"
 
 uxboard:
-  progress: "%{done}/%{count} completed · %{percent}%"
   none: "Nothing scheduled in this period"
   backlog: "Unscheduled · %{count}"
   effort: "%{count} tasks · %{days}d"
@@ -557,7 +537,6 @@ reportPreview:
   hint: "Edits stay in a local draft. The original report stays intact."
   saving: "Saving…"
   saved: "Draft saved on this device"
-  changed: "Tasks or summary changed. Your draft is intact. Reset to use the latest report."
   reset: "Reset"
   confirm: "Replace this draft with the current report? Your edits will be lost."
   empty: "Enter report text"
@@ -590,7 +569,6 @@ scheduleViews:
   week: "View week"
   month: "View month"
   empty: "No tasks in this period."
-  columns: "Columns %{first}–%{last} of %{count}"
 
 studioFlow:
   history: "History"
@@ -608,8 +586,6 @@ studioFlow:
   same: "Text and preview data are identical."
   source: "Based on scope v%{version}"
   data: "Preview data"
-  add: "Added"
-  remove: "Removed"
   restore: "Restore v%{version}"
   question: "Replace the draft with v%{version}?"
   warning: "Only the text and preview data for this stage will change. All approvals stay intact. Review and approve to create a new version."
@@ -743,7 +719,6 @@ backup:
   deleteHint: "Permanently delete %{name}. Your workspace will be unchanged."
   deleted: "Local backup deleted."
   restoreTitle: "Replace workspace data?"
-  restoreHint: "%{time} · %{tasks} requests, %{projects} projects, %{people} people. Your data will be backed up locally before replacing requests and directories. This does not merge data."
   restore: "Restore"
   invalid: "The backup is damaged, inconsistent or incompatible. Nothing was restored."
   large: "Backup exceeds 32 MiB or the folder listing is too large."

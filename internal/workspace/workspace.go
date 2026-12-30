@@ -3,7 +3,6 @@ package workspace
 
 import (
 	"context"
-	"database/sql"
 
 	"github.com/HKMV/hopper/internal/assistant"
 	"github.com/HKMV/hopper/internal/brand"
@@ -32,8 +31,6 @@ type Workspace struct {
 	*studio.Studio
 	history.History
 	*capture.Hotkey
-	// Preserve the existing native method set without exporting Session write helpers.
-	*sql.DB
 	db         *store.Session
 	scope      *core.Scope
 	updateIcon func(string)
@@ -58,15 +55,19 @@ func openWorkspace(cx *core.Scope) *Workspace {
 		Studio:      studio.New(db, requests, cx.DataDir(), cx.Secrets()),
 		Hotkey:      capture.New(cx, db),
 	}
-	cx.Cleanup(func() {
-		w.CancelAI()
-		db.Writer.Lock()
-		defer db.Writer.Unlock()
-		if db.DB != nil {
-			db.Close()
-		}
-	})
+	cx.Cleanup(func() { _ = w.Close() })
 	return w
+}
+
+// Close releases the session on TSX disposal or application shutdown.
+func (w *Workspace) Close() error {
+	w.CancelAI()
+	w.db.Writer.Lock()
+	defer w.db.Writer.Unlock()
+	if w.db.DB == nil {
+		return nil
+	}
+	return w.db.Close()
 }
 
 // Load and all durable writes must run outside synchronous JavaScript callbacks.
@@ -77,7 +78,6 @@ func (w *Workspace) Load(_ context.Context) bool {
 	if err != nil {
 		return false
 	}
-	w.DB = w.db.DB
 	w.updateIcon(w.Preferences().Logo)
 	return true
 }

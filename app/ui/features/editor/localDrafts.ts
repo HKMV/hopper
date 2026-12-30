@@ -3,7 +3,7 @@ import type { draft, splitRow } from "hopper/native";
 
 // One key per draft. A later capture must not replace an unrelated new request.
 const prefix = "hopper.editor.v1.";
-export type LocalDraft = { original: draft; task: draft; rows: splitRow[] };
+type LocalDraft = { original: draft; task: draft; rows: splitRow[] };
 
 export async function loadLocalDraft(id: number): Promise<LocalDraft> {
   const raw = await Storage.getItem(prefix + id);
