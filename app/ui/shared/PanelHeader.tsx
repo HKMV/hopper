@@ -15,17 +15,17 @@ export function PanelHeader(p: {
   const s = p.s,
     c = s.colors;
   return (
-    <View style={{ borderBottomWidth: 1, borderColor: c().line }}>
+    <View style={{ borderBottomWidth: 1, borderColor: c().line, backgroundColor: c().surface }}>
       <View
         class="flex-row items-center gap-2"
-        style={{ minHeight: s.phone() ? 58 : 68, paddingHorizontal: s.phone() ? 12 : 22 }}
+        style={{ minHeight: s.phone() ? 58 : 66, paddingHorizontal: s.phone() ? 12 : 22 }}
       >
         <If when={!s.phone()}>
-          <View class="items-center justify-center rounded-lg" style={{ width: 32, height: 32, backgroundColor: c().tint }}>
+          <View class="items-center justify-center rounded-lg" style={{ width: 34, height: 34, backgroundColor: c().tint }}>
             <Icon name={p.schedule ? "calendar-days" : p.directory === "project" ? "inbox" : p.directory ? "users" : p.onSave ? "file-text" : "settings"} size={17} color={c().accent} />
           </View>
         </If>
-        <Text role="header" class="flex-1" style={{ fontSize: 18, fontWeight: 700, color: c().text }}>
+        <Text role="header" class="flex-1" style={{ fontSize: s.phone() ? 16 : 19, fontWeight: 700, numberOfLines: 1, color: c().text }}>
           {p.title}
         </Text>
         <If when={!!p.onSave} else={

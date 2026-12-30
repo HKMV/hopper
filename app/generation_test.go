@@ -145,6 +145,9 @@ func runGeneration(t *testing.T, phone bool) {
 	a.WaitFor("id:split-edit-T2", 3*time.Second)
 	press("split-edit-T2")
 	a.WaitFor("id:split-linked-T1", time.Second)
+	if phone {
+		a.Press("id:split-list")
+	}
 	press("split-back")
 	press("studio-back")
 	a.WaitFor("text:Filter by batch", time.Second)

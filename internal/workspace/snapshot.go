@@ -10,6 +10,9 @@ import (
 )
 
 type card struct {
+	Project, Module, Plan                                string
+	Overdue, Today                                       bool
+	Blocked, ChildCount, Completed                       int
 	ParentID                                             int
 	Container                                            bool
 	DesignProgress                                       string
@@ -37,7 +40,7 @@ func designProgress(raw string) string {
 }
 
 func taskCard(t planner.Task) card {
-	return card{ParentID: t.ParentID, Container: t.Container, DesignProgress: designProgress(t.Design), ID: t.ID, Title: t.Title(), Source: t.Source, Category: t.Category(), Owner: t.Owner, Schedule: t.Schedule(), Days: planner.Days(t.Days), Done: date(t.Done)}
+	return card{Project: t.Project, Module: t.Module, Plan: date(t.Plan), ParentID: t.ParentID, Container: t.Container, DesignProgress: designProgress(t.Design), ID: t.ID, Title: t.Title(), Source: t.Source, Category: t.Category(), Owner: t.Owner, Schedule: t.Schedule(), Days: planner.Days(t.Days), Done: date(t.Done)}
 }
 
 func cards(tasks []planner.Task) []card {
@@ -99,7 +102,7 @@ type snapshot struct {
 	Label, Previous, Next, Days, Report string
 	Capacity, Count, Unplanned          int
 	People                              []string
-	Pool, Waiting, Unowned              []card
+	Inbox, Pool, Waiting, Unowned       []card
 	Lanes                               [][]card
 	Cells                               []cell
 	Groups                              []group
@@ -113,6 +116,33 @@ func (w *Workspace) View(tab, span int, anchor string) snapshot {
 		p.Anchor = planner.Day(time.Now())
 	}
 	s := snapshot{Failed: w.failed(), PreferenceError: w.failed(), Label: p.Label(), Previous: date(p.Step(-1)), Next: date(p.Step(1)), Capacity: p.Weekdays(), Pool: []card{}, Waiting: []card{}, Unowned: []card{}, People: data.People, Groups: []group{}}
+	today := planner.Day(time.Now())
+	completed := make(map[int]bool, len(all))
+	children, finished := map[int]int{}, map[int]int{}
+	for _, task := range all {
+		completed[task.ID] = !task.Done.IsZero()
+		if task.ParentID != 0 {
+			children[task.ParentID]++
+			if completed[task.ID] {
+				finished[task.ParentID]++
+			}
+		}
+	}
+	describe := func(task planner.Task) card {
+		c := taskCard(task)
+		c.Today = planner.Day(task.Created).Equal(today)
+		c.ChildCount, c.Completed = children[task.ID], finished[task.ID]
+		if task.Done.IsZero() && !task.Container {
+			c.Overdue = !task.Plan.IsZero() && planner.Finish(task.Plan, max(task.Days, 1)).Before(today)
+			for _, id := range prerequisites(task.Depends) {
+				if !completed[id] {
+					c.Blocked = id
+					break
+				}
+			}
+		}
+		return c
+	}
 	var lanes [3][]planner.Task
 	list := planner.BoardTasks(all, p)
 	if tab >= 2 {
@@ -122,8 +152,14 @@ func (w *Workspace) View(tab, span int, anchor string) snapshot {
 		lanes[t.Status()] = append(lanes[t.Status()], t)
 	}
 	for _, t := range all {
-		if t.Status() == planner.Pending {
-			s.Pool = append(s.Pool, taskCard(t))
+		if tab == 0 || t.Status() == planner.Pending {
+			c := describe(t)
+			if tab == 0 {
+				s.Inbox = append(s.Inbox, c)
+			}
+			if t.Status() == planner.Pending {
+				s.Pool = append(s.Pool, c)
+			}
 		}
 		if !t.Container && t.Plan.IsZero() && t.Status() != planner.Finished {
 			s.Unplanned++
@@ -134,7 +170,11 @@ func (w *Workspace) View(tab, span int, anchor string) snapshot {
 		}
 	}
 	for _, lane := range lanes {
-		s.Lanes = append(s.Lanes, cards(lane))
+		rows := make([]card, 0, len(lane))
+		for _, task := range lane {
+			rows = append(rows, describe(task))
+		}
+		s.Lanes = append(s.Lanes, rows)
 	}
 	s.Count = len(list)
 	s.Days = planner.Days(planner.Effort(list))

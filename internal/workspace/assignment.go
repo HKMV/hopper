@@ -1,0 +1,83 @@
+package workspace
+
+import (
+	"context"
+	"slices"
+	"strings"
+)
+
+// Changed fields are explicit so scheduling a selection never clears assignees
+// or dates on other rows. An explicitly empty string clears that field.
+type assignment struct {
+	TaskIDs                                              []int
+	Owner, Plan, Project, Module                         string
+	ChangeOwner, ChangePlan, ChangeProject, ChangeModule bool
+}
+
+// Assign validates a complete selection against the latest snapshot under the
+// writer lock. Tasks and newly introduced directory entries commit together.
+func (w *Workspace) Assign(_ context.Context, change assignment) string {
+	w.writer.Lock()
+	defer w.writer.Unlock()
+	if w.database == nil || w.failed() {
+		return "storage.error"
+	}
+	next, key := applyAssignment(w.current(), change)
+	if key != "" {
+		return key
+	}
+	if w.saveRecords(next) != nil {
+		return "storage.writeError"
+	}
+	return ""
+}
+
+func applyAssignment(data records, change assignment) (records, string) {
+	if len(change.TaskIDs) == 0 || !(change.ChangeOwner || change.ChangePlan || change.ChangeProject || change.ChangeModule) {
+		return data, "inbox.choose"
+	}
+	plan := parseDate(change.Plan)
+	if change.ChangePlan && change.Plan != "" && plan.IsZero() {
+		return data, "editor.invalidDate"
+	}
+	remaining := make(map[int]bool, len(change.TaskIDs))
+	for _, id := range change.TaskIDs {
+		if id <= 0 || remaining[id] {
+			return data, "editor.missing"
+		}
+		remaining[id] = true
+	}
+	next := data
+	next.Tasks = slices.Clone(data.Tasks)
+	for i, task := range next.Tasks {
+		if !remaining[task.ID] {
+			continue
+		}
+		delete(remaining, task.ID)
+		if task.Container || !task.Done.IsZero() {
+			return data, "inbox.unavailable"
+		}
+		if change.ChangeProject {
+			project := strings.TrimSpace(change.Project)
+			if task.Project != project {
+				task.Module = ""
+			}
+			task.Project = project
+		}
+		if change.ChangeModule {
+			task.Module = strings.TrimSpace(change.Module)
+		}
+		if change.ChangeOwner {
+			task.Owner = strings.TrimSpace(change.Owner)
+		}
+		if change.ChangePlan {
+			task.Plan = plan
+		}
+		next.Tasks[i] = task
+		next.remember(task)
+	}
+	if len(remaining) > 0 {
+		return data, "editor.missing"
+	}
+	return next, ""
+}

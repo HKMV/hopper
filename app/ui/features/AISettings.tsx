@@ -112,7 +112,7 @@ export function AISettings({ s, close }: { s: State; close: () => void }) {
       <PanelHeader s={s} title={t("aiSettings.title")} onClose={cancel} />
       <Scroll class="flex-1">
         <View class="gap-4" style={{ padding: s.phone() ? 16 : 22 }}>
-          <View class="gap-1">
+          <View class="gap-1 rounded-xl p-3" style={{ backgroundColor: enabled() ? c().tint : c().canvas }}>
             <View class="flex-row items-center gap-2">
               <View class="flex-1">{label("enable")}</View>
               <Switch testID="ai-enabled" checked={enabled()} disabled={busy()} accessibilityLabel={t("aiSettings.enable")}
@@ -151,7 +151,7 @@ export function AISettings({ s, close }: { s: State; close: () => void }) {
             <Note s={s} text={t(saved.hasKey && !hasKey() && !key() ? "aiSettings.cleared" : saved.persistentKey ? "aiSettings.protected" : "aiSettings.session")} />
           </View>
           <View class="gap-2" style={{ borderTopWidth: 1, borderColor: c().line, paddingTop: 14 }}>
-            <View class="flex-row items-center gap-2">
+            <View class="flex-row flex-wrap items-center gap-2">
               <View class="flex-1">{label("models")}</View>
               <If when={fetching()} else={
                 <Button testID="ai-discover" variant="tinted" text={t("aiSettings.fetch")} onPress={discover} disabled={busy()} />
@@ -199,7 +199,7 @@ export function AISettings({ s, close }: { s: State; close: () => void }) {
             </If>
             <Each of={models()} key={(id) => id}>
               {(id) => (
-                <View class="flex-row items-center gap-2" style={{ minHeight: 42 }}>
+                <View class="flex-row items-center gap-2 rounded-lg px-2" style={{ minHeight: 44, backgroundColor: model() === id() ? c().tint : c().canvas }}>
                   <Radio class="flex-1 min-w-0" testID={"ai-model-" + id()} checked={model() === id()} disabled={busy()}
                     text={id()} accessibilityLabel={id()} onChange={() => model.set(id())} />
                   <Button testID={"ai-remove-" + id()} size="small" variant="secondary" text={t("aiSettings.remove")}

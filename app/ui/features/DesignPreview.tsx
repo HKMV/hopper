@@ -70,8 +70,7 @@ export function DesignPreview(p: { s: State; spec: string }) {
   }
   function stateOption(value: string) {
     return (
-      <Button testID={"preview-state-" + value} text={t("designPreview." + value)} size="small"
-        variant={state() === value ? "tinted" : "outline"} onPress={() => show(value)} />
+      <Button testID={"preview-state-" + value} text={t("designPreview." + value)} size="small" variant={state() === value ? "tinted" : "outline"} onPress={() => show(value)} />
     );
   }
   const heading = () => ({ color: c().text, fontWeight: 600 as const, fontSize: 14 });
@@ -80,7 +79,7 @@ export function DesignPreview(p: { s: State; spec: string }) {
   return (
     <If when={!!spec()} else={<Text style={{ color: c().warn }}>{t("designPreview.invalid")}</Text>}>
       <View class="gap-3 min-w-0" testID="design-preview">
-        <View class="flex-row flex-wrap items-center gap-2">
+        <View class="flex-row flex-wrap items-center gap-2 rounded-lg p-2" style={{backgroundColor:c().canvas}}>
           <Text style={{ color: c().muted, fontSize: 12 }}>{t("designPreview.sample")}</Text>
           <Tabs
             size="small" variant="segmented" value={size()}
@@ -89,7 +88,7 @@ export function DesignPreview(p: { s: State; spec: string }) {
             onChange={({ value }) => size.set(value)}
           />
         </View>
-        <View class="flex-row flex-wrap gap-1">
+        <View class="flex-row flex-wrap gap-2">
           {["normal", "loading", "empty", "error", "denied"].map(stateOption)}
         </View>
         <View class="rounded-xl self-center min-w-0" testID="preview-screen"

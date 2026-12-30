@@ -30,12 +30,12 @@ function Content(props: { go: Workspace }) {
   const title = () =>
     t(s.page() === "project" ? "directory.projects" : s.page() === "person" ? "directory.people" : settings() ? "nav.settings" : s.capture() ? "capture.title" : s.selected() ? "editor.edit" : "editor.new");
   const width = () =>
-    s.phone() ? windowSize().width : Math.min(windowSize().width - 48, settings() || directory() ? 620 : 960);
+    s.phone() ? windowSize().width : Math.min(windowSize().width - 48, settings() || directory() ? 684 : 1016);
   const height = () => {
     if (s.phone()) return windowSize().height;
-    if (s.planning() || s.studio() || s.splitPage()) return Math.min(792, windowSize().height - 64);
-    const settingsHeight = s.aiSetup() ? 730 : 572;
-    return Math.min(windowSize().height - 64, directory() ? 580 : settings() ? settingsHeight : 512);
+    if (s.studio() || s.splitPage()) return Math.min(792, windowSize().height - 64);
+    const settingsHeight = s.aiSetup() ? 730 : 642;
+    return Math.min(windowSize().height - 64, directory() ? 620 : settings() ? settingsHeight : 674);
   };
   return (
     <View
@@ -86,16 +86,12 @@ function Content(props: { go: Workspace }) {
           accessibilityLabel={title()}
           onOpenChange={({ open, reason }) => {
             if (open) return;
-            if (s.aiSetup()) s.aiSetup.set(false);
-            else if (s.planning()) {
-              if (reason === "cancel") s.planning.set(false);
-            } else if (s.splitPage()) {
-              if (reason === "cancel") s.splitPage.set("");
-            } else if (s.studio()) {
-              if (reason === "cancel") s.studio.set(false);
-            } else if (settings() || reason === "cancel") s.navigate(s.tab());
+            if (s.page() === "edit") {
+              if (reason === "cancel") s.closeEditor.request?.();
+            } else if (s.aiSetup()) s.aiSetup.set(false);
+            else if (settings() || reason === "cancel") s.navigate(s.tab());
           }}
-          backdropStyle={{ backgroundColor: "#111C304F" }}
+          backdropStyle={{ backgroundColor: "#0C222D65" }}
           style={{
             width: width(),
             height: height(),
@@ -107,7 +103,7 @@ function Content(props: { go: Workspace }) {
             paddingLeft: s.phone() ? inset().left : 0,
             paddingRight: s.phone() ? inset().right : 0,
             backgroundColor: c().surface,
-            borderRadius: s.phone() ? 0 : 16,
+            borderRadius: s.phone() ? 0 : 20,
           }}
         >
           <If when={directory()} else={

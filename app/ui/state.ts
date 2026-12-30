@@ -1,8 +1,8 @@
 import {
+  Storage,
   batch,
   effect,
   untracked,
-  token,
   colorScheme,
   setColorScheme,
   signal,
@@ -21,14 +21,49 @@ export function createState(go: Workspace) {
     span = signal(0),
     anchor = signal(""),
     lane = signal(0);
-  const planning = signal(false);
   const splitPage = signal("");
-  const studio = signal(false), aiSetup = signal(false);
+  const studio = signal(false),
+    aiSetup = signal(false);
   const page = signal("home"),
     selected = signal(0),
     notice = signal("");
-  const sidebarOpen = signal(true);
+  const planning = signal(false);
+  const composing = signal(false);
+  const quickText = signal("");
+  const search = signal("");
+  const closeEditor = { request: undefined as (() => void) | undefined };
+  const resumeID = signal(-1);
+  const sidebarOpen = signal(windowSize().width >= 1100);
+  const sidebarWidth = signal(226);
+  const availableWidth = computed(() => windowSize().width - (sidebarOpen() ? sidebarWidth() + 10 : 0));
+  const wide = computed(() => windowSize().width >= 1100);
+  let previousWide = wide();
+  effect(() => {
+    const next = wide();
+    if (previousWide !== next) {
+      previousWide = next;
+      sidebarOpen.set(next);
+    }
+  });
+  const density = signal("comfortable");
+  let densityChanged = false;
+  Storage.getItem("hopper.ui.density")
+    .then((value) => {
+      if (!densityChanged && value === "compact") density.set(value);
+    })
+    .catch(() => {});
+  let writing = Promise.resolve();
+  function setDensity(value: string) {
+    densityChanged = true;
+    density.set(value);
+    writing = writing
+      .then(() => Storage.setItem("hopper.ui.density", value))
+      .catch(() => {
+        notice.set("settings.error");
+      });
+  }
   const phone = computed(() => platform.idiom === "phone" || windowSize().width < 820);
+  const dense = computed(() => !phone() && density() === "compact");
   const revision = signal(0);
   const data = computed(() => {
     revision();
@@ -37,24 +72,29 @@ export function createState(go: Workspace) {
   const colors = computed(() => {
     const dark = colorScheme() === "dark",
       indigo = prefs().theme === "indigo";
+    const accent = indigo ? (dark ? "#B6B1FF" : "#5047B7") : dark ? "#69DEBF" : "#086C5D";
     return {
+      dark,
+      canvas: dark ? "#11181D" : "#F3F6F7",
+      surface: dark ? "#1C252C" : "#FFFFFF",
+      rail: dark ? "#151F25" : "#F8FAFA",
       track: dark ? "#263139" : "#E9EFF0",
+      text: dark ? "#F0F5F5" : "#172B32",
+      muted: dark ? "#A7B8C0" : "#586C75",
+      line: dark ? "#324049" : "#DCE5E7",
+      warn: dark ? "#FFB398" : "#A64122",
       amber: dark ? "#F3C577" : "#A46113",
       amberTint: dark ? "#443321" : "#FFF1D6",
-      canvas: token("background"),
-      surface: token("surface"),
-      text: token("text"),
-      muted: token("textMuted"),
-      line: token("border"),
-      warn: dark ? "#FFAF92" : "#B64728",
-      accent: indigo ? (dark ? "#B1ACFF" : "#5049C5") : dark ? "#60D4BF" : "#087666",
-      tint: indigo ? (dark ? "#313050" : "#EAE9FF") : dark ? "#173B39" : "#DDF3ED",
+      accent,
+      solid: indigo ? "#554BC0" : "#087465",
+      tint: indigo ? (dark ? "#33335B" : "#EAE9FC") : dark ? "#163F3B" : "#DCF2EC",
     };
   });
   function apply(p: preferences) {
     setLocale(p.language || null);
     setColorScheme(p.mode === "dark" || p.mode === "light" ? p.mode : "system");
   }
+  go.applyTheme();
   apply(prefs());
   const logo = computed(() => {
     const key = prefs().logo || "";
@@ -70,6 +110,7 @@ export function createState(go: Workspace) {
         return;
       }
       if (next.noShortcut !== prefs().noShortcut) go.applyShortcut();
+      if (next.theme !== prefs().theme) go.applyTheme();
       prefs.set(next);
       if (change.language !== undefined || change.mode !== undefined) apply(next);
       notice.set("");
@@ -91,11 +132,18 @@ export function createState(go: Workspace) {
     return go.shortcut();
   });
   function edit(id: number, incoming: ReturnType<typeof capture> = null) {
+    resumeID.set(-1);
     go.editing(true);
     capture.set(incoming);
     selected.set(id);
     notice.set("");
     page.set("edit");
+  }
+  function resume(id: number) {
+    batch(() => {
+      edit(0);
+      resumeID.set(id);
+    });
   }
   effect(() => {
     const request = go.captureRequest();
@@ -138,7 +186,18 @@ export function createState(go: Workspace) {
     notice,
     phone,
     planning,
+    composing,
+    quickText,
+    search,
     sidebarOpen,
+    sidebarWidth,
+    availableWidth,
+    density,
+    dense,
+    setDensity,
+    closeEditor,
+    resumeID,
+    resume,
     revision,
     data,
     colors,

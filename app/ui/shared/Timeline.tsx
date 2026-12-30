@@ -10,7 +10,7 @@ export function Timeline({ s }: { s: State }) {
   const peak = () => Math.max(1, ...(s.data().cells || []).map((it) => it.count));
   return (
     <View class="gap-3">
-      <View class="items-center gap-2" style={{ flexDirection: s.phone() ? "column" : "row" }}>
+      <View class="items-center gap-2 rounded-xl" style={{ borderWidth:1,borderColor:c().line,padding:s.phone()?6:11,backgroundColor:c().surface, flexDirection: s.phone() ? "column" : "row" }}>
         <View class="flex-row items-center gap-1">
           <IconButton
             testID="previous"
@@ -20,7 +20,7 @@ export function Timeline({ s }: { s: State }) {
             accessibilityLabel={t("period.previous")}
             onPress={() => s.period(s.span(), s.data().previous || "")}
           />
-          <Text style={{ fontSize: s.phone() ? 14 : 17, color: c().text, fontWeight: 600 }}>
+          <Text style={{ fontSize: s.phone() ? 15 : 18, color: c().text, fontWeight: 600 }}>
             {s.data().label}
           </Text>
           <IconButton
@@ -69,9 +69,9 @@ export function Timeline({ s }: { s: State }) {
                   testID={"period-" + cell().index}
                   style={{
                     paddingHorizontal: s.phone() ? 9 : 13,
-                    paddingVertical: s.phone() ? 6 : 11,
-                    backgroundColor: cell().count ? c().tint : c().surface,
-                    borderColor: cell().count ? c().tint : c().line,
+                    paddingVertical: s.phone() ? 9 : 13,
+                    backgroundColor: c().surface,
+                    borderColor: cell().count ? c().accent : c().line,
                     borderWidth: 1,
                   }}
                   onPress={() => s.period(s.span() - 1, cell().start || "")}

@@ -186,7 +186,9 @@ export function Studio(p: { save: () => void; s: State; draft: () => draft; setD
       <View class="gap-3" style={{padding:s.phone()?14:20}}>
         <View class="flex-row items-center gap-2">
           <Text class="flex-1" style={{fontSize:16,fontWeight:600,color:c().text}}>{t("studio."+kind())}</Text>
-          <Text style={{color:status(kind())==="review"?c().warn:c().accent,fontSize:12}}>{t("studio."+status(kind())) + (part().version ? " · v"+part().version : "")}</Text>
+          <View class="rounded-lg px-2 py-1" style={{backgroundColor:c().tint}}>
+            <Text style={{color:status(kind())==="review"?c().warn:c().accent,fontSize:12}}>{t("studio."+status(kind())) + (part().version ? " · v"+part().version : "")}</Text>
+          </View>
         </View>
         <If when={!canDesign()}>
           <Note s={s} text={t("ai.baseline")} />
@@ -221,7 +223,7 @@ export function Studio(p: { save: () => void; s: State; draft: () => draft; setD
             <Button variant="secondary" text={t("studio.restore")} onPress={() => patch({body:part().approved,spec:part().approvedSpec})} />
           </If>
         </If>
-        {area("body",() => part().body, (body) => patch({body}),s.phone()?184:228)}
+        {area("body",() => part().body, (body) => patch({body}),s.phone()?156:228)}
         <If when={kind() === "ui" && !part().candidate}>
           <Button testID="studio-edit-preview" variant="outline" size="small" text={t("studio.spec")} onPress={() => editingSpec.set(!editingSpec())} />
           <If when={editingSpec()}>
@@ -266,32 +268,36 @@ export function Studio(p: { save: () => void; s: State; draft: () => draft; setD
   const payload=() => pending() ? s.go.designPayload(p.draft(),pending()!) : "";
   const layout = () => <View class="flex-1">
     <PanelHeader s={s} title={t("studio.title")} onClose={back} />
-    <If when={!p.draft().parentID && !p.draft().finished && isApproved()}>
-      <View class="px-4">
-        <Button size="small" testID="studio-split" variant="tinted" disabled={busy()} text={t("split.convert") + " · " + t("studio." + kind())} onPress={() => {stop();s.splitPage.set(kind());}} />
-      </View>
-    </If>
-    <View class="gap-2" style={{paddingHorizontal:s.phone()?12:20,paddingVertical:10}}>
+    <View class="gap-2" style={{paddingHorizontal:s.phone()?12:20,paddingVertical:10,borderBottomWidth:1,borderColor:c().line,backgroundColor:c().surface}}>
       <Tabs variant="segmented" size="small" accessibilityLabel={t("studio.title")} options={sections.map(value => ({value,label:t("studio."+value),testID:"studio-"+value}))} value={kind()} onChange={({value}) => select(value as Section)} />
+      <If when={!p.draft().parentID && !p.draft().finished && isApproved()}>
+        <View class="flex-row justify-end">
+          <Button size="small" testID="studio-split" variant="tinted" disabled={busy()} text={t("split.convert") + " · " + t("studio." + kind())} onPress={() => {stop();s.splitPage.set(kind());}} />
+        </View>
+      </If>
     </View>
     <If when={wide()} else={
       <Scroll class="flex-1">
-        <Button size="small" variant="secondary" testID="studio-source" text={t("studio.source")} onPress={() => showSource.set(!showSource())} />
+        <View style={{paddingHorizontal:12,paddingTop:8}}>
+          <Button size="small" variant={showSource()?"tinted":"secondary"} testID="studio-source" text={t("studio.source")} onPress={() => showSource.set(!showSource())} />
+        </View>
         <If when={showSource()}>{sourcePanel()}</If>
         {sectionPanel()}
       </Scroll>
     }>
       <View class="flex-1 flex-row">
-        <Scroll style={{width:288,backgroundColor:c().canvas}}>{sourcePanel()}</Scroll>
+        <Scroll style={{width:272,backgroundColor:c().canvas,borderRightWidth:1,borderColor:c().line}}>{sourcePanel()}</Scroll>
         <Scroll class="flex-1">{sectionPanel()}</Scroll>
       </View>
     </If>
-    <View class="px-4"><Note s={s} text={t("studio.saveHint")} /></View>
-    <View class="flex-row items-center gap-2" style={{borderTopWidth:1,borderColor:c().line,padding:s.phone()?12:16}}>
-      <Button testID="studio-copy" size="small" variant="outline" disabled={!book().requirements.approved} text={t(copied()?"studio.copied":"studio.export")} onPress={copy} />
-      <View class="flex-1" />
-      <Button testID="studio-back" size="small" variant="secondary" text={t("studio.back")} onPress={back} />
-      <Button testID="studio-save" size="small" variant="primary" disabled={busy()} text={t("common.save")} onPress={p.save} />
+    <View class="gap-2" style={{borderTopWidth:1,borderColor:c().line,padding:s.phone()?10:16,backgroundColor:c().surface}}>
+      <Note s={s} text={t("studio.saveHint")} />
+      <View class="flex-row flex-wrap items-center gap-2">
+        <Button testID="studio-copy" size="small" variant="outline" disabled={!book().requirements.approved} text={t(copied()?"studio.copied":"studio.export")} onPress={copy} />
+        <View class="flex-1" />
+        <Button testID="studio-back" size="small" variant="secondary" text={t("studio.back")} onPress={back} />
+        <Button testID="studio-save" size="small" variant="primary" disabled={busy()} text={t("common.save")} onPress={p.save} />
+      </View>
     </View>
   </View>;
   const showSource=signal(false);

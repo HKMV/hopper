@@ -26,8 +26,7 @@ export function People({ s }: { s: State }) {
           <Button
             testID="manage-people"
             icon="users"
-            text={t("directory.people")}
-            variant="tinted"
+            text={t("directory.people")} variant="tinted"
             size={s.phone() ? "default" : "small"}
             onPress={() => s.page.set("person")}
           />
@@ -39,8 +38,7 @@ export function People({ s }: { s: State }) {
         <Note s={s} text={t("report.summary", { count: s.data().count, days: s.data().days })} />
         <If when={s.data().count} else={<Note s={s} text={t("report.empty")} />}>
           <Button
-            testID="copy"
-            variant="tinted"
+            testID="copy" variant="primary"
             text={t(s.notice() === "report.copied" ? "report.copied" : "report.copy")}
             onPress={copy}
           />
@@ -51,18 +49,13 @@ export function People({ s }: { s: State }) {
       </If>
       <Each of={s.data().groups || []} key={(g) => g.name}>
         {(g) => (
-          <View class="gap-3" style={{ flexDirection: s.phone() ? "column" : "row" }}>
-            <View
-              class="rounded-xl gap-3 p-4 self-start"
-              style={{
-                width: s.phone() ? "100%" : "34%",
-                backgroundColor: c().surface,
-                borderWidth: 1,
-                borderColor: c().line,
-              }}
-            >
+          <View class="rounded-xl min-w-0" style={{flexDirection:s.phone()?"column":"row",borderWidth:1,borderColor:c().line,backgroundColor:c().surface}}>
+            <View class="gap-3 p-4 min-w-0" style={{width:s.phone()?"100%":"34%",borderColor:c().line,borderRightWidth:s.phone()?0:1,borderBottomWidth:s.phone()?1:0}}>
               <View class="flex-row items-center gap-3">
-                <View class="flex-1">
+                <View class="rounded-full items-center justify-center" style={{width:32,height:32,backgroundColor:g().over?c().amberTint:c().tint}}>
+                  <Text style={{fontSize:15,fontWeight:700,color:g().over?c().amber:c().accent}}>{g().name?.slice(0,1).toUpperCase()}</Text>
+                </View>
+                <View class="flex-1 min-w-0">
                   <Heading s={s} title={g().name || ""} />
                 </View>
                 <Text style={{ color: c().accent, fontWeight: 700 }}>
@@ -76,7 +69,7 @@ export function People({ s }: { s: State }) {
                 </Text>
               </If>
             </View>
-            <View class="gap-2" style={{ flexGrow: 1, flexBasis: s.phone() ? "auto" : 0 }}>
+            <View class="gap-2 min-w-0 p-2" style={{backgroundColor:c().rail,flexGrow:1,flexBasis:s.phone()?"auto":0}}>
               <Cards s={s} list={g().items || []} prefix={report() ? "report-" : "item-"} />
             </View>
           </View>

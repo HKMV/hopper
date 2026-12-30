@@ -90,6 +90,8 @@ func TestWorkflow(t *testing.T) {
 			a.WaitFor("text:Appearance", time.Second)
 			a.Press("id:theme-indigo")
 			a.Press("id:mode-dark")
+			// Check the actual native button face, not just the settings value.
+			a.WaitUntil(2*time.Second, func() bool { return a.Find("id:new").Children[0].Style.Background == core.RGB(0xb6b1ff) })
 			if width == 1180 || width == 320 {
 				a.Screenshot("settings-dark-" + fmt.Sprint(width))
 			}
@@ -104,6 +106,7 @@ func TestWorkflow(t *testing.T) {
 			a.Press("id:logo-teal")
 			a.WaitUntil(time.Second, func() bool { return a.Find("id:logo-teal").Props.Selected })
 			a.Press("id:theme-teal")
+			a.WaitUntil(2*time.Second, func() bool { return a.Find("id:new").Children[0].Style.Background == core.RGB(0x69debf) })
 			a.Press("id:mode-system")
 			a.Press("id:close-settings")
 			selectSection(a, 2)
@@ -183,8 +186,15 @@ func TestPhone(t *testing.T) {
 	a.WaitFor("text:"+planner.Monday(time.Now()).Format(time.DateOnly), time.Second)
 	a.Screenshot("wide-editor")
 	a.Press("id:save")
-	a.WaitFor("id:item-1", time.Second)
+	// The same card stays mounted behind the editor. Wait for the modal to
+	// release the navigation controls before switching back to the board.
+	a.WaitUntil(3*time.Second, func() bool { return !a.Exists("id:editor-dialog") })
+	a.Advance(500 * time.Millisecond)
+	if a.Exists("id:shell") {
+		a.WaitFor("id:nav-1", 2*time.Second)
+	}
 	selectSection(a, 1)
+	a.WaitFor("id:board-more-1", 2*time.Second)
 	a.WaitFor("id:item-1", time.Second)
 }
 

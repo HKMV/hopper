@@ -37,12 +37,22 @@ func TestSplitFlow(t *testing.T) {
 			press("split-local")
 			a.WaitFor("id:split-edit-T2", time.Second)
 			a.Screenshot(fmt.Sprintf("split-list-%d", width))
+			if width < 820 {
+				press("split-edit-T1")
+			}
 			press("split-need-T2")
 			a.WaitFor("id:split-linked-T2", time.Second)
-			press("split-edit-T2")
+			if width < 820 {
+				a.Press("id:split-next")
+			} else {
+				press("split-edit-T2")
+			}
 			press("split-need-T1")
 			a.WaitFor("id:split-error", time.Second)
 			press("split-linked-T1")
+			if width < 820 {
+				a.Press("id:split-list")
+			}
 			a.WaitFor("id:split-ready", time.Second)
 			a.Screenshot(fmt.Sprintf("split-edit-%d", width))
 			a.Press("id:split-save")
@@ -50,6 +60,10 @@ func TestSplitFlow(t *testing.T) {
 			a.WaitFor("id:item-2", time.Second)
 			a.WaitFor("id:item-3", time.Second)
 			a.Screenshot(fmt.Sprintf("split-pool-%d", width))
+			press("fold-1")
+			a.WaitUntil(time.Second, func() bool { return !a.Exists("id:item-2") && !a.Exists("id:item-3") })
+			press("fold-1")
+			a.WaitFor("id:item-3", time.Second)
 			a.Press("id:item-1")
 			if width >= 820 {
 				a.Press("id:assign")

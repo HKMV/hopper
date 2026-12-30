@@ -1,5 +1,6 @@
 import { Scroll, Text, View } from "nsgo";
-import { Button, Icon, IconButton, Sidebar, SidebarShell, TabShell } from "nsgo/ui";
+import { Button, Icon, IconButton, SidebarShell, TabShell } from "nsgo/ui";
+import { Button as NavItem } from "nsgo/base";
 import { t } from "nsgo/i18n";
 import { tabs, type State } from "../state";
 import { Timeline } from "../shared/Timeline";
@@ -10,31 +11,31 @@ import { People } from "../features/People";
 const icons = ["inbox", "columns-3", "users", "chart-no-axes-column"];
 function Home({ s }: { s: State }) {
   return (
-    <Scroll class="flex-1">
-      <View
-        class="gap-4 pb-6 self-center"
-        style={{
-          width: "100%",
-          maxWidth: 1440,
-          paddingTop: s.phone() ? 10 : 16,
-          paddingHorizontal: s.phone() ? 12 : 22,
-        }}
-      >
-        <If
-          when={s.tab() === 0}
-          else={
+    <If
+      when={s.tab() === 0}
+      else={
+        <Scroll class="flex-1" style={{ backgroundColor: s.colors().canvas }}>
+          <View
+            class="gap-4 pb-6 self-center"
+            style={{
+              width: "100%",
+              maxWidth: 1500,
+              paddingTop: s.phone() ? 14 : 24,
+              paddingHorizontal: s.phone() ? 12 : 26,
+            }}
+          >
             <View class="gap-4">
               <Timeline s={s} />
               <If when={s.tab() === 1} else={<People s={s} />}>
                 <Board s={s} />
               </If>
             </View>
-          }
-        >
-          <Pool s={s} />
-        </If>
-      </View>
-    </Scroll>
+          </View>
+        </Scroll>
+      }
+    >
+      <Pool s={s} />
+    </If>
   );
 }
 
@@ -46,7 +47,7 @@ function Tools({ s }: { s: State }) {
         icon="settings"
         accessibilityLabel={t("nav.settings")}
         tooltip={t("nav.settings")}
-        size={s.phone() ? 40 : 32}
+        size={s.phone() ? 44 : 32}
         iconSize={17}
         onPress={() => s.page.set("settings")}
       />
@@ -74,34 +75,101 @@ export function Desktop({ s }: { s: State }) {
       onOpenChange={({ open: next }) => open.set(next)}
       toggleAccessibilityLabel={t("nav.toggleSidebar")}
       resizeAccessibilityLabel={t("nav.resizeSidebar")}
-      defaultWidth={214}
-      minWidth={176}
+      defaultWidth={226}
+      onWidthChange={({ width }) => s.sidebarWidth.set(width)}
+      minWidth={188}
       maxWidth={320}
       sidebar={[
-        <View testID="sidebar-brand" class="flex-row items-center gap-2 px-4 py-3">
-          <Icon name={s.logo()} size={28} />
-          <Text style={{ fontSize: 18, fontWeight: 700, color: s.colors().text }}>{t("app.name")}</Text>
+        <View testID="sidebar-brand" class="flex-row items-center gap-3 px-5 py-4">
+          <Icon name={s.logo()} size={32} />
+          <Text style={{ fontSize: 21, fontWeight: 700, color: s.colors().text }}>{t("app.name")}</Text>
         </View>,
-        <Sidebar
-          testID="sidebar"
-          selected={tabs[s.tab()]}
-          onSelect={({ id }) => s.navigate(tabs.indexOf(id))}
-          sections={[
-            {
-              items: tabs.map((id, i) => ({
-                id,
-                text: t(id),
-                icon: icons[i],
-                testID: `nav-${i}`,
-                iconTint: i === s.tab() ? s.colors().accent : s.colors().muted,
-              })),
-            },
-          ]}
-        />,
+        <View testID="sidebar" class="gap-1 px-3 pt-3">
+          <Text class="px-3 pb-2" style={{ fontSize: 12, fontWeight: 600, color: s.colors().muted }}>
+            {t("work.space")}
+          </Text>
+          <Each of={tabs}>
+            {(key, index) => (
+              <NavItem
+                testID={(open() ? "nav-" : "hidden-nav-") + index()}
+                accessibilityLabel={t(key())}
+                selected={s.tab() === index()}
+                class="flex-row items-center gap-3 px-3 rounded-lg active:opacity-75"
+                style={{
+                  minHeight: 44,
+                  backgroundColor: s.tab() === index() ? s.colors().tint : "transparent",
+                }}
+                onPress={() => s.navigate(index())}
+              >
+                <Icon
+                  name={icons[index()]}
+                  size={18}
+                  color={s.tab() === index() ? s.colors().accent : s.colors().muted}
+                />
+                <Text
+                  class="flex-1"
+                  style={{
+                    fontSize: 14,
+                    fontWeight: s.tab() === index() ? 700 : 500,
+                    color: s.tab() === index() ? s.colors().accent : s.colors().text,
+                  }}
+                >
+                  {t(key())}
+                </Text>
+                <If when={index() === 0 && !!s.data().pool?.length}>
+                  <Text style={{ fontSize: 12, fontWeight: 600, color: s.colors().accent }}>
+                    {String(s.data().pool?.length || 0)}
+                  </Text>
+                </If>
+              </NavItem>
+            )}
+          </Each>
+        </View>,
+        <View class="flex-1" />,
+        <View class="gap-1 px-3 pb-4">
+          <View class="mx-3 mb-2" style={{ height: 1, backgroundColor: s.colors().line }} />
+          <NavItem
+            testID="rail-projects"
+            class="flex-row items-center px-3 gap-3 rounded-lg active:opacity-75"
+            style={{ minHeight: 40 }}
+            onPress={() => s.page.set("project")}
+          >
+            <Icon name="inbox" size={16} color={s.colors().muted} />
+            <Text style={{ fontSize: 13, color: s.colors().muted }}>{t("directory.projects")}</Text>
+          </NavItem>
+          <NavItem
+            testID="rail-people"
+            class="flex-row items-center px-3 gap-3 rounded-lg active:opacity-75"
+            style={{ minHeight: 40 }}
+            onPress={() => s.page.set("person")}
+          >
+            <Icon name="users" size={16} color={s.colors().muted} />
+            <Text style={{ fontSize: 13, color: s.colors().muted }}>{t("directory.people")}</Text>
+          </NavItem>
+        </View>,
       ]}
       header={[
-        <If when={!open()}><Icon name={s.logo()} size={22} /></If>,
-        <Text role="header" style={{ fontSize: 14, fontWeight: 600, color: s.colors().text }}>
+        <If when={!open()}>
+          <View class="flex-row items-center gap-1">
+            <Each of={tabs}>
+              {(key, index) => (
+                <IconButton
+                  testID={"nav-" + index()}
+                  size={34}
+                  iconSize={17}
+                  icon={icons[index()]}
+                  accessibilityLabel={t(key())}
+                  tooltip={t(key())}
+                  variant="ghost"
+                  selected={s.tab() === index()}
+                  tint={s.tab() === index() ? s.colors().accent : s.colors().muted}
+                  onPress={() => s.navigate(index())}
+                />
+              )}
+            </Each>
+          </View>
+        </If>,
+        <Text role="header" style={{ fontSize: 16, fontWeight: 700, color: s.colors().text }}>
           {t(tabs[s.tab()])}
         </Text>,
       ]}
@@ -116,12 +184,22 @@ export function Compact({ s, showLogo }: { s: State; showLogo: boolean }) {
     <View class="flex-1" style={{ backgroundColor: s.colors().canvas }}>
       <View
         class="flex-row items-center px-3 gap-1"
-        style={{ minHeight: 54, backgroundColor: s.colors().surface }}
+        style={{
+          minHeight: 58,
+          borderBottomWidth: 1,
+          borderColor: s.colors().line,
+          backgroundColor: s.colors().surface,
+        }}
       >
         <If when={showLogo}>
-          <View class="mr-1"><Icon name={s.logo()} size={26} /></View>
+          <View class="mr-1">
+            <Icon name={s.logo()} size={26} />
+          </View>
         </If>
-        <Text class="flex-1" style={{ fontSize: 19, fontWeight: 700, color: s.colors().text }}>
+        <Text
+          class="flex-1"
+          style={{ fontSize: 18, numberOfLines: 1, fontWeight: 700, color: s.colors().text }}
+        >
           {t(tabs[s.tab()])}
         </Text>
         <Tools s={s} />

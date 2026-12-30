@@ -57,17 +57,18 @@ export function Directory({ s, kind }: { s: State; kind: "project" | "person" })
   return (
     <View class="flex-1" style={{ paddingBottom: s.phone() ? keyboardFrame().height : 0 }}>
       <PanelHeader s={s} directory={kind} title={t(project() ? "directory.modules" : kind === "project" ? "directory.projects" : "directory.people")} onClose={close} />
-      <View class="flex-1 gap-3" style={{ padding: s.phone() ? 12 : 22 }}>
+      <View class="flex-1 gap-2" style={{ padding: s.phone() ? 10 : 20 }}>
         <If when={project()}>
           <View class="flex-row items-center gap-2">
             <Button testID="back-projects" size="small" variant="secondary" text={t("directory.back")} onPress={() => openProject("")} />
             <Text class="flex-1" style={{ color: c().text, fontSize: 15, fontWeight: 600 }}>{project()}</Text>
           </View>
         </If>
-        <View class="flex-row items-center gap-2">
+        <View class={s.phone() && original() ? "gap-2 rounded-xl p-2" : "flex-row items-center gap-2 rounded-xl p-2"} style={{backgroundColor:c().canvas}}>
           <Input
             testID="directory-name"
-            class="flex-1 min-w-0"
+            onSubmit={() => save(false)}
+            class={s.phone() && original() ? "min-w-0" : "flex-1 min-w-0"}
             value={name()}
             placeholder={t(label())}
             accessibilityLabel={t(label())}
@@ -77,10 +78,12 @@ export function Directory({ s, kind }: { s: State; kind: "project" | "person" })
               removing.set("");
             }}
           />
-          <If when={original()}>
-            <Button text={t("common.cancel")} variant="secondary" onPress={reset} />
-          </If>
-          <Button testID="directory-save" variant="primary" text={t(original() ? "common.save" : "directory.add")} onPress={() => save(false)} />
+          <View class="flex-row items-center justify-end gap-2">
+            <If when={original()}>
+              <Button text={t("common.cancel")} variant="secondary" onPress={reset} />
+            </If>
+            <Button testID="directory-save" variant="primary" text={t(original() ? "common.save" : "directory.add")} onPress={() => save(false)} />
+          </View>
         </View>
         <Text style={{ color: c().muted, fontSize: 13 }}>{t("directory.hint")}</Text>
         <If when={rows().length > 6 || !!query()}>
@@ -100,7 +103,7 @@ export function Directory({ s, kind }: { s: State; kind: "project" | "person" })
                   <Text style={{ color: c().muted, fontSize: 12 }}>{t("directory.count", { count: row().count || 0 })}</Text>
                 </View>
                 <If when={removing() === row().name} else={
-                  <View class="flex-row gap-1">
+                  <View class="flex-row flex-wrap gap-2">
                     <If when={scope() === "project"}>
                       <Button testID={"modules-" + row().name} size="small" variant="tinted"
                         text={t("directory.moduleCount", { count: row().moduleCount || 0 })}
@@ -120,7 +123,7 @@ export function Directory({ s, kind }: { s: State; kind: "project" | "person" })
                   </View>
                 }>
                   <Button size="small" variant="secondary" text={t("common.cancel")} onPress={reset} />
-                  <Button testID="confirm-remove" size="small" variant="primary" text={t("directory.confirm")} onPress={() => save(true)} />
+                  <Button testID="confirm-remove" size="small" variant="danger" text={t("directory.confirm")} onPress={() => save(true)} />
                 </If>
               </View>
             )}

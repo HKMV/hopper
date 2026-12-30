@@ -1,0 +1,156 @@
+import { Clipboard, signal, Text, View, type YNode } from "nsgo";
+import { Button, IconButton, Input } from "nsgo/ui";
+import { t } from "nsgo/i18n";
+import type { State } from "../state";
+
+// Keep the native field mounted when the first request turns an empty pool
+// into a list. SubmitBehaviorSubmit (1) keeps focus and allows Shift+Enter.
+export function QuickCapture(p: { s: State; onSaved: () => void }) {
+  const s = p.s,
+    c = s.colors;
+  const expanded = signal(false),
+    saving = signal(false),
+    saved = signal(false);
+  const empty = () => !s.data().inbox?.length;
+  const full = () => empty() || expanded() || !!s.quickText();
+  let input: YNode | undefined;
+  async function collect() {
+    const text = s.quickText();
+    if (saving() || !text.trim() || s.page() !== "home" || s.tab() !== 0) return;
+    saving.set(true);
+    try {
+      const r = await s.go.save({ id: 0, parentID: 0, text: text.trim() }, 0);
+      if (r.error) {
+        s.notice.set(r.error);
+        return;
+      }
+      if (s.quickText() === text) s.quickText.set("");
+      s.revision.update((n) => n + 1);
+      if (s.page() === "home" && s.tab() === 0) {
+        s.notice.set("");
+        s.selected.set(0);
+        saved.set(true);
+        p.onSaved();
+        if (!s.phone()) input?.focus();
+      }
+    } catch {
+      s.notice.set("storage.writeError");
+    } finally {
+      saving.set(false);
+    }
+  }
+  function open(split: boolean) {
+    if (saving()) return;
+    s.composing.set(true);
+    s.edit(0);
+    if (split && s.quickText().trim()) s.splitPage.set("lines");
+  }
+  async function paste() {
+    try {
+      const value = (await Clipboard.readText()).trim();
+      if (s.page() !== "home" || s.tab() !== 0 || s.quickText()) return;
+      if (value) {
+        s.quickText.set(value);
+        saved.set(false);
+        input?.focus();
+      }
+      s.notice.set(value ? "" : "capture.empty");
+    } catch {
+      s.notice.set("capture.denied");
+    }
+  }
+  return (
+    <View
+      class="rounded-xl gap-2"
+      style={{
+        padding: full() ? 12 : 7,
+        backgroundColor: c().surface,
+        borderWidth: 1,
+        borderColor: c().line,
+      }}
+    >
+      <View class="flex-row items-center gap-2">
+        <View class="flex-1 min-w-0">
+          <Input
+            testID="quick-text"
+            ref={(node) => {
+              input = node;
+            }}
+            accessibilityLabel={t("work.quick")}
+            multiline
+            submitBehavior={s.phone() ? 0 : 1}
+            readonly={saving()}
+            value={s.quickText()}
+            placeholder={t(full() ? "work.quickHint" : "work.quick")}
+            style={{ height: empty() ? (s.phone() ? 96 : 110) : full() ? 72 : 44 }}
+            onSubmit={collect}
+            onChange={({ value }) => {
+              s.quickText.set(value);
+              saved.set(false);
+              s.notice.set("");
+            }}
+          />
+        </View>
+        <If when={!s.quickText()}>
+          <Button
+            testID="quick-paste"
+            text={t("capture.paste")}
+            size={s.phone() ? "default" : "small"}
+            variant="tinted"
+            onPress={paste}
+          />
+          <If when={!empty()}>
+            <IconButton
+              testID="expand-quick"
+              size={s.phone() ? 44 : 34}
+              icon={expanded() ? "x" : "plus"}
+              accessibilityLabel={t(expanded() ? "inbox.minimize" : "inbox.expand")}
+              onPress={() => {
+                expanded.set(!expanded());
+                if (expanded()) input?.focus();
+              }}
+            />
+          </If>
+        </If>
+      </View>
+      <If when={full()}>
+        <View class="flex-row flex-wrap items-center gap-2">
+          <If when={!s.phone()}>
+            <Text class="flex-1" style={{ fontSize: 12, color: c().muted }}>
+              {t("inbox.shortcut")}
+            </Text>
+          </If>
+          <If when={!!s.quickText().trim()}>
+            <Button
+              testID="quick-split"
+              variant="outline"
+              size="small"
+              disabled={saving()}
+              text={t("work.quickSplit")}
+              onPress={() => open(true)}
+            />
+          </If>
+          <Button
+            testID="capture"
+            variant="secondary"
+            size="small"
+            disabled={saving()}
+            text={t("work.continue")}
+            onPress={() => open(false)}
+          />
+          <Button
+            testID="quick-save"
+            variant="primary"
+            text={t("inbox.collect")}
+            busy={saving()}
+            disabled={saving() || !s.quickText().trim()}
+            onPress={collect}
+          />
+        </View>
+      </If>
+      <If when={saved()}>
+        <Text style={{ fontSize: 13, color: c().accent }}>{t("inbox.collected")}</Text>
+      </If>
+    </View>
+  );
+}
