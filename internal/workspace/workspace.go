@@ -20,12 +20,15 @@ type preferences struct {
 
 // Workspace owns the persisted task list and display preferences for one app scope.
 type Workspace struct {
-	requests   aiRequests
-	updateIcon func(string)
-	capture    *capture
-	secrets    core.Secrets
-	scope      *core.Scope
-	writer     sync.Mutex
+	backups        localBackups
+	restore        *restorePlan // protected by writer
+	requests       aiRequests
+	updateIcon     func(string)
+	capture        *capture
+	secrets        core.Secrets
+	scope          *core.Scope
+	writer         sync.Mutex
+	undoAssignment *assignmentSnapshot
 	*database
 }
 
@@ -34,7 +37,7 @@ func init() {
 }
 
 func openWorkspace(cx *core.Scope) *Workspace {
-	w := &Workspace{updateIcon: brand.Bind(cx), capture: newCapture(cx), scope: cx, secrets: cx.Secrets()}
+	w := &Workspace{backups: newLocalBackups(cx), updateIcon: brand.Bind(cx), capture: newCapture(cx), scope: cx, secrets: cx.Secrets()}
 	cx.Cleanup(func() {
 		w.CancelAI()
 		w.writer.Lock()

@@ -92,6 +92,7 @@ export function createState(go: Workspace) {
   const phone = computed(() => platform.idiom === "phone" || windowSize().width < 820);
   const touch = computed(() => phone() || platform.idiom === "pad");
   const medium = computed(() => phone() && windowSize().width >= 600);
+  const dataBusy = signal(false);
   const toasts = signal<ToastsRef | null>(null);
   // A message belongs to the screen that produced it, including its action.
   effect(() => {
@@ -147,6 +148,20 @@ export function createState(go: Workspace) {
     search.set("");
     selected.set(0);
   }
+  function restored() {
+    batch(() => {
+      toasts()?.dismissAll();
+      clearPool();
+      prefs.set(go.preferences());
+      apply(prefs());
+      go.applyTheme();
+      go.applyShortcut();
+      revision.update((n) => n + 1);
+      lane.set(0);
+      anchor.set("");
+      tab.set(0);
+    });
+  }
   function startFor(owner: string, plan: string) {
     batch(() => {
       clearPool();
@@ -156,6 +171,7 @@ export function createState(go: Workspace) {
   }
   const leaveAssignment: { request?: (next: () => void) => void } = {};
   function guarded(next: () => void) {
+    if (dataBusy()) return;
     if (leaveAssignment.request) leaveAssignment.request(next);
     else next();
   }
@@ -221,6 +237,7 @@ export function createState(go: Workspace) {
     });
   }
   function backSettings() {
+    if (dataBusy()) return;
     if (aiSetup()) {
       aiSetup.set(false);
       if (phone()) settingsGroup.set("");
@@ -228,6 +245,7 @@ export function createState(go: Workspace) {
     else navigate(tab());
   }
   function navigate(index: number) {
+    if (dataBusy()) return;
     if (assigning() && page() === "home") {
       if (index !== tab()) guarded(() => changeTab(index));
       return;
@@ -252,6 +270,7 @@ export function createState(go: Workspace) {
     return go.shortcut();
   });
   function edit(id: number, incoming: ReturnType<typeof capture> = null, keyboard = false) {
+    if (dataBusy()) return;
     if (leaveAssignment.request) {
       guarded(() => edit(id, incoming, keyboard));
       return;
@@ -275,7 +294,8 @@ export function createState(go: Workspace) {
     if (!request.active) return;
     untracked(() =>
       batch(() => {
-        const editing = panelOpen() || assigning() || ["edit", "project", "person"].includes(page());
+        const editing =
+          dataBusy() || panelOpen() || assigning() || ["edit", "project", "person"].includes(page());
         if (editing || data().failed) go.editing(editing);
         else edit(0, { text: request.text || "", source: request.source || "" });
       }),
@@ -300,6 +320,8 @@ export function createState(go: Workspace) {
     collected,
     feedback,
     toasts,
+    dataBusy,
+    restored,
     guarded,
     leaveAssignment,
     touch,

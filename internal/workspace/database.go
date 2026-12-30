@@ -259,6 +259,10 @@ func (d *database) save(data records, p preferences) error {
 }
 
 func (d *database) saveAll(data records, p preferences, ai modelPreferences) error {
+	return d.commitRecords(data, p, ai, false)
+}
+
+func (d *database) commitRecords(data records, p preferences, ai modelPreferences, replace bool) error {
 	raw, err := json.Marshal(ai)
 	if err != nil {
 		return err
@@ -278,7 +282,16 @@ func (d *database) saveAll(data records, p preferences, ai modelPreferences) err
 	if n, err := result.RowsAffected(); err != nil || n != 1 {
 		return errors.New("workspace changed since opening")
 	}
-	if err = writeRecords(tx, d.data, data); err != nil {
+	old := d.data
+	if replace {
+		// A restored snapshot may remove tasks and reorder all IDs. Clear both
+		// tables inside the revision-checked transaction, never before it.
+		if _, err = tx.Exec("DELETE FROM tasks; DELETE FROM directory;"); err != nil {
+			return err
+		}
+		old = records{}
+	}
+	if err = writeRecords(tx, old, data); err != nil {
 		return err
 	}
 	if err = tx.Commit(); err != nil {

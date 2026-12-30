@@ -21,6 +21,7 @@ import {
 import { PageDialog } from "../shared/PageDialog";
 import { language, t } from "nsgo/i18n";
 import { BackHandler } from "nsgo/mobile";
+import { ReportExport } from "./ReportExport";
 import { Button, IconButton, Input, Select, Tabs } from "nsgo/ui";
 import type { State } from "../state";
 
@@ -74,6 +75,7 @@ export function ReportPreview(p: {
     return p.brief() ? "combined" : "details";
   });
   const comparing = signal(false),
+    tools = signal(false),
     rawCopied = signal(false);
   const draft = computed(() => drafts()[format()]);
   const source = computed(() => {
@@ -276,6 +278,13 @@ export function ReportPreview(p: {
         </If>
         <If when={!!s.data().count || hasDraft()}>
           <View class="flex-row flex-wrap items-center gap-2">
+            <Button
+              testID="report-tools"
+              variant="secondary"
+              style={{ minHeight: 44 }}
+              text={t(tools() ? "reportNext.hide" : "reportNext.tools")}
+              onPress={() => tools.set(!tools())}
+            />
             <If when={s.data().count}>
               <Button
                 testID="copy"
@@ -286,6 +295,14 @@ export function ReportPreview(p: {
               />
             </If>
           </View>
+          <If when={tools()}>
+            <ReportExport
+              s={s}
+              text={text}
+              group={p.group}
+              disabled={state() === "loading" || state() === "unreadable"}
+            />
+          </If>
         </If>
       </View>
       <If when={open()}>

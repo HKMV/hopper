@@ -161,6 +161,22 @@ func checkReportPreview(t *testing.T, width int) {
 		clipboard(custom)
 		scroll("copy")
 		clipboard(original)
+		if span == 0 {
+			scroll("report-tools")
+			for _, id := range []string{"report-group", "report-copy-final", "report-export-md", "report-export-xlsx"} {
+				wait(id)
+				r := a.Find("id:" + id).WindowFrame()
+				if r.Origin.X < 0 || r.Origin.X+r.Size.Width > core.Points(width)+1 || r.Size.Width < 30 || width < 820 && r.Size.Height < 44 {
+					t.Fatalf("report control %s: %+v", id, r)
+				}
+			}
+			if width < 820 && nsgotest.Target() == "web" {
+				scroll("report-export-xlsx")
+				wait("report-export-status")
+				a.WaitFor("text:已请求浏览器下载，请在下载列表中查看。", 3*time.Second)
+			}
+			scroll("report-tools")
+		}
 	}
 	// Remount the report, then revisit each period to verify its own saved draft.
 	selectSection(a, 0)

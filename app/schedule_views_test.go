@@ -224,7 +224,6 @@ func TestMatrixAssignment(t *testing.T) {
 	press("direct-apply")
 	a.WaitUntil(3*time.Second, func() bool { return !a.Exists("id:direct-apply") && !a.Exists("id:pool-handoff-cancel") })
 	selectSection(a, 2)
-	press("people-view-matrix")
 	press("matrix-0-1")
 	wait("matrix-item-1")
 	a.WaitFor("id:matrix-item-1 >> text:林川", time.Second)

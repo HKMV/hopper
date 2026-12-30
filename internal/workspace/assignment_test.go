@@ -2,10 +2,11 @@ package workspace
 
 import (
 	"context"
-	"github.com/HKMV/hopper/internal/planner"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/HKMV/hopper/internal/planner"
 )
 
 func TestAssignmentAtomicSelection(t *testing.T) {
@@ -56,5 +57,52 @@ func TestInboxDetails(t *testing.T) {
 	v := w.View(0, 0, "")
 	if len(v.Inbox) != 4 || v.Inbox[0].Completed != 1 || v.Inbox[0].ChildCount != 3 || !v.Inbox[1].Today || v.Inbox[1].Blocked != 3 || !v.Inbox[1].Overdue {
 		t.Fatal(v.Inbox)
+	}
+}
+
+func TestUndoAssignmentVersionAndDirectory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "undo.db")
+	get := func(string) (string, bool, error) { return "", false, nil }
+	w := &Workspace{database: testDB(t, path, get)}
+	ctx := context.Background()
+	initial := records{Tasks: []planner.Task{{ID: 1, Text: "A", Days: 1.5}, {ID: 2, Text: "B", Days: 2}}}
+	if err := w.saveRecords(initial); err != nil {
+		t.Fatal(err)
+	}
+	change := assignment{TaskIDs: []int{1, 2}, ChangeOwner: true, Owner: "Lin", ChangeProject: true, Project: "ERP", ChangeModule: true, Module: "Stock", ChangeDays: true, Days: "0.5"}
+	for _, value := range []string{"NaN", "-1", "+Inf", "366", "invalid"} {
+		invalid := change
+		invalid.Days = value
+		if msg := w.Assign(ctx, invalid); msg != "editor.invalidDays" {
+			t.Fatal(value, msg)
+		}
+	}
+	if msg := w.Assign(ctx, change); msg != "" {
+		t.Fatal(msg)
+	}
+	if got := w.current(); got.Tasks[0].Days != 0.5 || len(got.People) != 1 || len(got.Projects) != 1 {
+		t.Fatal(got)
+	}
+	if msg := w.UndoAssignment(ctx); msg != "" {
+		t.Fatal(msg)
+	}
+	if msg := w.UndoAssignment(ctx); msg != "desk.undoExpired" {
+		t.Fatal(msg)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	w = &Workspace{database: testDB(t, path, get)}
+	if got := w.current(); len(got.People) != 0 || len(got.Projects) != 0 || got.Tasks[0].Days != 1.5 || got.Tasks[1].Days != 2 || got.Tasks[0].Owner != "" || got.Tasks[1].Module != "" {
+		t.Fatal(got)
+	}
+	if msg := w.Assign(ctx, change); msg != "" {
+		t.Fatal(msg)
+	}
+	if r := w.Save(ctx, draft{ID: 2, Text: "newer"}, 0); r.Error != "" {
+		t.Fatal(r.Error)
+	}
+	if msg := w.UndoAssignment(ctx); msg != "desk.undoExpired" || w.Edit(2).Text != "newer" {
+		t.Fatal(msg, w.Edit(2))
 	}
 }

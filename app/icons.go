@@ -27,6 +27,7 @@ func init() {
 		"x":                    lucide.X,
 		"file-text":            lucide.FileText,
 		"calendar-days":        lucide.CalendarDays,
+		"database":             lucide.Database,
 		"info":                 lucide.Info,
 		"settings":             lucide.Settings,
 		"palette":              lucide.Palette,

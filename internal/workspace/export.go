@@ -1,10 +1,12 @@
 package workspace
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/HKMV/hopper/internal/planner"
 )
@@ -61,4 +63,50 @@ func (w *Workspace) GroupReport(span int, start, by, missing string) reportGroup
 		text.WriteString("\n")
 	}
 	return reportGrouping{Text: text.String(), Fingerprint: fmt.Sprintf("%x", hash.Sum(nil))}
+}
+
+type exportRequest struct {
+	Span                                              int
+	Start, By, Text, Extension, Path, Missing         string
+	Summary, Details, Overview, Final, TaskList, Week string
+	SummaryLabels, DetailLabels                       []string
+}
+
+type exportResult struct{ Error, URL string }
+
+// ExportReport snapshots the approved text before the file picker completes. The
+// workbook separates edited prose from the original, machine-readable source data.
+func (w *Workspace) ExportReport(_ context.Context, r exportRequest) exportResult {
+	if strings.TrimSpace(r.Text) == "" || (r.By != "owner" && r.By != "project" && r.By != "module") || r.Span < 0 || r.Span > 2 || parseDate(r.Start).IsZero() {
+		return exportResult{Error: "reportNext.failed"}
+	}
+	var data []byte
+	var err error
+	mime := "text/markdown;charset=utf-8"
+	switch r.Extension {
+	case "md":
+		data = []byte(r.Text)
+	case "xlsx":
+		mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+		if len(r.SummaryLabels) != 4 || len(r.DetailLabels) != 7 {
+			return exportResult{Error: "reportNext.failed"}
+		}
+		data, err = reportWorkbook(r, w.reportTasks(r.Span, r.Start))
+	default:
+		return exportResult{Error: "reportNext.failed"}
+	}
+	if err != nil {
+		return exportResult{Error: "reportNext.failed"}
+	}
+	name := "Hopper-" + []string{"week", "month", "year"}[r.Span] + "-" + r.Start + "." + r.Extension
+	link, err := saveReportFile(r.Path, name, mime, data)
+	if err != nil {
+		return exportResult{Error: "reportNext.failed"}
+	}
+	return exportResult{URL: link}
+}
+
+// Weeks are clipped at both period boundaries, including weekend completions.
+func reportWeek(p planner.Period, d time.Time) int {
+	return int(planner.Monday(d).Sub(planner.Monday(p.Start())).Hours()/168) + 1
 }

@@ -1,5 +1,6 @@
 import { PageHeader } from "../shared/PageHeader";
 import { fadeOnChange } from "../shared/motion";
+import { Backup } from "./Backup";
 import { AISettings } from "./AISettings";
 import { Button } from "nsgo/base";
 import { BackHandler } from "nsgo/mobile";
@@ -47,6 +48,7 @@ export function Settings({ s }: { s: State }) {
     { key: "interaction", icon: "sliders-horizontal" },
     { key: "captureTab", icon: "clipboard-list" },
     { key: "aiTab", icon: "sparkles" },
+    { key: "dataTab", icon: "database" },
     { key: "aboutTab", icon: "info" },
   ];
   const query = signal("");
@@ -64,11 +66,13 @@ export function Settings({ s }: { s: State }) {
         interaction: ["inbox.density", "settings.shortcuts", "settings.reduced"],
         captureTab: ["capture.title", "settings.global"],
         aiTab: ["ai.model", "aiSettings.title"],
+        dataTab: ["backup.scope", "backup.endpoint", "backup.local"],
         aboutTab: ["desk.version"],
       };
       return [
         t("settings." + key),
         ...words[key].map((k) => t(k)),
+        key === "dataTab" ? "SQLite WebDAV" : "",
         key === "aiTab" ? "API Key" : "",
       ]
         .join(" ")
@@ -94,6 +98,7 @@ export function Settings({ s }: { s: State }) {
     );
   }
   function choose(key: string) {
+    if (s.dataBusy()) return;
     Keyboard.dismiss();
     query.set("");
     if (key === "aiTab") s.aiSetup.set(true);
@@ -135,6 +140,7 @@ export function Settings({ s }: { s: State }) {
   function mobileGroups() {
     const ai = s.go.aiSettings();
     function summary(key: string) {
+      if (key === "dataTab") return t("desk.data");
       if (key === "aboutTab") return version ? "Hopper · " + version : "Hopper";
       if (key === "appearance") {
         const lang = s.prefs().language;
@@ -433,6 +439,9 @@ export function Settings({ s }: { s: State }) {
                 <If when={current() === "appearance"}>{display()}</If>
                 <If when={current() === "interaction"}>{interaction()}</If>
                 <If when={current() === "captureTab"}>{capture()}</If>
+                <If when={current() === "dataTab"}>
+                  <Backup s={s} />
+                </If>
                 <If when={current() === "aboutTab"}>
                   <View class="items-center gap-3 py-6">
                     <Icon name={s.logo()} size={64} />

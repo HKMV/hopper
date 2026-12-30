@@ -289,4 +289,9 @@ func TestDisplayModes(t *testing.T) {
 	wait("board-review-1")
 	press("board-stat-0")
 	wait("item-1")
+	press("board-view-stats")
+	selectSection(a, 0)
+	wait("quick-text")
+	selectSection(a, 1)
+	wait("board-stats")
 }

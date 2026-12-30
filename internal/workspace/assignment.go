@@ -24,13 +24,38 @@ func (w *Workspace) Assign(_ context.Context, change assignment) string {
 	if w.database == nil || w.failed() {
 		return "storage.error"
 	}
-	next, key := applyAssignment(w.current(), change)
+	before := w.current()
+	next, key := applyAssignment(before, change)
 	if key != "" {
 		return key
 	}
 	if w.saveRecords(next) != nil {
 		return "storage.writeError"
 	}
+	w.undoAssignment = &assignmentSnapshot{before, w.revision}
+	return ""
+}
+
+// Invalidate the snapshot after any other durable change, including a restore.
+type assignmentSnapshot struct {
+	before   records
+	revision int64
+}
+
+func (w *Workspace) UndoAssignment(_ context.Context) string {
+	w.writer.Lock()
+	defer w.writer.Unlock()
+	if w.database == nil || w.failed() {
+		return "storage.error"
+	}
+	u := w.undoAssignment
+	if u == nil || u.revision != w.revision {
+		return "desk.undoExpired"
+	}
+	if w.saveRecords(u.before) != nil {
+		return "storage.writeError"
+	}
+	w.undoAssignment = nil
 	return ""
 }
 

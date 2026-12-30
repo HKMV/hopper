@@ -8,6 +8,7 @@ import {
   windowSize,
   keyboardFrame,
   Scroll,
+  Storage,
   signal,
   Text,
   View,
@@ -140,6 +141,70 @@ export function Pool({ s }: { s: State }) {
   const hasExtraFilters = () => order() !== orders[0] || !!project() || !!source() || !!status();
   const activeFilters = () => scope() !== "pending" || hasExtraFilters();
   let listNode: YNode | undefined;
+  // Save a reusable view on this device without storing free-text searches or selected IDs.
+  const favoriteKey = "hopper.views.pool.v1";
+  const snapshot = () => ({
+    scope: scope(),
+    order: order(),
+    project: project(),
+    source: source(),
+    status: status(),
+    width: s.pool.width(),
+  });
+  type SavedView = ReturnType<typeof snapshot>;
+  const favorite = signal<SavedView | null>(null),
+    saving = signal(false);
+  let modified = false;
+  Storage.getItem(favoriteKey)
+    .then((raw) => {
+      if (!raw || modified) return;
+      const v = JSON.parse(raw);
+      if (
+        v &&
+        scopes.includes(v.scope) &&
+        orders.includes(v.order) &&
+        typeof v.project === "string" &&
+        typeof v.source === "string" &&
+        ["", "0", "1", "2"].includes(v.status) &&
+        Number.isFinite(v.width)
+      )
+        favorite.set(v);
+    })
+    .catch(() => s.notice.set("settings.error"));
+  async function saveView(view: SavedView | null) {
+    if (saving()) return;
+    modified = true;
+    saving.set(true);
+    try {
+      if (view) await Storage.setItem(favoriteKey, JSON.stringify(view));
+      else await Storage.removeItem(favoriteKey);
+      favorite.set(view);
+      if (view) {
+        filters.set(false);
+        s.feedback(t("desk.pinned"));
+      }
+    } catch {
+      s.notice.set("settings.error");
+    } finally {
+      saving.set(false);
+    }
+  }
+  function applyView() {
+    const view = favorite();
+    if (!view) return;
+    batch(() => {
+      scope.set(view.scope);
+      order.set(view.order);
+      project.set(view.project);
+      source.set(view.source);
+      status.set(view.status);
+      if (view.width >= 306 && view.width <= 730) s.pool.width.set(view.width);
+      folded.set([]);
+      expanded.set("");
+      filters.set(false);
+    });
+    listNode?.scrollTo({ y: 0, animated: false });
+  }
   function reset() {
     batch(() => {
       scope.set("pending");
@@ -180,7 +245,15 @@ export function Pool({ s }: { s: State }) {
       handoff.set(null);
       s.revision.update((n) => n + 1);
     });
-    s.feedback(t("inbox.updated", { count }));
+    s.feedback(t("inbox.updated", { count }), t("desk.undo"), async () => {
+      if (s.assigning() || s.page() !== "home" || s.panelOpen()) return;
+      const error = await s.go.undoAssignment();
+      if (error) s.notice.set(error);
+      else {
+        s.revision.update((n) => n + 1);
+        s.feedback(t("desk.undone"));
+      }
+    });
   }
   function move(id: number, step: number) {
     const list = visible();
@@ -306,6 +379,37 @@ export function Pool({ s }: { s: State }) {
             if (value && scope() === "pending") scope.set("all");
           }}
         />
+        <View class="flex-row flex-wrap gap-2">
+          <Button
+            testID="filters-pin"
+            style={{ minHeight: s.touch() ? 44 : 32 }}
+            size="small"
+            text={t(favorite() ? "desk.replace" : "desk.pin")}
+            variant="outline"
+            disabled={saving()}
+            onPress={() => saveView(snapshot())}
+          />
+          <If when={!!favorite()}>
+            <Button
+              testID="filters-load"
+              style={{ minHeight: s.touch() ? 44 : 32 }}
+              size="small"
+              text={t("desk.load")}
+              variant="tinted"
+              disabled={saving()}
+              onPress={applyView}
+            />
+            <Button
+              testID="filters-forget"
+              style={{ minHeight: s.touch() ? 44 : 32 }}
+              size="small"
+              text={t("desk.forget")}
+              variant="ghost"
+              disabled={saving()}
+              onPress={() => saveView(null)}
+            />
+          </If>
+        </View>
         <If when={!phone()}>
           <Button
             testID="filters-reset"
