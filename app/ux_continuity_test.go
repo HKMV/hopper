@@ -137,4 +137,10 @@ func TestPoolScroll(t *testing.T) {
 	if after > y+2 || after < y-2 || y >= 720 {
 		t.Fatalf("scroll offset not restored, before %.1f after %.1f", y, after)
 	}
+	press("item-2")
+	a.Key("ArrowDown")
+	a.Settle()
+	a.Key("Enter")
+	wait("editor-dialog")
+	a.WaitFor("id:editor-dialog >> text:Request 1", 2*time.Second)
 }

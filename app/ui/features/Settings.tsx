@@ -324,6 +324,7 @@ export function Settings({ s }: { s: State }) {
               ["editor.new", "N"],
               ["nav.settings", ","],
               ["nav.toggleSidebar", "B"],
+              ["work.find", "F"],
               ["common.save", "Enter"],
             ].map(([label, key]) => (
               <View class="flex-row items-center gap-2">

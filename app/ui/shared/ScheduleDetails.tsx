@@ -52,6 +52,15 @@ export function ScheduleDetails(p: {
       <If when={!list().length}>
         <Note s={s} text={t("scheduleViews.empty")} />
       </If>
+      <If when={s.tab() !== 3 && !!p.start}>
+        <Button
+          testID={p.prefix + "-assign"}
+          style={{ minHeight: 44, alignSelf: "flex-start" }}
+          variant="tinted"
+          text={t("views.assign")}
+          onPress={() => s.startFor(p.owner || "", p.start)}
+        />
+      </If>
       <Cards s={s} list={list()} prefix={p.prefix + "-item-"} />
     </View>
   );

@@ -1,5 +1,5 @@
 import { Button } from "nsgo/base";
-import { signal, Text, View, type JSX } from "nsgo";
+import { signal, Text, View, type YNode, type JSX } from "nsgo";
 import { t } from "nsgo/i18n";
 import { type card } from "hopper/native";
 import { BoardActions, boardDraft } from "../features/BoardActions";
@@ -13,6 +13,9 @@ export function Cards(p: {
   activeID?: number;
   actions?: (id: number) => JSX.Element;
   onAssign?: (row: card) => void;
+  blurRow?: (id: number) => void;
+  keyRow?: (id: number, key: string) => boolean;
+  register?: (id: number, node: YNode) => void;
   onSelect?: (id: number) => void;
   checked?: (id: number) => boolean;
 }) {
@@ -36,8 +39,16 @@ export function Cards(p: {
     <View class="gap-2">
       <Each of={p.list} key={(item) => item.id}>
         {(item) => (
-          <View class="gap-1 min-w-0" style={{ paddingLeft: item().parentID ? 12 : 0 }}>
+          <View
+            class="gap-1 min-w-0"
+            style={{ paddingLeft: item().parentID ? 12 : 0 }}
+            ref={(node) => p.register?.(item().id, node)}
+            focusable={!!p.keyRow && !s.phone() && !p.checked}
+            onBlur={() => p.blurRow?.(item().id)}
+            onKeyDown={(e) => p.keyRow?.(item().id, e.key)}
+          >
             <Button
+              focus={!p.keyRow || s.phone() || !!p.checked}
               selected={chosen(item().id)}
               accessibilityLabel={item().title}
               testID={(p.prefix || "item-") + item().id}

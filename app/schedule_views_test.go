@@ -57,6 +57,7 @@ func scheduleViews(t *testing.T, width int) {
 	wait("matrix-item-1")
 	click("matrix-0-1")
 	wait("matrix-item-1")
+	wait("matrix-assign")
 	if phone && nsgotest.Target() == "" {
 		a.Resize(720, 780)
 		a.Settle()
@@ -170,6 +171,7 @@ func TestTeamCapacity(t *testing.T) {
 	selectSection(a, 2)
 	a.WaitFor("id:team-capacity", 2*time.Second)
 	a.WaitFor("id:next-load-林川", time.Second)
+	a.WaitFor("id:person-assign-0", time.Second)
 	a.Press("id:person-detail-0")
 	a.WaitFor("id:people-show-all", time.Second)
 	a.Press("id:people-show-all")
@@ -191,4 +193,39 @@ func TestTeamCapacity(t *testing.T) {
 	}
 	a.Settle()
 	a.Screenshot("team-heatmap")
+}
+
+// A matrix cell supplies an owner and exact date. Applying the handoff must
+// move the selected task into that cell, without re-entering either field.
+func TestMatrixAssignment(t *testing.T) {
+	raw, err := json.Marshal(map[string]any{"Version": 3, "Value": map[string]any{
+		"Tasks":  []planner.Task{{ID: 1, Text: "清点库存", Days: 1, Created: planner.Day(time.Now())}},
+		"People": []string{"林川"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := core.Environment{OS: core.OSAndroid, Idiom: core.IdiomPhone, Locale: "zh-CN"}
+	a := nsgotest.Start(t, App, nsgotest.Size(320, 780), nsgotest.Environment(env), nsgotest.Storage(map[string]string{"hopper.tasks": string(raw)}))
+	wait := func(id string) { t.Helper(); a.WaitFor("id:"+id, 3*time.Second) }
+	press := func(id string) { t.Helper(); wait(id); a.Press("id:" + id) }
+	wait("item-1")
+	a.Resize(320, 780)
+	selectSection(a, 2)
+	press("people-view-matrix")
+	press("matrix-0-1")
+	wait("matrix-assign")
+	a.ScrollIntoView("id:matrix-assign")
+	press("matrix-assign")
+	wait("pool-handoff-cancel")
+	a.ScrollIntoView("id:item-1")
+	press("item-1")
+	wait("direct-owner")
+	press("direct-apply")
+	a.WaitUntil(3*time.Second, func() bool { return !a.Exists("id:direct-apply") && !a.Exists("id:pool-handoff-cancel") })
+	selectSection(a, 2)
+	press("people-view-matrix")
+	press("matrix-0-1")
+	wait("matrix-item-1")
+	a.WaitFor("id:matrix-item-1 >> text:林川", time.Second)
 }

@@ -282,6 +282,7 @@ func TestDisplayModes(t *testing.T) {
 	press("period-1")
 	wait("agenda-day-6")
 	press("agenda-day-0")
+	wait("agenda-assign")
 	press("board-view-stats")
 	wait("board-stats")
 	press("board-alert-unscheduled")

@@ -3,6 +3,8 @@ import { animateDisclosure } from "../shared/motion";
 import {
   batch,
   computed,
+  keymap,
+  effect,
   windowSize,
   keyboardFrame,
   Scroll,
@@ -11,7 +13,8 @@ import {
   View,
   type YNode,
 } from "nsgo";
-import { Button, Icon, IconButton, Input } from "nsgo/ui";
+import { ResizablePanel } from "nsgo/base";
+import { Button, Icon, IconButton, Input, ResizablePanelGroup } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { card } from "hopper/native";
 import { stages, type State } from "../state";
@@ -45,6 +48,8 @@ export function Pool({ s }: { s: State }) {
     !editing().length &&
     s.page() === "home";
   const focusCapture = () => short() && writing() && !multi();
+  const nodes = new Map<number, YNode>();
+  let searchInput: YNode | undefined;
   const editing = signal<card[]>([]);
   const rows = () => s.data().inbox || [];
   const byID = computed(() => new Map(rows().map((row) => [row.id, row])));
@@ -156,8 +161,13 @@ export function Pool({ s }: { s: State }) {
         chosen.update((ids) => (ids.includes(id) ? ids.filter((n) => n !== id) : [...ids, id]));
       return;
     }
-    if (phone()) s.edit(id);
-    else s.selected.set(id);
+    if (handoff() && byID().get(id) && eligible(byID().get(id)!)) assign(byID().get(id)!);
+    else if (phone()) s.edit(id);
+    else {
+      keySelection.set(id);
+      s.selected.set(id);
+      nodes.get(id)?.focus();
+    }
   }
   function assign(row: card) {
     if (!multi() && !editing().length && eligible(row)) editing.set([row]);
@@ -171,6 +181,61 @@ export function Pool({ s }: { s: State }) {
       s.revision.update((n) => n + 1);
     });
     s.feedback(t("inbox.updated", { count }));
+  }
+  function move(id: number, step: number) {
+    const list = visible();
+    const i = list.findIndex((row) => row.id === id);
+    const row = list[Math.min(list.length - 1, Math.max(0, i + step))];
+    if (row) {
+      keySelection.set(row.id);
+      s.selected.set(row.id);
+      nodes.get(row.id)?.focus();
+    }
+  }
+  effect(() => {
+    if (phone() || s.page() !== "home" || s.panelOpen() || editing().length || filters() || multi()) return;
+    return keymap.bind("mod+f", () => searchInput?.focus());
+  });
+  // Filtered or removed cards no longer own a native focus target.
+  effect(() => {
+    const ids = new Set(visible().map((row) => row.id));
+    for (const id of nodes.keys()) if (!ids.has(id)) nodes.delete(id);
+  });
+  // Pointer selection need not focus a button in nsgo. Keep list navigation
+  // active only until a different surface, control or input takes over.
+  const keySelection = signal(0);
+  effect(() => {
+    const id = keySelection();
+    if (!id) return;
+    if (
+      phone() ||
+      s.page() !== "home" ||
+      editing().length ||
+      filters() ||
+      multi() ||
+      s.panelOpen() ||
+      current()?.id !== id
+    ) {
+      keySelection.set(0);
+      return;
+    }
+    return keymap.bind(
+      {
+        escape: () => keySelection.set(0),
+        down: () => keyRow(id, "down"),
+        up: () => keyRow(id, "up"),
+        enter: () => keyRow(id, "enter"),
+      },
+      { when: "notEditing", repeat: true },
+    );
+  });
+  function keyRow(id: number, key: string) {
+    if (phone() || s.page() !== "home" || editing().length || filters() || multi() || s.panelOpen())
+      return false;
+    if (key === "up" || key === "down") move(id, key === "up" ? -1 : 1);
+    else if (key === "enter" || key === "space") s.edit(id, null, true);
+    else return false;
+    return true;
   }
   function filterMenu() {
     const expand = (id: string) => expanded.set(id);
@@ -359,7 +424,11 @@ export function Pool({ s }: { s: State }) {
               <Input
                 testID="pool-search"
                 accessibilityLabel={t("work.find")}
+                ref={(node) => {
+                  searchInput = node;
+                }}
                 onFocus={() => {
+                  keySelection.set(0);
                   writing.set(false);
                 }}
                 value={s.search()}
@@ -464,6 +533,20 @@ export function Pool({ s }: { s: State }) {
               </If>
             </View>
           </If>
+        </If>
+        <If when={!!handoff() && !editing().length}>
+          <View class="flex-row items-center gap-2">
+            <Text class="flex-1" style={{ fontSize: 14, color: c().accent }}>
+              {t("desk.pick", { person: handoff()?.owner || "", date: handoff()?.plan || "" })}
+            </Text>
+            <Button
+              testID="pool-handoff-cancel"
+              style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
+              variant="secondary"
+              text={t("common.cancel")}
+              onPress={() => handoff.set(null)}
+            />
+          </View>
         </If>
       </View>
     );
@@ -577,6 +660,7 @@ export function Pool({ s }: { s: State }) {
   return (
     <View
       class="flex-1"
+      onTouchStartCapture={() => keySelection.set(0)}
       style={{
         backgroundColor: c().canvas,
         paddingBottom: phone() && !editing().length && !filters() ? keyboardFrame().height : 0,
@@ -586,7 +670,7 @@ export function Pool({ s }: { s: State }) {
         class="flex-1 self-center"
         style={{
           width: "100%",
-          maxWidth: 1280,
+          maxWidth: s.medium() ? 680 : 1280,
           flexDirection: phone() ? "column-reverse" : "column",
           paddingHorizontal: phone() ? 12 : 20,
           paddingVertical: s.dense() ? 8 : 12,
@@ -599,6 +683,7 @@ export function Pool({ s }: { s: State }) {
               s={s}
               onSaved={s.collected}
               onFocus={() => {
+                keySelection.set(0);
                 writing.set(true);
               }}
             />
@@ -628,8 +713,19 @@ export function Pool({ s }: { s: State }) {
           style={{ gap: editing().length && !narrow() ? 16 : 0, overflow: "hidden" }}
         >
           <If when={!focusCapture() && (phone() || !narrow() || !editing().length)}>
-            <View class="flex-1 flex-row min-w-0">
-              <View style={{ width: split() ? "44%" : "100%" }}>
+            <ResizablePanelGroup
+              testID="pool-columns"
+              handleAccessibilityLabel={t("desk.resize")}
+              style={{ flexGrow: 1, flexBasis: 0, minWidth: 0 }}
+            >
+              <ResizablePanel
+                size={split() ? s.pool.width() || Math.round(s.availableWidth() * 0.41) : null}
+                minSize={split() ? 306 : 0}
+                maxSize={split() ? Math.min(730, s.availableWidth() - 390) : null}
+                onResize={({ size }) => {
+                  if (split()) s.pool.width.set(size);
+                }}
+              >
                 <View class="gap-3 min-w-0 flex-1" style={{ paddingRight: split() ? 6 : 0 }}>
                   <If when={phone() || !editing().length}>{toolbar()}</If>
                   <Scroll
@@ -677,6 +773,13 @@ export function Pool({ s }: { s: State }) {
                         >
                           <Cards
                             s={s}
+                            keyRow={keyRow}
+                            blurRow={(id) => {
+                              if (keySelection() === id) keySelection.set(0);
+                            }}
+                            register={(id, node) => {
+                              nodes.set(id, node);
+                            }}
                             list={visible()}
                             select={!phone()}
                             activeID={current()?.id}
@@ -690,7 +793,8 @@ export function Pool({ s }: { s: State }) {
                     </View>
                   </Scroll>
                 </View>
-              </View>
+              </ResizablePanel>
+              <ResizablePanel visible={split()} minSize={316}>
                 <If when={split()}>
                   <View class="flex-1 pl-2 gap-3">
                     <Scroll class="flex-1">{inspector()}</Scroll>
@@ -714,7 +818,8 @@ export function Pool({ s }: { s: State }) {
                     </View>
                   </View>
                 </If>
-            </View>
+              </ResizablePanel>
+            </ResizablePanelGroup>
           </If>
           <If when={!!editing().length}>
             <Assignment

@@ -91,6 +91,7 @@ export function createState(go: Workspace) {
   const instantEditor = signal(false);
   const phone = computed(() => platform.idiom === "phone" || windowSize().width < 820);
   const touch = computed(() => phone() || platform.idiom === "pad");
+  const medium = computed(() => phone() && windowSize().width >= 600);
   const toasts = signal<ToastsRef | null>(null);
   // A message belongs to the screen that produced it, including its action.
   effect(() => {
@@ -129,8 +130,30 @@ export function createState(go: Workspace) {
     folded: signal<number[]>([]),
     multi: signal(false),
     scroll: 0,
+    width: signal(0),
     handoff: signal<{ owner: string; plan: string; days?: string } | null>(null),
   };
+  function clearPool() {
+    pool.scope.set("pending");
+    pool.status.set("");
+    pool.source.set("");
+    pool.project.set("");
+    pool.order.set("defaultOrder");
+    pool.folded.set([]);
+    pool.chosen.set([]);
+    pool.multi.set(false);
+    pool.handoff.set(null);
+    pool.scroll = 0;
+    search.set("");
+    selected.set(0);
+  }
+  function startFor(owner: string, plan: string) {
+    batch(() => {
+      clearPool();
+      pool.handoff.set({ owner, plan });
+      navigate(0);
+    });
+  }
   const leaveAssignment: { request?: (next: () => void) => void } = {};
   function guarded(next: () => void) {
     if (leaveAssignment.request) leaveAssignment.request(next);
@@ -273,12 +296,14 @@ export function createState(go: Workspace) {
   return {
     go,
     pool,
+    startFor,
     collected,
     feedback,
     toasts,
     guarded,
     leaveAssignment,
     touch,
+    medium,
     prefs,
     logo,
     configure,

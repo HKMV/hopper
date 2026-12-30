@@ -179,6 +179,14 @@ export function People({ s }: { s: State }) {
                       <NextWeek s={s} name={g().name || ""} load={nextLoads().get(g().name)} />
                     </If>
                   </View>
+                  <Button
+                    testID={"person-assign-" + index()}
+                    style={{ minHeight: 44 }}
+                    variant="tinted"
+                    size="small"
+                    text={t("views.assign")}
+                    onPress={() => s.startFor(g().name || "", following().previous || "")}
+                  />
                 </View>
               </If>
               <If when={!overview() || (groups().length === 1 && s.span() === 0)}>
@@ -217,13 +225,18 @@ export function People({ s }: { s: State }) {
 function NextWeek(p: { s: State; name: string; load?: group }) {
   const s = p.s;
   return (
-    <View testID={"next-load-" + p.name} class="justify-center" style={{ minHeight: 44 }}>
+    <Row
+      testID={"next-load-" + p.name}
+      class="justify-center active:opacity-70"
+      style={{ minHeight: 44 }}
+      onPress={() => s.startFor(p.name, s.data().next || "")}
+    >
       <Text style={{ fontSize: 13, color: s.colors().muted }}>
         {t("views.adjacent", { date: s.data().next })}
       </Text>
       <Text style={{ fontSize: 13, color: p.load?.over ? s.colors().warn : s.colors().accent }}>
-        {t(p.load?.over ? "team.over" : "team.available", { days: p.load?.balance })}
+        {t(p.load?.over ? "team.over" : "team.available", { days: p.load?.balance }) + "  ›"}
       </Text>
-    </View>
+    </Row>
   );
 }
