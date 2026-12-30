@@ -1,19 +1,19 @@
 import { sharedRowAction } from "../shared/ActionFooter";
-import { animateDisclosure, fadeOnChange } from "../shared/motion";
-import { Clipboard, signal, Text, View, type YNode } from "nsgo";
+import { animateDisclosure } from "../shared/motion";
+import { Clipboard, Keyboard, signal, windowSize, keyboardFrame, Text, View, type YNode } from "nsgo";
 import { Button, IconButton, Input } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { State } from "../state";
 
 // Keep the native field mounted when the first request turns an empty pool
 // into a list. SubmitBehaviorSubmit (1) keeps focus and allows Shift+Enter.
-export function QuickCapture(p: { s: State; onSaved: () => void }) {
+export function QuickCapture(p: { s: State; onSaved: (id: number) => void; onFocus: () => void }) {
   const s = p.s,
     c = s.colors;
   const expanded = signal(false),
-    saving = signal(false),
-    saved = signal(false);
-  const feedback = fadeOnChange(s, saved, true);
+    saving = signal(false);
+  const short = () =>
+    s.phone() && !!keyboardFrame().height && windowSize().height - keyboardFrame().height < 300;
   const empty = () => !s.data().inbox?.length;
   const full = () => empty() || expanded() || !!s.quickText();
   let input: YNode | undefined;
@@ -31,10 +31,9 @@ export function QuickCapture(p: { s: State; onSaved: () => void }) {
       s.revision.update((n) => n + 1);
       if (s.page() === "home" && s.tab() === 0) {
         s.notice.set("");
-        s.selected.set(0);
-        saved.set(true);
-        p.onSaved();
+        p.onSaved(r.id);
         if (!s.phone()) input?.focus();
+        else if (!s.quickText()) Keyboard.dismiss();
       }
     } catch {
       s.notice.set("storage.writeError");
@@ -54,7 +53,6 @@ export function QuickCapture(p: { s: State; onSaved: () => void }) {
       if (s.page() !== "home" || s.tab() !== 0 || s.quickText()) return;
       if (value) {
         s.quickText.set(value);
-        saved.set(false);
         input?.focus();
       }
       s.notice.set(value ? "" : "capture.empty");
@@ -80,16 +78,16 @@ export function QuickCapture(p: { s: State; onSaved: () => void }) {
               input = node;
             }}
             accessibilityLabel={t("work.quick")}
+            onFocus={() => p.onFocus()}
             multiline
             submitBehavior={s.phone() ? 0 : 1}
             readonly={saving()}
             value={s.quickText()}
             placeholder={t(full() ? "work.quickHint" : "work.quick")}
-            style={{ height: empty() ? (s.phone() ? 96 : 110) : full() ? 72 : 44 }}
+            style={{ height: short() ? 44 : empty() ? (s.phone() ? 96 : 110) : full() ? 72 : 44 }}
             onSubmit={collect}
             onChange={({ value }) => {
               s.quickText.set(value);
-              saved.set(false);
               s.notice.set("");
             }}
           />
@@ -97,7 +95,7 @@ export function QuickCapture(p: { s: State; onSaved: () => void }) {
         <If when={!s.quickText()}>
           <Button
             testID="quick-paste"
-            style={s.phone() ? { height: 44 } : {}}
+            style={s.touch() ? { height: 44 } : {}}
             text={t("capture.paste")}
             size={s.phone() ? "default" : "small"}
             variant="tinted"
@@ -106,7 +104,7 @@ export function QuickCapture(p: { s: State; onSaved: () => void }) {
           <If when={!empty()}>
             <IconButton
               testID="expand-quick"
-              size={s.phone() ? 44 : 34}
+              size={s.touch() ? 44 : 34}
               icon={expanded() ? (s.phone() ? "chevron-down" : "x") : "plus"}
               accessibilityLabel={t(expanded() ? "inbox.minimize" : "inbox.expand")}
               onPress={() => {
@@ -126,10 +124,11 @@ export function QuickCapture(p: { s: State; onSaved: () => void }) {
               {t("inbox.shortcut")}
             </Text>
           </If>
-          <If when={!!s.quickText().trim()}>
+          <If when={s.quickText().trim().includes("\n")}>
             <Button
               testID="quick-split"
-              style={s.phone() ? sharedRowAction : {}}
+              style={s.phone() ? sharedRowAction : s.touch() ? { minHeight: 44 } : {}}
+              textStyle={{ flexShrink: 1, minWidth: 0 }}
               variant="outline"
               size="small"
               disabled={saving()}
@@ -139,7 +138,8 @@ export function QuickCapture(p: { s: State; onSaved: () => void }) {
           </If>
           <Button
             testID="capture"
-            style={s.phone() ? sharedRowAction : {}}
+            style={s.phone() ? sharedRowAction : s.touch() ? { minHeight: 44 } : {}}
+            textStyle={{ flexShrink: 1, minWidth: 0 }}
             variant="secondary"
             size="small"
             disabled={saving()}
@@ -148,7 +148,8 @@ export function QuickCapture(p: { s: State; onSaved: () => void }) {
           />
           <Button
             testID="quick-save"
-            style={s.phone() ? sharedRowAction : {}}
+            style={s.phone() ? sharedRowAction : s.touch() ? { minHeight: 44 } : {}}
+            textStyle={{ flexShrink: 1, minWidth: 0 }}
             variant="primary"
             text={t("inbox.collect")}
             busy={saving()}
@@ -156,9 +157,6 @@ export function QuickCapture(p: { s: State; onSaved: () => void }) {
             onPress={collect}
           />
         </View>
-      </If>
-      <If when={saved()}>
-        <Text style={{ opacity: feedback, fontSize: 13, color: c().accent }}>{t("inbox.collected")}</Text>
       </If>
     </View>
   );

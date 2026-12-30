@@ -144,7 +144,7 @@ export function Desktop({ s }: { s: State }) {
             testID="rail-projects"
             class="flex-row items-center px-3 gap-3 rounded-lg active:opacity-75"
             style={{ minHeight: 40 }}
-            onPress={() => s.page.set("project")}
+            onPress={() => s.guarded(()=>s.page.set("project"))}
           >
             <Icon name="inbox" size={16} color={s.colors().muted} />
             <Text style={{ fontSize: 13, color: s.colors().muted }}>{t("directory.projects")}</Text>
@@ -153,7 +153,7 @@ export function Desktop({ s }: { s: State }) {
             testID="rail-people"
             class="flex-row items-center px-3 gap-3 rounded-lg active:opacity-75"
             style={{ minHeight: 40 }}
-            onPress={() => s.page.set("person")}
+            onPress={() => s.guarded(()=>s.page.set("person"))}
           >
             <Icon name="users" size={16} color={s.colors().muted} />
             <Text style={{ fontSize: 13, color: s.colors().muted }}>{t("directory.people")}</Text>

@@ -619,3 +619,13 @@ actions:
 preferences:
   close: "关闭"
   discardName: "放弃未保存的名称？"
+
+desk:
+  collected: "已收集需求 #%{id}"
+  show: "查看"
+  selected: "已选 %{count} 项，当前可见 %{visible} 项"
+  clear: "清空选择"
+
+compose:
+  saved: "已保存需求 #%{id}"
+  savedDraft: "草稿已暂存到本机"

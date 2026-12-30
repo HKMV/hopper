@@ -1,5 +1,5 @@
 import { ActionFooter } from "../shared/ActionFooter";
-import { cleanup, computed, Scroll, signal, Text, View } from "nsgo";
+import { cleanup, computed, effect, keymap, Scroll, signal, Text, View } from "nsgo";
 import { Button, DatePicker, Input } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { State } from "../state";
@@ -18,7 +18,10 @@ export function Assignment(p: {
   const s = p.s,
     c = s.colors;
   s.assigning.set(true);
-  cleanup(() => s.assigning.set(false));
+  cleanup(() => {
+    s.assigning.set(false);
+    s.leaveAssignment.request = undefined;
+  });
   const tasks = p.tasks.slice();
   const base = tasks.length === 1 ? tasks[0] : undefined;
   const changed = signal<Partial<Record<Field, string>>>({});
@@ -31,11 +34,28 @@ export function Assignment(p: {
       const field = name as Field;
       return !base || value(field) !== (base[field] || "");
     });
-  function close() {
-    if (busy()) return;
-    if (s.phone() && dirty()) confirming.set(true);
-    else p.cancel();
+  let afterDiscard: (() => void) | undefined;
+  function discard() {
+    const next = afterDiscard;
+    afterDiscard = undefined;
+    s.leaveAssignment.request = undefined;
+    p.cancel();
+    next?.();
   }
+  function keep() {
+    afterDiscard = undefined;
+    confirming.set(false);
+  }
+  function close(next?: () => void) {
+    if (busy() || confirming()) return;
+    afterDiscard = next;
+    if (dirty()) confirming.set(true);
+    else discard();
+  }
+  s.leaveAssignment.request = close;
+  effect(() => {
+    if (!s.phone() && !confirming()) return keymap.bind("escape", () => close());
+  });
   function set(field: Field, text: string) {
     if (busy()) return;
     const next = { ...changed(), [field]: text };
@@ -192,7 +212,9 @@ export function Assignment(p: {
         <ActionFooter
           s={s}
           inline={!s.phone()}
-          secondary={s.phone() ? undefined : { id: "direct-cancel", text: t("common.cancel"), press: close }}
+          secondary={
+            s.phone() ? undefined : { id: "direct-cancel", text: t("common.cancel"), press: () => close() }
+          }
           primary={{
             id: "direct-apply",
             text: t(s.phone() ? "actions.confirmAssignment" : "inbox.apply"),
@@ -208,15 +230,20 @@ export function Assignment(p: {
     <If
       when={s.phone()}
       else={
-        <Scroll class="flex-1" keyboardShouldPersistTaps="handled">
-          <View
-            class="gap-3 rounded-xl p-4"
-            style={{ backgroundColor: c().surface, borderWidth: 1, borderColor: c().line }}
-          >
-            {form()}
-            {actions()}
-          </View>
-        </Scroll>
+        <View class="flex-1 min-w-0">
+          <Scroll class="flex-1" keyboardShouldPersistTaps="handled">
+            <View
+              class="gap-3 rounded-xl p-4"
+              style={{ backgroundColor: c().surface, borderWidth: 1, borderColor: c().line }}
+            >
+              {form()}
+            </View>
+          </Scroll>
+          <View class="py-3 px-2">{actions()}</View>
+          <If when={confirming()}>
+            <DiscardChanges s={s} keep={keep} discard={discard} />
+          </If>
+        </View>
       }
     >
       <ActionPanel
@@ -224,14 +251,14 @@ export function Assignment(p: {
         id="assignment-panel"
         title={t(base ? "inbox.quick" : "inbox.batch")}
         height={base ? 620 : 510}
-        close={close}
+        close={() => close()}
         footer={actions()}
       >
         <Scroll class="flex-1" keyboardShouldPersistTaps="handled">
           <View class="p-4">{form()}</View>
         </Scroll>
         <If when={confirming()}>
-          <DiscardChanges s={s} keep={() => confirming.set(false)} discard={p.cancel} />
+          <DiscardChanges s={s} keep={keep} discard={discard} />
         </If>
       </ActionPanel>
     </If>

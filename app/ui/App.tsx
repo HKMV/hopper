@@ -2,7 +2,7 @@ import { Directory } from "./features/Directory";
 import { effect, signal, mount, platform, safeAreaInsets, Text, View } from "nsgo";
 import { PageDialog } from "./shared/PageDialog";
 import { TitleBar } from "nsgo/base";
-import { Icon, setAdapt } from "nsgo/ui";
+import { Icon, setAdapt, Toasts } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import { Workspace } from "hopper/native";
 import { createState } from "./state";
@@ -77,6 +77,15 @@ function Content(props: { go: Workspace }) {
         <If when={compactShell()} else={<Desktop s={s} />}>
           <Compact s={s} showLogo={!desktop} />
         </If>
+      </If>
+      <If when={s.page() === "home" || s.page() === "edit"}>
+        <Toasts
+          testID="work-feedback"
+          ref={s.toasts.set}
+          placement={s.phone() ? "bottom" : "top"}
+          inset={s.phone() ? 128 : 40}
+          closeAccessibilityLabel={t("common.close")}
+        />
       </If>
       <If when={popup()}>
         <If

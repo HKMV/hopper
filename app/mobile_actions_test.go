@@ -151,7 +151,7 @@ func TestTabletPoolActions(t *testing.T) {
 		t.Fatal("tablet kept desktop footer in portrait")
 	}
 	press("direct-apply")
-	wait("assigned-count")
+	a.WaitFor("text:已更新 1 项", 3*time.Second)
 	selectSection(a, 1)
 	press("lane-1")
 	wait("item-1")

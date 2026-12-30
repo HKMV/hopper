@@ -173,6 +173,7 @@ export function Editor({ s }: { s: State }) {
       if (keep && s.composing()) s.quickText.set("");
       s.revision.update((n) => n + 1);
       s.navigate(s.tab());
+      if (keep) s.feedback(t("compose.savedDraft"));
     } catch {
       if (mounted) s.notice.set("uxedit.localError");
     } finally {
@@ -365,7 +366,6 @@ export function Editor({ s }: { s: State }) {
       }
       if (!mounted) return "";
       if (s.composing()) s.quickText.set("");
-      s.search.set("");
       s.revision.update((n) => n + 1);
       if (again) {
         localID = -1;
@@ -389,6 +389,8 @@ export function Editor({ s }: { s: State }) {
       if (!draft().id && !r.anchor) s.anchor.set("");
       if (!draft().id) s.span.set(0);
       s.navigate(r.tab);
+      if (!draft().id && r.id) s.collected(r.id);
+      else if (!cleanupFailed) s.feedback(t("compose.saved", { id: r.id }));
       if (cleanupFailed) s.notice.set("uxedit.leftover");
       return "";
     } catch {

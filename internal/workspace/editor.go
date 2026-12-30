@@ -22,9 +22,9 @@ type draft struct {
 }
 
 type result struct {
-	Error     string
-	Tab, Lane int
-	Anchor    string
+	Error         string
+	ID, Tab, Lane int
+	Anchor        string
 }
 
 func date(t time.Time) string {
@@ -149,7 +149,11 @@ func (w *Workspace) Save(_ context.Context, d draft, tab int) result {
 	if tab == 3 {
 		anchor = t.Done
 	}
-	return result{Tab: tab, Lane: int(t.Status()), Anchor: date(anchor)}
+	id := d.ID
+	if id == 0 {
+		id = updated[0].ID
+	}
+	return result{ID: id, Tab: tab, Lane: int(t.Status()), Anchor: date(anchor)}
 }
 
 // Suggestions keeps module names scoped to the chosen project.

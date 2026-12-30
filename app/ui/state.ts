@@ -12,7 +12,8 @@ import {
   keymap,
   platform,
 } from "nsgo";
-import { setLocale } from "nsgo/i18n";
+import type { ToastsRef } from "nsgo/ui";
+import { setLocale, t } from "nsgo/i18n";
 import type { Workspace, preferences } from "hopper/native";
 
 export function createState(go: Workspace) {
@@ -89,6 +90,51 @@ export function createState(go: Workspace) {
   const reduced = computed(() => reduceMotion() || motion() === "reduced");
   const instantEditor = signal(false);
   const phone = computed(() => platform.idiom === "phone" || windowSize().width < 820);
+  const touch = computed(() => phone() || platform.idiom === "pad");
+  const toasts = signal<ToastsRef | null>(null);
+  // A message belongs to the screen that produced it, including its action.
+  effect(() => {
+    if (page() !== "home" || panelOpen() || assigning()) untracked(() => toasts()?.dismissAll());
+  });
+  function feedback(title: string, action?: string, onAction?: () => void) {
+    const host = toasts();
+    if (!host) return;
+    host.dismissAll();
+    void host.show({
+      title,
+      type: "success",
+      action,
+      noClose: true,
+      duration: action ? 5000 : 2400,
+      onAction: onAction
+        ? () => {
+            host.dismissAll();
+            onAction();
+          }
+        : undefined,
+    });
+  }
+  function collected(id: number) {
+    feedback(t("desk.collected", { id }), t("desk.show"), () => {
+      if (page() === "home" && !panelOpen() && !assigning() && go.edit(id).text) edit(id);
+    });
+  }
+  const pool = {
+    scope: signal("pending"),
+    project: signal(""),
+    source: signal(""),
+    status: signal(""),
+    order: signal("defaultOrder"),
+    chosen: signal<number[]>([]),
+    folded: signal<number[]>([]),
+    multi: signal(false),
+    scroll: 0,
+  };
+  const leaveAssignment: { request?: (next: () => void) => void } = {};
+  function guarded(next: () => void) {
+    if (leaveAssignment.request) leaveAssignment.request(next);
+    else next();
+  }
   const dense = computed(() => density() === "compact");
   const revision = signal(0);
   const data = computed(() => {
@@ -145,8 +191,10 @@ export function createState(go: Workspace) {
   }
   function openSettings(keyboard = false) {
     if (page() !== "home" || panelOpen() || data().failed) return;
-    instantSettings.set(keyboard);
-    page.set("settings");
+    guarded(() => {
+      instantSettings.set(keyboard);
+      page.set("settings");
+    });
   }
   function backSettings() {
     if (aiSetup()) {
@@ -156,6 +204,14 @@ export function createState(go: Workspace) {
     else navigate(tab());
   }
   function navigate(index: number) {
+    if (assigning() && page() === "home") {
+      if (index !== tab()) guarded(() => changeTab(index));
+      return;
+    }
+    changeTab(index);
+  }
+  function changeTab(index: number) {
+    if (index !== tab()) toasts()?.dismissAll();
     notice.set("");
     planning.set(false);
     tab.set(index);
@@ -172,6 +228,10 @@ export function createState(go: Workspace) {
     return go.shortcut();
   });
   function edit(id: number, incoming: ReturnType<typeof capture> = null, keyboard = false) {
+    if (leaveAssignment.request) {
+      guarded(() => edit(id, incoming, keyboard));
+      return;
+    }
     instantEditor.set(keyboard || !!incoming);
     resumeID.set(-1);
     go.editing(true);
@@ -211,6 +271,13 @@ export function createState(go: Workspace) {
   });
   return {
     go,
+    pool,
+    collected,
+    feedback,
+    toasts,
+    guarded,
+    leaveAssignment,
+    touch,
     prefs,
     logo,
     configure,

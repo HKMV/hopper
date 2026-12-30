@@ -473,7 +473,7 @@ inbox:
   choose: "Choose a change first."
   unavailable: "Parent and completed tasks cannot be assigned. Review the selection."
   unchanged: "Only fields you change will be updated."
-  updated: "Updated %{count} tasks"
+  updated: "Tasks updated · %{count}"
   expandChildren: "Show subtasks"
   collapseChildren: "Hide subtasks"
   full: "Full editor"
@@ -619,3 +619,13 @@ actions:
 preferences:
   close: "Close"
   discardName: "Discard this unsaved name?"
+
+desk:
+  collected: "Saved request #%{id}"
+  show: "View"
+  selected: "%{count} selected · %{visible} visible"
+  clear: "Clear selection"
+
+compose:
+  saved: "Saved request #%{id}"
+  savedDraft: "Draft saved on this device"

@@ -127,5 +127,5 @@ func TestCompactActionLayout(t *testing.T) {
 	pair("action-keep", "action-discard-confirm", true)
 	press("action-keep")
 	press("direct-apply")
-	wait("assigned-count")
+	a.WaitFor("text:Tasks updated · 1", 3*time.Second)
 }
