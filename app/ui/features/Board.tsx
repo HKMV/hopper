@@ -1,4 +1,6 @@
 import {
+  cleanup,
+  Storage,
   computed,
   effect,
   signal,
@@ -7,8 +9,8 @@ import {
   type GestureResponderEvent,
   type ResponderGestureState,
 } from "nsgo";
-import { Button as CardButton } from "nsgo/base";
-import { Button, Meter, Tabs } from "nsgo/ui";
+import { Button as CardButton, ResizablePanel } from "nsgo/base";
+import { Button, Meter, Tabs, ResizablePanelGroup } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { card } from "hopper/native";
 import { stages, type State } from "../state";
@@ -16,15 +18,45 @@ import { Heading, Note } from "../shared/Typography";
 import { touchTab, viewPreference } from "../shared/viewPreference";
 import { ScheduleCalendar, WeekAgenda } from "../shared/ScheduleCalendar";
 import { BoardActions, boardDraft } from "./BoardActions";
+import { BoardDetail } from "./BoardDetail";
 
 const gutter = 12;
 
 export function Board({ s }: { s: State }) {
   const c = s.colors;
   const mode = viewPreference(s, "board", ["board", "calendar", "stats"]);
-  const split = viewPreference(s, "boardSplit", ["off", "on"]);
+  const split = viewPreference(s, "boardSplit", ["off", "on", "detail"]);
   const canSplit = () => !s.phone() && s.availableWidth() >= 1200;
   const sideBySide = () => canSplit() && split.current() === "on";
+  const canInspect = () => !s.phone() && s.availableWidth() >= 860;
+  const inspecting = () => canInspect() && split.current() === "detail";
+  const detailsWidth = signal(0);
+  // Persist a settled divider width, not every intermediate drag position.
+  const widthKey = "hopper.views.boardDetailWidth";
+  let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+  Storage.getItem(widthKey)
+    .then((raw) => {
+      const size = Number(raw);
+      if (!detailsWidth() && Number.isFinite(size) && size >= 296) detailsWidth.set(size);
+    })
+    .catch(() => {});
+  function saveWidth() {
+    resizeTimer = undefined;
+    void Storage.setItem(widthKey, String(detailsWidth())).catch(() => s.notice.set("settings.error"));
+  }
+  function resize(size: number) {
+    if (!inspecting()) return;
+    detailsWidth.set(size);
+    if (resizeTimer !== undefined) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(saveWidth, 350);
+  }
+  cleanup(() => {
+    if (resizeTimer !== undefined) {
+      clearTimeout(resizeTimer);
+      saveWidth();
+    }
+  });
+  const { focused } = s.board;
   const over = computed(() => {
     // Use the same capacity model as the people page. Avoid one preview
     // request per card on large boards.
@@ -35,7 +67,7 @@ export function Board({ s }: { s: State }) {
   });
   // Measure the board itself: the native sidebar can be resized independently.
   const width = signal(0);
-  const narrow = () => s.phone() || (width() || s.availableWidth() - 52) < 684;
+  const narrow = () => (width() || s.availableWidth() - 52) < (s.touch() ? 760 : 684);
   const groups = computed(() =>
     stages.map((_, i) => {
       const items = s.data().lanes?.[i] || [];
@@ -49,6 +81,9 @@ export function Board({ s }: { s: State }) {
       };
     }),
   );
+  const visible = computed(() => groups().flatMap((g) => [...g.scheduled, ...g.backlog]));
+  const current = computed(() => visible().find((row) => row.id === focused()) || visible()[0]);
+  const chosen = (id: number) => inspecting() && current()?.id === id;
   const count = () => groups().reduce((n, g) => n + g.scheduled.length, 0);
   const plannedDays = computed(() =>
     Number(
@@ -229,9 +264,9 @@ export function Board({ s }: { s: State }) {
               transform: moving(item().id)
                 ? [{ translateX: drag()?.dx || 0 }, { translateY: drag()?.dy || 0 }]
                 : [],
-              backgroundColor: c().surface,
+              backgroundColor: chosen(item().id) ? c().tint : c().surface,
               borderWidth: s.phone() ? 0 : 1,
-              borderColor: moving(item().id) ? c().accent : c().line,
+              borderColor: chosen(item().id) || moving(item().id) ? c().accent : c().line,
             }}
           >
             <CardButton
@@ -248,7 +283,8 @@ export function Board({ s }: { s: State }) {
                 if (!drag()) open(item());
               }}
               onPress={() => {
-                if (!action()) s.edit(item().id);
+                if (inspecting()) focused.set(item().id);
+                else if (!action()) s.edit(item().id);
               }}
             >
               <View class="flex-row items-center gap-2" style={{ paddingRight: 40 }}>
@@ -350,7 +386,7 @@ export function Board({ s }: { s: State }) {
       <View class="flex-1 min-w-0" style={{ gap: s.phone() ? 8 : 12 }}>
         <View
           class="flex-row flex-wrap items-center justify-between gap-2"
-          testID={s.phone() ? "board-stage-" + s.lane() : undefined}
+          testID={s.phone() && narrow() ? "board-stage-" + s.lane() : undefined}
         >
           <If when={!s.phone()}>
             <Heading s={s} title={t("board.title")} />
@@ -426,7 +462,7 @@ export function Board({ s }: { s: State }) {
                     zIndex: drag()?.lane === i() ? 1 : 0,
                   }}
                 >
-                  <If when={!s.phone()}>
+                  <If when={!s.phone() || !narrow()}>
                     <View
                       class="flex-row flex-wrap items-center gap-2 px-1"
                       testID={"board-stage-" + i()}
@@ -492,9 +528,17 @@ export function Board({ s }: { s: State }) {
       </View>
     );
   }
+  // Keep the active calendar tree for the selected period so switching views
+  // preserves the expanded day without retaining previous periods.
+  const calendarVisible = () => mode.current() === "calendar" || (mode.current() === "board" && sideBySide());
+  const visited = signal("");
+  const scope = () => `${s.span()}/${s.anchor()}`;
+  effect(() => {
+    if (calendarVisible()) visited.set(scope());
+  });
   return (
     <View class="gap-3">
-      <View class="flex-row items-center gap-2">
+      <View class="flex-row flex-wrap items-center gap-2">
         <View class="flex-1 min-w-0" style={{ maxWidth: 480 }}>
           <Tabs
             variant="underline"
@@ -510,6 +554,16 @@ export function Board({ s }: { s: State }) {
             onChange={({ value }) => mode.select(value)}
           />
         </View>
+        <If when={mode.current() === "board" && canInspect()}>
+          <Button
+            testID="board-detail-toggle"
+            variant={inspecting() ? "tinted" : "secondary"}
+            size="small"
+            style={{ minHeight: s.touch() ? 44 : 32 }}
+            text={t(inspecting() ? "boardNext.single" : "boardNext.detail")}
+            onPress={() => split.select(inspecting() ? "off" : "detail")}
+          />
+        </If>
         <If when={mode.current() === "board" && canSplit()}>
           <Button
             testID="board-side-calendar"
@@ -520,15 +574,55 @@ export function Board({ s }: { s: State }) {
           />
         </If>
       </View>
-      <If when={mode.current() === "board"}>
-        <View class="flex-row gap-4">
-          {lanes()}
-          <If when={sideBySide()}>
-            <View style={{ width: "33%" }}>{calendar()}</View>
-          </If>
-        </View>
-      </If>
-      <If when={mode.current() === "calendar"}>{calendar()}</If>
+      <View
+        class="gap-4 min-w-0"
+        style={{
+          flexDirection: mode.current() === "board" ? "row" : "column",
+          display: mode.current() === "stats" ? "none" : "flex",
+        }}
+      >
+        <If when={mode.current() === "board"}>
+          <ResizablePanelGroup
+            testID="board-layout"
+            handleAccessibilityLabel={t("boardNext.resize")}
+            style={{ flexGrow: 1, flexBasis: 0, minWidth: 0 }}
+          >
+            <ResizablePanel minSize={inspecting() ? 400 : 0}>{lanes()}</ResizablePanel>
+            <ResizablePanel
+              visible={inspecting()}
+              minSize={inspecting() ? 296 : 0}
+              size={
+                inspecting()
+                  ? Math.min(
+                      s.availableWidth() - 475,
+                      detailsWidth() || Math.min(400, Math.round(s.availableWidth() * 0.32)),
+                    )
+                  : null
+              }
+              maxSize={inspecting() ? s.availableWidth() - 475 : null}
+              onResize={({ size }) => resize(size)}
+            >
+              <If when={inspecting() && !!current()}>
+                <View class="pl-2">
+                  <BoardDetail s={s} row={current()!} open={open} />
+                </View>
+              </If>
+            </ResizablePanel>
+          </ResizablePanelGroup>
+        </If>
+        <If when={visited() === scope()}>
+          <View
+            class="min-w-0"
+            accessibilityElementsHidden={!calendarVisible()}
+            style={{
+              display: calendarVisible() ? "flex" : "none",
+              width: mode.current() === "board" ? "33%" : undefined,
+            }}
+          >
+            {calendar()}
+          </View>
+        </If>
+      </View>
       <If when={mode.current() === "stats"}>{statsPanel()}</If>
       <If when={!!action() && s.page() === "home"}>
         <BoardActions s={s} draft={action()!} close={() => action.set(null)} />

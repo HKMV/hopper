@@ -7,6 +7,7 @@ import { ScheduleCalendar } from "./ScheduleCalendar";
 
 export function Timeline({ s }: { s: State }) {
   const c = s.colors;
+  const inline = () => s.availableWidth() >= 640;
   return (
     <View
       class="gap-3"
@@ -30,7 +31,7 @@ export function Timeline({ s }: { s: State }) {
           borderColor: c().line,
           padding: s.phone() ? 4 : 8,
           backgroundColor: c().surface,
-          flexDirection: s.phone() || s.availableWidth() < 640 ? "column" : "row",
+          flexDirection: inline() ? "row" : "column",
         }}
       >
         <View class="flex-row items-center gap-1">
@@ -57,7 +58,7 @@ export function Timeline({ s }: { s: State }) {
             onPress={() => s.period(s.span(), s.data().next || "")}
           />
         </View>
-        <If when={!s.phone() && s.availableWidth() >= 640}>
+        <If when={inline()}>
           <View class="flex-1" />
         </If>
         <View class="flex-row items-center gap-1 p-1 rounded-lg" style={{ backgroundColor: c().canvas }}>

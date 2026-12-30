@@ -64,6 +64,17 @@ func checkReportPreview(t *testing.T, width int) {
 	selectSection(a, 3)
 	wait("report-1")
 	a.Settle()
+	if width >= 1180 {
+		wait("report-inline")
+		a.Screenshot("report-workspace")
+		paper := a.Find("id:report-inline").WindowFrame()
+		actions := a.Find("id:report-actions").WindowFrame()
+		if paper.Size.Width < 360 || paper.Origin.X+paper.Size.Width > actions.Origin.X || actions.Origin.X+actions.Size.Width > core.Points(width) {
+			t.Fatalf("report workspace panes overlap or overflow: %+v %+v", paper, actions)
+		}
+	} else if a.Exists("id:report-inline") {
+		t.Fatal("compact report should not mount a second paper")
+	}
 	const original = "Owner：\n\n1. Batch filter/1.5\n\n"
 	for span, title := range titles {
 		scroll(fmt.Sprintf("span-%d", span))

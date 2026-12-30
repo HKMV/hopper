@@ -774,6 +774,9 @@ reportNext:
 
 finder:
   create: "新建并排期"
+  edit: "编辑原文"
+  save: "保存原文"
+  conflict: "需求已更新，请先取消并核对最新内容。"
 
 capacityNext:
   hide: "收起明细"
@@ -788,6 +791,11 @@ capacityNext:
   allWeeks: "查看所有周负荷"
   options: "可用空档 · 点选替换负责人和日期"
   anyway: "仍然分派"
+
+boardNext:
+  detail: "详情栏"
+  single: "收起详情"
+  resize: "调整看板宽度"
 
 reportSafe:
   changed: "来源已变更，打开草稿可对比并更新。"
@@ -804,3 +812,9 @@ reportSafe:
   approve: "已核对最终稿"
   approveHint: "将保留当前文字，后续 Excel 使用最新任务和工时。请确认文字与当前数据一致。"
   approveAction: "关联当前任务"
+
+peopleNext:
+  usage: "已排 %{used} / %{capacity} 天"
+  resize: "调整人员列表宽度"
+  resizeMatrix: "调整排期矩阵宽度"
+  capacityHint: "查看容量计算规则"

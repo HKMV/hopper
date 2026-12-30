@@ -165,3 +165,36 @@ func (w *Workspace) Suggestions(project string) []string {
 	}
 	return data.Modules[project]
 }
+
+// UpdateOriginal applies only a text change. Preserve scheduling and completion
+// data as well as the design's original basis for a subsequent review.
+func (w *Workspace) UpdateOriginal(_ context.Context, id int, previous, text string) string {
+	w.writer.Lock()
+	defer w.writer.Unlock()
+	if w.database == nil || w.failed() {
+		return "storage.error"
+	}
+	records := w.current()
+	for _, task := range records.Tasks {
+		if task.ID != id {
+			continue
+		}
+		if task.Text != previous {
+			return "finder.conflict"
+		}
+		task.Text = strings.TrimSpace(text)
+		if task.Text == "" {
+			return "editor.emptyText"
+		}
+		tasks, err := planner.SaveTask(records.Tasks, task)
+		if err != nil {
+			return "finder.conflict"
+		}
+		records.Tasks = tasks
+		if w.saveRecords(records) != nil {
+			return "storage.writeError"
+		}
+		return ""
+	}
+	return "editor.missing"
+}

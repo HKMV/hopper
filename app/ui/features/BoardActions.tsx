@@ -27,6 +27,7 @@ export function BoardActions(p: { s: State; draft: ReturnType<typeof boardDraft>
   const s = p.s,
     c = s.colors;
   const { item, target, before, owner, plan, busy, error, confirming } = p.draft;
+  const touchSize = () => (s.touch() ? { minHeight: 44, minWidth: 44 } : {});
   const names = computed(() => {
     const people = s.data().people || [];
     const term = owner().trim().toLowerCase();
@@ -148,6 +149,7 @@ export function BoardActions(p: { s: State; draft: ReturnType<typeof boardDraft>
                     <Button
                       testID="board-clear-owner"
                       variant="secondary"
+                      style={touchSize()}
                       size={s.phone() ? "default" : "small"}
                       disabled={busy()}
                       text={t("uxboard.clear")}
@@ -165,6 +167,7 @@ export function BoardActions(p: { s: State; draft: ReturnType<typeof boardDraft>
                         <Button
                           testID={"board-pick-" + name()}
                           text={name()}
+                          style={touchSize()}
                           size={s.phone() ? "default" : "small"}
                           variant={name() === owner() ? "tinted" : "outline"}
                           disabled={busy()}
@@ -181,7 +184,7 @@ export function BoardActions(p: { s: State; draft: ReturnType<typeof boardDraft>
                   {t("editor.planDate")}
                 </Text>
                 <DatePicker
-                  style={{ width: "100%" }}
+                  style={{ width: "100%", ...touchSize() }}
                   testID="board-date"
                   value={plan() || null}
                   disabled={busy()}
@@ -196,6 +199,7 @@ export function BoardActions(p: { s: State; draft: ReturnType<typeof boardDraft>
                   <Button
                     testID="board-this"
                     text={t("period.currentWeek")}
+                    style={touchSize()}
                     size={s.phone() ? "default" : "small"}
                     disabled={busy()}
                     variant={plan() === s.go.monday(0) ? "tinted" : "outline"}
@@ -204,6 +208,7 @@ export function BoardActions(p: { s: State; draft: ReturnType<typeof boardDraft>
                   <Button
                     testID="board-next"
                     text={t("period.nextWeek")}
+                    style={touchSize()}
                     size={s.phone() ? "default" : "small"}
                     disabled={busy()}
                     variant={plan() === s.go.monday(1) ? "tinted" : "outline"}
@@ -212,6 +217,7 @@ export function BoardActions(p: { s: State; draft: ReturnType<typeof boardDraft>
                   <Button
                     testID="board-clear-date"
                     text={t("task.unscheduled")}
+                    style={touchSize()}
                     size={s.phone() ? "default" : "small"}
                     disabled={busy()}
                     variant={!plan() ? "tinted" : "outline"}

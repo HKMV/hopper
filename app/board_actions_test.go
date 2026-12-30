@@ -22,7 +22,17 @@ func boardActions(t *testing.T, width int) {
 	}
 	a := nsgotest.Start(t, App, nsgotest.Size(core.Points(width), 780), nsgotest.Environment(env))
 	wait := func(id string) { t.Helper(); a.WaitFor("id:"+id, 3*time.Second) }
-	click := func(id string) { t.Helper(); wait(id); a.Press("id:" + id) }
+	click := func(id string) {
+		t.Helper()
+		wait(id)
+		a.Press("id:" + id)
+		// Sheet children are mounted before the native entrance transition ends.
+		if phone && id == "board-more-1" {
+			wait("board-actions-body")
+			a.Advance(500 * time.Millisecond)
+			a.Settle()
+		}
+	}
 	press := func(id string) { t.Helper(); wait(id); a.ScrollIntoView("id:" + id); a.Press("id:" + id) }
 	closed := func() {
 		t.Helper()
@@ -57,6 +67,11 @@ func boardActions(t *testing.T, width int) {
 	wait("board-owner")
 	a.Screenshot(fmt.Sprintf("board-quick-%d", width))
 	if phone {
+		for _, id := range []string{"board-clear-owner", "board-this", "board-next", "board-clear-date", "board-toggle"} {
+			if r := a.Find("id:" + id).WindowFrame(); r.Size.Height < 44 || r.Size.Width < 44 {
+				t.Fatalf("%s undersized: %v", id, r)
+			}
+		}
 		if a.Exists("id:board-actions-close") {
 			t.Fatal("redundant mobile board close")
 		}
@@ -67,6 +82,7 @@ func boardActions(t *testing.T, width int) {
 		wait("board-owner")
 	}
 	press("board-clear-date")
+	a.WaitFor("id:board-date >> text:暂不排期", 2*time.Second)
 	click("board-save")
 	closed()
 	wait("board-backlog-1")

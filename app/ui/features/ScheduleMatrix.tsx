@@ -1,12 +1,13 @@
 import { animateDisclosure } from "../shared/motion";
 import { cleanup, computed, effect, signal, Text, View, untracked } from "nsgo";
-import { Button as Cell } from "nsgo/base";
-import { IconButton } from "nsgo/ui";
+import { Button as Cell, ResizablePanel } from "nsgo/base";
+import { IconButton, ResizablePanelGroup } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { scheduleLoad } from "hopper/native";
 import type { State } from "../state";
 import { Note } from "../shared/Typography";
 import { ScheduleDetails } from "../shared/ScheduleDetails";
+import { peopleColumn } from "./peopleColumn";
 
 export function ScheduleMatrix({ s }: { s: State }) {
   const c = s.colors,
@@ -17,7 +18,10 @@ export function ScheduleMatrix({ s }: { s: State }) {
     s.revision();
     return s.go.scheduleMatrix(s.span(), s.anchor());
   });
-  const available = () => width() || s.availableWidth() - 52;
+  const matrixWidth = peopleColumn(s, "matrixWidth");
+  const room = () => Math.min(s.availableWidth(), 1500) - (s.phone() ? 24 : 52);
+  const split = () => !!selected() && room() >= 930;
+  const available = () => width() || room();
   const nameWidth = () => (available() < 500 ? 68 : 118);
   const size = () => Math.max(2, Math.floor((available() - nameWidth() - 20) / 64));
   const count = () => matrix().columns?.length || 0;
@@ -103,155 +107,204 @@ export function ScheduleMatrix({ s }: { s: State }) {
     animateDisclosure(s);
     selected.set(selected() === key ? "" : key);
   }
+  function details() {
+    return (
+      <ScheduleDetails
+        s={s}
+        title={(active()?.owner || "") + " · " + range()}
+        owner={active()?.owner || ""}
+        start={active()?.col.start || ""}
+        summary={active() ? detail(active()!.load, active()!.col.capacity) : ""}
+        ids={active()?.load.taskIDs || []}
+        prefix="matrix"
+        dismiss={() => toggle("")}
+      />
+    );
+  }
   return (
-    <View
-      testID="matrix-grid"
-      panActivation={{ activeOffsetX: 16, failOffsetY: 12 }}
-      onPanEnd={({ cancelled, translation }) => {
-        if (
-          cancelled ||
-          Math.abs(translation.x) < 42 ||
-          Math.abs(translation.x) < 2 * Math.abs(translation.y)
-        )
-          return;
-        if (translation.x < 0 && end() < count()) turn(1);
-        else if (translation.x > 0 && page()) turn(-1);
-      }}
-      class="rounded-xl gap-2"
-      style={{ backgroundColor: c().surface, padding: 8, borderWidth: 1, borderColor: c().line }}
-      onLayout={({ bounds }) => width.set(bounds.size.width)}
+    <ResizablePanelGroup
+      testID="matrix-layout"
+      style={{ width: "100%", height: matrixWidth.height(split()) }}
+      handleAccessibilityLabel={t("peopleNext.resizeMatrix")}
     >
-      <View class="flex-row items-center gap-1">
-        <Text class="flex-1" style={{ color: c().text, fontSize: 15, fontWeight: 600 }}>
-          {t("scheduleViews.matrix")}
-        </Text>
-        <If when={count() > size()}>
-          <IconButton
-            testID="matrix-prev"
-            size={44}
-            iconSize={16}
-            icon="chevron-left"
-            disabled={!page()}
-            accessibilityLabel={t("period.previous")}
-            onPress={() => turn(-1)}
-          />
-          <Text style={{ fontSize: 12, color: c().muted }}>
-            {offset() + 1 + "–" + end() + " / " + count()}
-          </Text>
-          <IconButton
-            testID="matrix-next"
-            size={44}
-            iconSize={16}
-            icon="chevron-right"
-            disabled={end() >= count()}
-            accessibilityLabel={t("period.next")}
-            onPress={() => turn(1)}
-          />
-        </If>
-      </View>
-      <View class="flex-row items-center gap-1">
-        <Text style={{ width: nameWidth(), fontSize: 12, color: c().muted }}>{t("editor.owner")}</Text>
-        <Each of={cols()} key={(col) => col.index}>
-          {(col) => (
-            <View class="flex-1 items-center">
-              <Text style={{ fontSize: 12, color: c().muted, fontWeight: 600 }}>
-                {s.span() === 0
-                  ? t("scheduleViews.weekdays").split(" ")[col().index] + " " + col().label
-                  : s.span() === 2
-                    ? t("period.monthName", { month: col().label })
-                    : col().label}
+      <ResizablePanel
+        minSize={split() ? 588 : 0}
+        size={
+          split()
+            ? Math.min(room() - 330, Math.max(588, matrixWidth.width() || Math.round(room() * 0.64)))
+            : null
+        }
+        maxSize={split() ? room() - 330 : null}
+        onResize={({ size }) => {
+          if (split()) matrixWidth.resize(size);
+        }}
+      >
+        <View
+          testID="matrix-grid"
+          panActivation={{ activeOffsetX: 16, failOffsetY: 12 }}
+          onPanEnd={({ cancelled, translation }) => {
+            if (
+              cancelled ||
+              Math.abs(translation.x) < 42 ||
+              Math.abs(translation.x) < 2 * Math.abs(translation.y)
+            )
+              return;
+            if (translation.x < 0 && end() < count()) turn(1);
+            else if (translation.x > 0 && page()) turn(-1);
+          }}
+          class="rounded-xl gap-2"
+          style={{
+            flexShrink: 0,
+            backgroundColor: c().surface,
+            padding: 8,
+            borderWidth: 1,
+            borderColor: c().line,
+          }}
+          onLayout={({ bounds }) => {
+            width.set(bounds.size.width);
+            matrixWidth.primary.set(bounds.size.height);
+          }}
+        >
+          <View class="flex-row items-center gap-1">
+            <Text class="flex-1" style={{ color: c().text, fontSize: 15, fontWeight: 600 }}>
+              {t("scheduleViews.matrix")}
+            </Text>
+            <If when={count() > size()}>
+              <IconButton
+                testID="matrix-prev"
+                size={44}
+                iconSize={16}
+                icon="chevron-left"
+                disabled={!page()}
+                accessibilityLabel={t("period.previous")}
+                onPress={() => turn(-1)}
+              />
+              <Text style={{ fontSize: 12, color: c().muted }}>
+                {offset() + 1 + "–" + end() + " / " + count()}
               </Text>
-            </View>
-          )}
-        </Each>
-      </View>
-      <Each of={rows()} key={(row) => row.name}>
-        {(row) => (
-          <View class="gap-1">
-            <View class="flex-row items-center gap-1">
-              <Text
-                style={{
-                  width: nameWidth(),
-                  fontSize: 13,
-                  fontWeight: 600,
-                  color: c().text,
-                  numberOfLines: 2,
-                }}
-              >
-                {row().name}
-              </Text>
-              <Each of={row().entries} key={(entry) => entry.key}>
-                {(item) => (
-                  <Cell
-                    class="flex-1 min-w-0 rounded-lg justify-center items-center active:opacity-70"
-                    testID={"matrix-" + item().id}
-                    selected={selected() === item().key}
-                    accessibilityLabel={
-                      row().name + " · " + item().col.start + " · " + detail(item().load, item().col.capacity)
-                    }
-                    onPress={() => {
-                      focusColumn.set(item().col.index);
-                      toggle(item().key);
-                    }}
+              <IconButton
+                testID="matrix-next"
+                size={44}
+                iconSize={16}
+                icon="chevron-right"
+                disabled={end() >= count()}
+                accessibilityLabel={t("period.next")}
+                onPress={() => turn(1)}
+              />
+            </If>
+          </View>
+          <View class="flex-row items-center gap-1">
+            <Text style={{ width: nameWidth(), fontSize: 12, color: c().muted }}>{t("editor.owner")}</Text>
+            <Each of={cols()} key={(col) => col.index}>
+              {(col) => (
+                <View class="flex-1 items-center">
+                  <Text style={{ fontSize: 12, color: c().muted, fontWeight: 600 }}>
+                    {s.span() === 0
+                      ? t("scheduleViews.weekdays").split(" ")[col().index] + " " + col().label
+                      : s.span() === 2
+                        ? t("period.monthName", { month: col().label })
+                        : col().label}
+                  </Text>
+                </View>
+              )}
+            </Each>
+          </View>
+          <Each of={rows()} key={(row) => row.name}>
+            {(row) => (
+              <View class="gap-1">
+                <View class="flex-row items-center gap-1">
+                  <Text
                     style={{
-                      height: s.dense() ? 44 : 50,
-                      backgroundColor: item().load.over
-                        ? c().amberTint
-                        : item().load.taskIDs?.length
-                          ? c().tint
-                          : c().rail,
-                      borderWidth: 1,
-                      borderColor:
-                        selected() === item().key
-                          ? c().accent
-                          : item().load.over
+                      width: nameWidth(),
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: c().text,
+                      numberOfLines: 2,
+                    }}
+                  >
+                    {row().name}
+                  </Text>
+                  <Each of={row().entries} key={(entry) => entry.key}>
+                    {(item) => (
+                      <Cell
+                        class="flex-1 min-w-0 rounded-lg justify-center items-center active:opacity-70"
+                        testID={"matrix-" + item().id}
+                        selected={selected() === item().key}
+                        accessibilityLabel={
+                          row().name +
+                          " · " +
+                          item().col.start +
+                          " · " +
+                          detail(item().load, item().col.capacity)
+                        }
+                        onPress={() => {
+                          focusColumn.set(item().col.index);
+                          toggle(item().key);
+                        }}
+                        style={{
+                          height: s.dense() ? 44 : 50,
+                          backgroundColor: item().load.over
                             ? c().amberTint
                             : item().load.taskIDs?.length
                               ? c().tint
                               : c().rail,
-                    }}
-                  >
-                    <If when={!!item().load.taskIDs?.length}>
-                      <Text
-                        style={{
-                          color: item().load.over ? c().warn : c().accent,
-                          fontSize: 14,
-                          fontWeight: 600,
-                          numberOfLines: 1,
+                          borderWidth: selected() === item().key ? 2 : 1,
+                          borderColor:
+                            selected() === item().key
+                              ? c().accent
+                              : item().load.over
+                                ? c().amberTint
+                                : item().load.taskIDs?.length
+                                  ? c().tint
+                                  : c().rail,
                         }}
                       >
-                        {item().load.used}
-                      </Text>
-                    </If>
-                    <Text
-                      style={{
-                        color: item().load.over ? c().warn : c().muted,
-                        fontSize: 12,
-                        numberOfLines: 1,
-                      }}
-                    >
-                      {status(item().load, item().col.capacity)}
-                    </Text>
-                  </Cell>
-                )}
-              </Each>
-            </View>
-            <If when={!!active() && row().entries.some((item) => item.key === selected())}>
-              <ScheduleDetails
-                s={s}
-                title={row().name + " · " + range()}
-                owner={row().name}
-                start={active()?.col.start || ""}
-                summary={active() ? detail(active()!.load, active()!.col.capacity) : ""}
-                ids={active()?.load.taskIDs || []}
-                prefix="matrix"
-                dismiss={() => toggle("")}
-              />
-            </If>
+                        <If when={!!item().load.taskIDs?.length}>
+                          <Text
+                            style={{
+                              color: item().load.over ? c().warn : c().accent,
+                              fontSize: 14,
+                              fontWeight: 600,
+                              numberOfLines: 1,
+                            }}
+                          >
+                            {item().load.used}
+                          </Text>
+                        </If>
+                        <Text
+                          style={{
+                            color: item().load.over ? c().warn : c().muted,
+                            fontSize: 12,
+                            numberOfLines: 1,
+                          }}
+                        >
+                          {status(item().load, item().col.capacity)}
+                        </Text>
+                      </Cell>
+                    )}
+                  </Each>
+                </View>
+                <If when={!split() && !!active() && row().entries.some((item) => item.key === selected())}>
+                  {details()}
+                </If>
+              </View>
+            )}
+          </Each>
+          <Note s={s} text={t(s.span() === 0 ? "scheduleViews.daily" : "scheduleViews.totals")} />
+        </View>
+      </ResizablePanel>
+      <ResizablePanel visible={split()} minSize={split() ? 300 : 0}>
+        <If when={split() && !!active()}>
+          <View
+            testID="matrix-inspector"
+            class="pl-2"
+            style={{ flexShrink: 0 }}
+            onLayout={({ bounds }) => matrixWidth.secondary.set(bounds.size.height)}
+          >
+            {details()}
           </View>
-        )}
-      </Each>
-      <Note s={s} text={t(s.span() === 0 ? "scheduleViews.daily" : "scheduleViews.totals")} />
-    </View>
+        </If>
+      </ResizablePanel>
+    </ResizablePanelGroup>
   );
 }

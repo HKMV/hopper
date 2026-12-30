@@ -1,6 +1,6 @@
 import { computed, signal, Text, View, untracked } from "nsgo";
-import { Button as Row } from "nsgo/base";
-import { Button, Meter, Select, Tabs } from "nsgo/ui";
+import { Button as Row, ResizablePanel } from "nsgo/base";
+import { Button, Icon, IconButton, Meter, ResizablePanelGroup, Select, Tabs } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { group } from "hopper/native";
 import type { State } from "../state";
@@ -9,6 +9,7 @@ import { ScheduleMatrix } from "./ScheduleMatrix";
 import { Cards } from "../shared/TaskCards";
 import { PeriodOverview } from "../shared/Timeline";
 import { touchTab, viewPreference } from "../shared/viewPreference";
+import { peopleColumn } from "./peopleColumn";
 
 const orders = ["byFree", "byUsed", "byName"];
 const modes = ["overview", "matrix", "details"];
@@ -19,6 +20,10 @@ export function People({ s }: { s: State }) {
   const mode = viewPreference(s, "people", modes);
   const sort = viewPreference(s, "peopleOrder", orders);
   const owner = signal(untracked(() => s.returnCell()?.owner || ""));
+  const rules = signal(false);
+  const compact = () => s.availableWidth() < 660;
+  const contentWidth = () => Math.min(s.availableWidth(), 1500) - (s.phone() ? 24 : 52);
+  const listWidth = peopleColumn(s, "peopleWidth");
   const overview = () => !report() && mode.current() === "overview";
   const groups = computed(() => {
     const list = s.data().groups || [];
@@ -46,98 +51,104 @@ export function People({ s }: { s: State }) {
     const current = selected();
     return !report() && current && mode.current() === "details" ? [current] : groups();
   });
+  const split = () => overview() && contentWidth() >= 690 && groups().length > 1;
+  const active = computed(() => selected() || groups().find((g) => g.items?.length) || groups()[0]);
+  const maxListWidth = () => Math.min(590, contentWidth() - 360);
   function inspect(name: string) {
     owner.set(name);
-    mode.select("details");
+    if (!split()) mode.select("details");
   }
-  return (
-    <View class="gap-3">
-      <If when={!report()}>
-        <View class="flex-row items-center gap-2">
-          <View class="flex-1 min-w-0">
-            <Heading s={s} title={t("team.workload")} />
-          </View>
-          <Button
-            testID="manage-people"
-            icon="users"
-            text={t("directory.people")}
-            variant="tinted"
-            style={{ minHeight: 44 }}
-            size="small"
-            onPress={() => s.page.set("person")}
-          />
-        </View>
-        <View
-          class="gap-2"
-          style={{ flexDirection: s.phone() || s.availableWidth() < 720 ? "column" : "row" }}
-        >
-          <View style={{ flexGrow: 1, maxWidth: 480 }}>
-            <Tabs
-              variant="underline"
-              equal
-              tabStyle={touchTab}
-              accessibilityLabel={t("team.workload")}
-              value={mode.current()}
-              options={modes.map((value) => ({
-                value,
-                label: t("views." + value),
-                testID: "people-view-" + value,
-              }))}
-              onChange={({ value }) => {
-                owner.set("");
-                s.returnCell.set(null);
-                mode.select(value);
-              }}
+  function allPeople() {
+    return (
+      <Button
+        testID="people-show-all"
+        variant="secondary"
+        size="small"
+        text={t("views.backAll")}
+        style={{ minHeight: 44 }}
+        onPress={() => {
+          owner.set("");
+          mode.select("details");
+        }}
+      />
+    );
+  }
+  function sorting() {
+    return (
+      <If when={mode.current() !== "matrix" && groups().length > 1}>
+        <If
+          when={!!selected() && mode.current() === "details"}
+          else={
+            <Select
+              testID="people-sort"
+              accessibilityLabel={t("actions.sort")}
+              style={{ width: compact() ? 148 : 182, height: 44 }}
+              value={sort.current()}
+              options={orders.map((value) => ({ value, label: t("views." + value) }))}
+              onChange={({ value }) => sort.select(value)}
             />
-          </View>
-          <If when={mode.current() !== "matrix" && groups().length > 1}>
-            <If
-              when={!!selected() && mode.current() === "details"}
-              else={
-                <Select
-                  testID="people-sort"
-                  accessibilityLabel={t("actions.sort")}
-                  style={{ width: s.phone() ? "100%" : 196, height: 44 }}
-                  value={sort.current()}
-                  options={orders.map((value) => ({ value, label: t("views." + value) }))}
-                  onChange={({ value }) => sort.select(value)}
-                />
-              }
+          }
+        >
+          {allPeople()}
+        </If>
+      </If>
+    );
+  }
+  function summary() {
+    return (
+      <If when={overview() && !!groups().length}>
+        <Row
+          testID="people-capacity-rules"
+          expanded={rules()}
+          class="flex-1 min-w-0 justify-center active:opacity-70"
+          style={{ minHeight: 44 }}
+          accessibilityLabel={
+            t("views.capacity", { capacity: groups().length * s.data().capacity, used: allocated() }) +
+            " · " +
+            t("peopleNext.capacityHint")
+          }
+          onPress={() => rules.update((v) => !v)}
+        >
+          <View class="flex-row gap-1 items-center flex-wrap">
+            <Text
+              testID="team-capacity"
+              style={{ fontSize: compact() ? 13 : 15, fontWeight: 600, color: c().text }}
             >
-              <Button
-                testID="people-show-all"
-                variant="secondary"
-                text={t("views.backAll")}
-                style={{ minHeight: 44 }}
-                onPress={() => owner.set("")}
-              />
-            </If>
-          </If>
-        </View>
-        <If when={overview() && !!groups().length}>
-          <View class="flex-row flex-wrap gap-2 items-center">
-            <Text testID="team-capacity" style={{ fontSize: 15, fontWeight: 600, color: c().text }}>
-              {t("views.capacity", { capacity: groups().length * s.data().capacity, used: allocated() })}
+              {t(compact() ? "peopleNext.usage" : "views.capacity", {
+                capacity: groups().length * s.data().capacity,
+                used: allocated(),
+              })}
             </Text>
+            <Icon name="info" size={14} color={c().muted} />
             <If when={!!over()}>
-              <Text testID="team-over" style={{ fontSize: 14, fontWeight: 600, color: c().warn }}>
+              <Text testID="team-over" style={{ fontSize: 13, fontWeight: 600, color: c().warn }}>
                 {t("views.teamOver", { count: over() })}
               </Text>
             </If>
           </View>
-        </If>
-        <If when={mode.current() === "matrix" && !!groups().length}>
-          <ScheduleMatrix s={s} />
-        </If>
-        <Note s={s} text={t("team.workDays", { days: s.data().capacity })} />
-        <If when={!s.data().count}>
-          <Note s={s} text={t("team.noPlans")} />
-        </If>
+        </Row>
       </If>
-      <If when={report() || mode.current() !== "matrix"}>
+    );
+  }
+  function list() {
+    return (
+      <View
+        testID="people-list"
+        onLayout={({ bounds }) => listWidth.primary.set(bounds.size.height)}
+        style={{ flexShrink: 0, gap: 8, paddingRight: split() ? 6 : 0 }}
+      >
         <Each of={visible()} key={(g) => g.name}>
           {(g, index) => (
-            <View class="rounded-xl gap-2 p-3" style={{ backgroundColor: c().surface }}>
+            <View
+              class="rounded-xl"
+              style={{
+                backgroundColor: split() && active()?.name === g().name ? c().tint : c().surface,
+                borderWidth: split() ? 1 : 0,
+                borderColor: active()?.name === g().name ? c().accent : c().line,
+                padding: overview() ? 8 : 12,
+                gap: overview() ? 4 : 8,
+              }}
+            >
               <If
                 when={overview()}
                 else={
@@ -153,7 +164,8 @@ export function People({ s }: { s: State }) {
               >
                 <Row
                   testID={"person-detail-" + index()}
-                  class="gap-2 active:opacity-70"
+                  class="gap-1 active:opacity-70"
+                  selected={split() && active()?.name === g().name}
                   style={{ minHeight: 44 }}
                   accessibilityLabel={g().name + " · " + t("views.details")}
                   onPress={() => inspect(g().name || "")}
@@ -172,7 +184,7 @@ export function People({ s }: { s: State }) {
                   <Meter value={g().ratio} variant={g().over ? "warn" : "accent"} />
                 </Row>
                 <View class="flex-row items-center gap-2">
-                  <View class="flex-1 min-w-0 gap-1">
+                  <View class="flex-1 min-w-0">
                     <Text style={{ color: g().over ? c().warn : c().text, fontSize: 14 }}>
                       {t(g().over ? "team.over" : "team.available", { days: g().balance })}
                     </Text>
@@ -199,6 +211,123 @@ export function People({ s }: { s: State }) {
             </View>
           )}
         </Each>
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: compact() ? 8 : 12 }}>
+      <If when={!report()}>
+        <View class="flex-row items-center gap-1">
+          <View class="flex-1 min-w-0" style={{ maxWidth: 480 }}>
+            <Tabs
+              variant="underline"
+              equal
+              tabStyle={touchTab}
+              accessibilityLabel={t("team.workload")}
+              value={mode.current()}
+              options={modes.map((value) => ({
+                value,
+                label: t("views." + value),
+                testID: "people-view-" + value,
+              }))}
+              onChange={({ value }) => {
+                s.returnCell.set(null);
+                owner.set("");
+                mode.select(value);
+              }}
+            />
+          </View>
+          <If
+            when={!compact()}
+            else={
+              <If when={!s.phone()}>
+                <IconButton
+                  testID="manage-people"
+                  icon="users"
+                  size={44}
+                  iconSize={19}
+                  tint={c().accent}
+                  accessibilityLabel={t("directory.people")}
+                  tooltip={t("directory.people")}
+                  onPress={() => s.page.set("person")}
+                />
+              </If>
+            }
+          >
+            <View style={{ flexGrow: 1 }} />
+            {sorting()}
+            <Button
+              testID="manage-people"
+              icon="users"
+              text={t("directory.people")}
+              variant="tinted"
+              style={{ minHeight: 44 }}
+              size="small"
+              onPress={() => s.page.set("person")}
+            />
+          </If>
+        </View>
+        <If
+          when={
+            mode.current() !== "matrix" &&
+            groups().length > 0 &&
+            (overview() || (compact() && groups().length > 1))
+          }
+        >
+          <View class="flex-row items-center gap-1">
+            {summary()}
+            <If when={compact()}>{sorting()}</If>
+          </View>
+        </If>
+        <If when={rules() && overview()}>
+          <Note s={s} text={t("team.workDays", { days: s.data().capacity })} />
+        </If>
+        <If when={mode.current() === "matrix" && !!groups().length}>
+          <ScheduleMatrix s={s} />
+        </If>
+        <If when={!s.data().count}>
+          <Note s={s} text={t("team.noPlans")} />
+        </If>
+      </If>
+      <If when={report() || mode.current() !== "matrix"}>
+        <If when={split()} else={list()}>
+          <ResizablePanelGroup
+            testID="people-layout"
+            handleAccessibilityLabel={t("peopleNext.resize")}
+            style={{ width: "100%", height: listWidth.height(true) }}
+          >
+            <ResizablePanel
+              minSize={294}
+              maxSize={maxListWidth()}
+              size={Math.min(
+                maxListWidth(),
+                Math.max(294, listWidth.width() || Math.round(contentWidth() * 0.41)),
+              )}
+              onResize={({ size }) => listWidth.resize(size)}
+            >
+              {list()}
+            </ResizablePanel>
+            <ResizablePanel minSize={330}>
+              <View
+                class="pl-2 gap-2"
+                testID="people-inspector"
+                style={{ flexShrink: 0 }}
+                onLayout={({ bounds }) => listWidth.secondary.set(bounds.size.height)}
+              >
+                <View class="flex-row items-center gap-2">
+                  <View class="flex-1 min-w-0">
+                    <Heading s={s} title={active()?.name || ""} />
+                  </View>
+                  {allPeople()}
+                </View>
+                <If when={!active()?.items?.length}>
+                  <Note s={s} text={t("scheduleViews.empty")} />
+                </If>
+                <Cards s={s} list={active()?.items || []} />
+              </View>
+            </ResizablePanel>
+          </ResizablePanelGroup>
+        </If>
         <If when={!report() && (overview() || !selected()) && !!s.data().unowned?.length}>
           <Heading s={s} title={t("team.needsOwner")} />
           <Cards s={s} list={s.data().unowned || []} />

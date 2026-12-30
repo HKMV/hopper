@@ -125,7 +125,7 @@ func checkReportAI(t *testing.T, width int) {
 		}
 		press("report-send")
 		wait("report-point-0")
-		a.WaitFor("text:"+point, time.Second)
+		a.WaitFor("text:"+point+" >> nth=0", time.Second)
 		press("report-sources-0")
 		wait("report-source-1")
 		a.WaitFor("id:report-source-1 >> text:Batch filter", time.Second)
@@ -162,7 +162,7 @@ func checkReportAI(t *testing.T, width int) {
 			a.Press("id:report-format-combined")
 			checkCopy(true, true)
 			a.Press("id:report-format-brief")
-			a.WaitFor("text:Only in summary", 2*time.Second)
+			a.WaitFor("id:report-preview-dialog >> text:Only in summary", 2*time.Second)
 			a.Press("id:report-preview-close")
 			a.WaitUntil(2*time.Second, func() bool { return !a.Exists("id:report-preview-dialog") })
 			a.Screenshot(fmt.Sprintf("report-annual-%d", width))
@@ -186,7 +186,7 @@ func checkReportAI(t *testing.T, width int) {
 	wait("quick-text")
 	selectSection(a, 3)
 	wait("report-point-0")
-	a.WaitFor("text:"+point, time.Second)
+	a.WaitFor("text:"+point+" >> nth=0", time.Second)
 	if nsgotest.Target() == "" {
 		press("report-copy-final")
 		a.WaitUntil(2*time.Second, func() bool { return a.Clipboard == "Only in summary" })

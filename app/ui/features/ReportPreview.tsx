@@ -99,6 +99,8 @@ export function ReportPreview(p: {
   // have no snapshot, so they must be reviewed before creating a workbook.
   const snapshot = computed(() => (draft() ? draft()?.snapshot || "" : p.snapshot()));
   const stale = computed(() => !!draft() && (draft()?.source !== source() || snapshot() !== p.snapshot()));
+  const wide = () =>
+    !s.phone() && s.availableWidth() >= 850 && windowSize().height >= 600 && (!!s.data().count || hasDraft());
   const delta = computed(() =>
     s.go.reportChanges(
       snapshot(),
@@ -300,9 +302,30 @@ export function ReportPreview(p: {
         state() === "unreadable"
       }
     >
-      <View class="gap-2">
-        <View testID="report-actions" class="gap-2">
-          <View class={s.phone() ? "gap-2" : "flex-row flex-wrap gap-3 items-center"}>
+      <View class={wide() ? "flex-row gap-4 items-start" : "gap-2"}>
+        <If when={wide()}>
+          <View
+            testID="report-inline"
+            class="flex-1 min-w-0 rounded-lg"
+            style={{
+              height: Math.min(
+                440,
+                windowSize().height - 320,
+                Math.max(tools() ? 372 : 220, 100 + 24 * text().split("\n").length),
+              ),
+              borderWidth: 1,
+              borderColor: c().line,
+            }}
+          >
+            <ReportPaper inline s={s} text={text} header={p.header} />
+          </View>
+        </If>
+        <View
+          testID="report-actions"
+          class="gap-2"
+          style={wide() ? { width: 352, backgroundColor: c().rail, padding: 12, borderRadius: 12 } : {}}
+        >
+          <View class={s.phone() || wide() ? "gap-2" : "flex-row flex-wrap gap-3 items-center"}>
             <View class="flex-row items-center gap-2">
               <Select
                 testID="report-group"
@@ -668,7 +691,8 @@ function ReportBack({ s, onBack }: { s: State; onBack: () => boolean }) {
 
 // Keep one text node per paragraph, even in large annual reports. The plain
 // string remains the single source for editing, clipboard and local drafts.
-function ReportPaper(p: { s: State; text: () => string; header: () => string }) {
+function ReportPaper(p: { s: State; text: () => string; header: () => string; inline?: boolean }) {
+  const id = (name: string) => (p.inline ? "inline-" : "") + name;
   const s = p.s,
     c = s.colors;
   const heading = computed(() => p.header().split("\n"));
@@ -696,7 +720,7 @@ function ReportPaper(p: { s: State; text: () => string; header: () => string }) 
       <If when={contents().length > 1}>
         <View class="px-4 pt-2">
           <Select
-            testID="report-contents"
+            testID={id("report-contents")}
             searchable
             style={{ width: "100%", minHeight: 44 }}
             accessibilityLabel={t("reportNext.sections")}
@@ -715,12 +739,12 @@ function ReportPaper(p: { s: State; text: () => string; header: () => string }) 
           body = node;
         }}
       >
-        <View testID="report-preview-text" style={{ padding: s.phone() ? 16 : 26 }}>
+        <View testID={id("report-preview-text")} style={{ padding: s.phone() ? 16 : 26 }}>
           <If when={p.text() === p.header() || p.text().startsWith(p.header() + "\n\n")}>
             <View class="gap-1 pb-4" style={{ borderBottomWidth: 1, borderColor: c().line }}>
               <Text
                 role="header"
-                testID="report-paper-title"
+                testID={id("report-paper-title")}
                 style={{
                   color: c().text,
                   fontSize: s.phone() ? 20 : 24,
@@ -731,7 +755,7 @@ function ReportPaper(p: { s: State; text: () => string; header: () => string }) 
                 {heading()[0]}
               </Text>
               <Text
-                testID="report-paper-stats"
+                testID={id("report-paper-stats")}
                 style={{ color: c().muted, fontSize: 13, lineHeight: 20, fontWeight: 500 }}
               >
                 {heading()[1]}
@@ -764,7 +788,7 @@ function ReportPaper(p: { s: State; text: () => string; header: () => string }) 
               >
                 <Text
                   role="header"
-                  testID={"report-paper-group-" + i()}
+                  testID={id("report-paper-group-" + i())}
                   style={{ color: c().accent, fontSize: 17, lineHeight: 24, fontWeight: 600, marginTop: 18 }}
                 >
                   {paragraph()}

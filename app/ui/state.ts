@@ -1,5 +1,6 @@
 import {
   Storage,
+  cleanup,
   batch,
   effect,
   untracked,
@@ -26,9 +27,11 @@ export function createState(go: Workspace) {
   // Keep the board's selection and lane positions through a trip to the picker.
   const board = {
     day: signal(""),
+    focused: signal(0),
   };
   function resetBoardPeriod() {
     board.day.set("");
+    board.focused.set(0);
   }
   effect(() => {
     span();
@@ -144,6 +147,33 @@ export function createState(go: Workspace) {
     width: signal(0),
     handoff: signal<{ owner: string; plan: string; days?: string } | null>(null),
   };
+  const columnKey = "hopper.views.pool.width";
+  let widthTimer: ReturnType<typeof setTimeout> | undefined;
+  let writingWidth = Promise.resolve();
+  Storage.getItem(columnKey)
+    .then((value) => {
+      const n = Number(value);
+      if (!pool.width() && Number.isFinite(n) && n >= 306 && n <= 730) pool.width.set(n);
+    })
+    .catch(() => {});
+  function flushWidth() {
+    if (widthTimer === undefined) return;
+    clearTimeout(widthTimer);
+    widthTimer = undefined;
+    const width = String(pool.width());
+    writingWidth = writingWidth
+      .then(() => Storage.setItem(columnKey, width))
+      .catch(() => {
+        notice.set("settings.error");
+      });
+  }
+  cleanup(flushWidth);
+  function savePoolWidth(n: number) {
+    if (n < 306 || n > 730 || n === pool.width()) return;
+    pool.width.set(Math.round(n));
+    if (widthTimer !== undefined) clearTimeout(widthTimer);
+    widthTimer = setTimeout(flushWidth, 250);
+  }
   function clearPool() {
     pool.scope.set("pending");
     pool.status.set("");
@@ -401,6 +431,7 @@ export function createState(go: Workspace) {
     go,
     pool,
     board,
+    savePoolWidth,
     startFor,
     picking: () => !!pool.handoff() && !!origin,
     finishHandoff,

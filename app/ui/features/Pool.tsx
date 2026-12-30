@@ -1,3 +1,4 @@
+import { OriginalEditor } from "./OriginalEditor";
 import { BackHandler } from "nsgo/mobile";
 import { ActionFooter } from "../shared/ActionFooter";
 import { animateDisclosure } from "../shared/motion";
@@ -36,7 +37,7 @@ const stage = (r: card) => (r.done ? 2 : r.owner && !r.container ? 1 : 0);
 export function Pool({ s }: { s: State }) {
   const c = s.colors;
   const phone = s.phone;
-  const narrow = () => phone() || s.availableWidth() < 720;
+  const narrow = () => s.availableWidth() < 720;
   const { scope, project, source, status, order, multi, chosen, folded, handoff } = s.pool;
   const expanded = signal(""),
     filters = signal(false),
@@ -49,10 +50,11 @@ export function Pool({ s }: { s: State }) {
     !filters() &&
     !editing().length &&
     s.page() === "home";
-  const focusCapture = () => short() && writing() && !multi() && !handoff();
+  const focusCapture = () => short() && writing() && !multi() && !originalID() && !handoff();
   const nodes = new Map<number, YNode>();
   let searchInput: YNode | undefined;
   const editing = signal<card[]>([]);
+  const originalID = signal(0);
   const rows = () => s.data().inbox || [];
   const byID = computed(() => new Map(rows().map((row) => [row.id, row])));
   const projects = computed(() => {
@@ -68,6 +70,7 @@ export function Pool({ s }: { s: State }) {
       ),
     ),
   );
+  const foldedCapture = signal(false);
   const filtered = computed(() => {
     const q = s.search().trim().toLowerCase();
     const matches = rows().filter((r) => {
@@ -200,7 +203,7 @@ export function Pool({ s }: { s: State }) {
       project.set(view.project);
       source.set(view.source);
       status.set(view.status);
-      if (view.width >= 306 && view.width <= 730) s.pool.width.set(view.width);
+      if (view.width >= 306 && view.width <= 730) s.savePoolWidth(view.width);
       folded.set([]);
       expanded.set("");
       filters.set(false);
@@ -222,6 +225,12 @@ export function Pool({ s }: { s: State }) {
     listNode?.scrollTo({ y: 0, animated: false });
   }
   function select(id: number) {
+    if (originalID()) {
+      s.guarded(() => {
+        s.selected.set(id);
+      });
+      return;
+    }
     if (editing().length) return;
     if (multi()) {
       if (available().some((r) => r.id === id))
@@ -229,7 +238,7 @@ export function Pool({ s }: { s: State }) {
       return;
     }
     if (handoff() && byID().get(id) && eligible(byID().get(id)!)) assign(byID().get(id)!);
-    else if (phone()) s.edit(id);
+    else if (phone() && narrow()) s.edit(id);
     else {
       keySelection.set(id);
       s.selected.set(id);
@@ -237,7 +246,7 @@ export function Pool({ s }: { s: State }) {
     }
   }
   function assign(row: card) {
-    if (!multi() && !editing().length && eligible(row)) editing.set([row]);
+    if (!originalID() && !multi() && !editing().length && eligible(row)) editing.set([row]);
   }
   effect(() => {
     if (!s.picking() || editing().length || s.page() !== "home" || s.panelOpen()) return;
@@ -440,7 +449,7 @@ export function Pool({ s }: { s: State }) {
   function actions(id: number) {
     const row = () => byID().get(id);
     return (
-      <If when={!multi() && !editing().length}>
+      <If when={!originalID() && !multi() && !editing().length}>
         <If when={!!children().get(id)?.length}>
           <Button
             testID={"fold-" + id}
@@ -785,21 +794,22 @@ export function Pool({ s }: { s: State }) {
     const load = s.go.preview(name, detail().plan || "", detail().id);
     return name + "    " + t(load.over ? "team.over" : "team.available", { days: load.balance });
   }
-  const split = () => !narrow() && !!current() && !multi() && !editing().length;
+  const split = () => !originalID() && !narrow() && !!current() && !multi() && !editing().length;
   return (
     <View
       class="flex-1"
       onTouchStartCapture={() => keySelection.set(0)}
       style={{
         backgroundColor: c().canvas,
-        paddingBottom: phone() && !editing().length && !filters() ? keyboardFrame().height : 0,
+        paddingBottom:
+          (phone() || originalID()) && !editing().length && !filters() ? keyboardFrame().height : 0,
       }}
     >
       <View
         class="flex-1 self-center"
         style={{
           width: "100%",
-          maxWidth: s.medium() ? 680 : 1280,
+          maxWidth: s.medium() && narrow() ? 680 : 1480,
           flexDirection: phone() ? "column-reverse" : "column",
           paddingHorizontal: phone() ? 12 : 20,
           paddingVertical: s.dense() ? 8 : 12,
@@ -807,15 +817,36 @@ export function Pool({ s }: { s: State }) {
         }}
       >
         <View>
-          <If when={!handoff() && !multi() && (phone() || !editing().length) && (!short() || writing())}>
-            <QuickCapture
-              s={s}
-              onSaved={s.collected}
-              onFocus={() => {
-                keySelection.set(0);
-                writing.set(true);
-              }}
-            />
+          <If
+            when={
+              !originalID() &&
+              !handoff() &&
+              !multi() &&
+              (narrow() || !editing().length) &&
+              (!short() || writing())
+            }
+          >
+            <If
+              when={!foldedCapture() || !phone() || !!s.quickText()}
+              else={
+                <Button
+                  testID="show-quick"
+                  variant="secondary"
+                  style={{ minHeight: 44 }}
+                  text={t("work.quick")}
+                  onPress={() => foldedCapture.set(false)}
+                />
+              }
+            >
+              <QuickCapture
+                s={s}
+                onSaved={s.collected}
+                onFocus={() => {
+                  keySelection.set(0);
+                  writing.set(true);
+                }}
+              />
+            </If>
           </If>
           <If when={phone() && multi()}>
             <View class="px-1">
@@ -839,24 +870,35 @@ export function Pool({ s }: { s: State }) {
         </View>
         <View
           class="flex-1 flex-row min-h-0"
-          style={{ gap: editing().length && !narrow() ? 16 : 0, overflow: "hidden" }}
+          style={{ gap: (originalID() || editing().length) && !narrow() ? 16 : 0, overflow: "hidden" }}
         >
-          <If when={!focusCapture() && (phone() || !narrow() || !editing().length)}>
+          <If
+            when={
+              (!originalID() || !narrow()) && !focusCapture() && (phone() || !narrow() || !editing().length)
+            }
+          >
             <ResizablePanelGroup
               testID="pool-columns"
               handleAccessibilityLabel={t("desk.resize")}
               style={{ flexGrow: 1, flexBasis: 0, minWidth: 0 }}
             >
               <ResizablePanel
-                size={split() ? s.pool.width() || Math.round(s.availableWidth() * 0.41) : null}
+                size={
+                  split()
+                    ? Math.min(
+                        s.availableWidth() - 390,
+                        s.pool.width() || Math.round(s.availableWidth() * 0.41),
+                      )
+                    : null
+                }
                 minSize={split() ? 306 : 0}
                 maxSize={split() ? Math.min(730, s.availableWidth() - 390) : null}
                 onResize={({ size }) => {
-                  if (split()) s.pool.width.set(size);
+                  if (split()) s.savePoolWidth(size);
                 }}
               >
                 <View class="gap-3 min-w-0 flex-1" style={{ paddingRight: split() ? 6 : 0 }}>
-                  <If when={phone() || !editing().length}>{toolbar()}</If>
+                  <If when={!originalID() && (phone() || !editing().length)}>{toolbar()}</If>
                   <Scroll
                     class="flex-1"
                     ref={(node) => {
@@ -866,12 +908,17 @@ export function Pool({ s }: { s: State }) {
                     anchorContent
                     contentOffset={{ y: s.pool.scroll }}
                     onScroll={({ offset, stale }) => {
-                      if (!stale && !focusCapture() && s.tab() === 0) s.pool.scroll = Math.max(0, offset.y);
+                      if (!stale && !focusCapture() && s.tab() === 0) {
+                        s.pool.scroll = Math.max(0, offset.y);
+                        if (offset.y < 16) foldedCapture.set(false);
+                        else if (offset.y > 132 && !keyboardFrame().height && !s.quickText())
+                          foldedCapture.set(true);
+                      }
                     }}
                     keyboardShouldPersistTaps="handled"
                   >
                     <View class="gap-2">
-                      <If when={!handoff()}>
+                      <If when={!originalID() && !handoff()}>
                         <DraftTray s={s} />
                       </If>
                       <If when={filters() && !phone()}>{filterMenu()}</If>
@@ -912,7 +959,7 @@ export function Pool({ s }: { s: State }) {
                               nodes.set(id, node);
                             }}
                             list={visible()}
-                            select={!phone()}
+                            select={!narrow() || !phone()}
                             activeID={current()?.id}
                             checked={multi() ? (id) => checked().has(id) : undefined}
                             onSelect={select}
@@ -939,6 +986,15 @@ export function Pool({ s }: { s: State }) {
                           onPress={() => editing.set([current()])}
                         />
                       </If>
+                      <If when={!handoff()}>
+                        <Button
+                          testID="original-edit"
+                          text={t("finder.edit")}
+                          style={{ minHeight: s.touch() ? 44 : 34 }}
+                          variant="secondary"
+                          onPress={() => originalID.set(current().id)}
+                        />
+                      </If>
                       <Button
                         testID="assign"
                         style={s.touch() ? { minHeight: 44, minWidth: 44 } : {}}
@@ -951,6 +1007,9 @@ export function Pool({ s }: { s: State }) {
                 </If>
               </ResizablePanel>
             </ResizablePanelGroup>
+          </If>
+          <If when={!!originalID()}>
+            <OriginalEditor s={s} id={originalID()} close={() => originalID.set(0)} />
           </If>
           <If when={!!editing().length}>
             <Assignment

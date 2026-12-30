@@ -1,5 +1,5 @@
 import { fadeOnChange } from "../shared/motion";
-import { Scroll, Text, View, safeAreaInsets, keyboardFrame } from "nsgo";
+import { Scroll, Text, View, safeAreaInsets, keyboardFrame, signal, effect, type YNode } from "nsgo";
 import { Button, Icon, IconButton, SidebarShell } from "nsgo/ui";
 import { Button as NavItem } from "nsgo/base";
 import { t } from "nsgo/i18n";
@@ -12,23 +12,47 @@ import { People } from "../features/People";
 
 const icons = ["inbox", "columns-3", "users", "chart-no-axes-column"];
 function Home({ s }: { s: State }) {
+  let scroll: YNode | undefined;
+  let previous = 0;
+  const revealPeriod = signal(false);
+  effect(() => {
+    s.tab();
+    s.span();
+    s.anchor();
+    previous = 0;
+    revealPeriod.set(false);
+    scroll?.scrollTo({ y: 0, animated: false });
+  });
   const opacity = fadeOnChange(s, () => `${s.tab()}/${s.span()}/${s.anchor()}`);
   return (
     <View class="flex-1" style={{ opacity }}>
       <If
         when={s.tab() === 0}
         else={
-          <Scroll class="flex-1" style={{ backgroundColor: s.colors().canvas }}>
+          <Scroll
+            class="flex-1"
+            testID="workspace-scroll"
+            ref={(node) => {
+              scroll = node;
+            }}
+            onScroll={({ offset, stale }) => {
+              if (stale || !s.phone()) return;
+              if (offset.y < 140) revealPeriod.set(false);
+              else if (Math.abs(offset.y - previous) > 2) revealPeriod.set(offset.y < previous);
+              previous = offset.y;
+            }}
+            style={{ backgroundColor: s.colors().canvas }}
+          >
             <View
               class="gap-4 pb-6 self-center"
               style={{
                 width: "100%",
                 maxWidth: 1500,
-                paddingTop: s.phone() ? 14 : 24,
+                paddingTop: s.phone() ? 8 : 24,
                 paddingHorizontal: s.phone() ? 12 : 26,
               }}
             >
-              <View class="gap-4">
+              <View style={{ gap: s.phone() ? 10 : 16 }}>
                 <Timeline s={s} />
                 <If when={s.tab() === 3}>
                   <Report s={s} />
@@ -43,6 +67,33 @@ function Home({ s }: { s: State }) {
         }
       >
         <Pool s={s} />
+      </If>
+      <If when={s.phone() && s.tab() !== 0 && revealPeriod()}>
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            paddingHorizontal: 12,
+            paddingVertical: 4,
+            backgroundColor: s.colors().surface,
+            borderBottomWidth: 1,
+            borderColor: s.colors().line,
+          }}
+        >
+          <Button
+            variant="secondary"
+            testID="return-period"
+            icon="calendar-days"
+            style={{ height: 44 }}
+            text={s.data().label}
+            onPress={() => {
+              revealPeriod.set(false);
+              scroll?.scrollTo({ y: 0, animated: false });
+            }}
+          />
+        </View>
       </If>
     </View>
   );
@@ -143,8 +194,8 @@ export function Desktop({ s }: { s: State }) {
           <NavItem
             testID="rail-projects"
             class="flex-row items-center px-3 gap-3 rounded-lg active:opacity-75"
-            style={{ minHeight: s.touch()?44:40 }}
-            onPress={() => s.guarded(()=>s.page.set("project"))}
+            style={{ minHeight: s.touch() ? 44 : 40 }}
+            onPress={() => s.guarded(() => s.page.set("project"))}
           >
             <Icon name="inbox" size={16} color={s.colors().muted} />
             <Text style={{ fontSize: 13, color: s.colors().muted }}>{t("directory.projects")}</Text>
@@ -152,8 +203,8 @@ export function Desktop({ s }: { s: State }) {
           <NavItem
             testID="rail-people"
             class="flex-row items-center px-3 gap-3 rounded-lg active:opacity-75"
-            style={{ minHeight: s.touch()?44:40 }}
-            onPress={() => s.guarded(()=>s.page.set("person"))}
+            style={{ minHeight: s.touch() ? 44 : 40 }}
+            onPress={() => s.guarded(() => s.page.set("person"))}
           >
             <Icon name="users" size={16} color={s.colors().muted} />
             <Text style={{ fontSize: 13, color: s.colors().muted }}>{t("directory.people")}</Text>
@@ -162,7 +213,7 @@ export function Desktop({ s }: { s: State }) {
             testID={open() ? "settings" : "hidden-settings"}
             accessibilityLabel={t("nav.settings")}
             class="flex-row items-center px-3 gap-3 rounded-lg active:opacity-75"
-            style={{ minHeight: s.touch()?44:40 }}
+            style={{ minHeight: s.touch() ? 44 : 40 }}
             onPress={() => s.openSettings()}
           >
             <Icon name="settings" size={16} color={s.colors().muted} />
@@ -177,7 +228,7 @@ export function Desktop({ s }: { s: State }) {
               {(key, index) => (
                 <IconButton
                   testID={"nav-" + index()}
-                  size={s.touch()?44:34}
+                  size={s.touch() ? 44 : 34}
                   iconSize={17}
                   icon={icons[index()]}
                   accessibilityLabel={t(key())}
@@ -229,6 +280,18 @@ export function Compact({ s, showLogo }: { s: State; showLogo: boolean }) {
         >
           {t(tabs[s.tab()])}
         </Text>
+        <If when={s.tab() === 2 && s.availableWidth() < 660}>
+          <IconButton
+            testID="manage-people"
+            icon="users"
+            size={44}
+            iconSize={19}
+            tint={s.colors().accent}
+            accessibilityLabel={t("directory.people")}
+            tooltip={t("directory.people")}
+            onPress={() => s.page.set("person")}
+          />
+        </If>
         <SettingsButton s={s} />
       </View>
       <Home s={s} />

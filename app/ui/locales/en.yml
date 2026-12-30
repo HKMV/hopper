@@ -774,6 +774,9 @@ reportNext:
 
 finder:
   create: "New with schedule"
+  edit: "Edit original"
+  save: "Save original"
+  conflict: "This request changed. Cancel and check the latest version first."
 
 capacityNext:
   hide: "Hide details"
@@ -788,6 +791,11 @@ capacityNext:
   allWeeks: "View all weekly loads"
   options: "Available slots · choose to replace assignee and date"
   anyway: "Assign anyway"
+
+boardNext:
+  detail: "Details"
+  single: "Hide details"
+  resize: "Resize board"
 
 reportSafe:
   changed: "Source changed. Open the draft to compare and update it."
@@ -804,3 +812,9 @@ reportSafe:
   approve: "Final text reviewed"
   approveHint: "Keep your text and use the latest tasks and hours for Excel. Confirm that the text matches the latest data."
   approveAction: "Link tasks"
+
+peopleNext:
+  usage: "%{used} / %{capacity} days used"
+  resize: "Resize people list"
+  resizeMatrix: "Resize schedule matrix"
+  capacityHint: "Show capacity calculation"
