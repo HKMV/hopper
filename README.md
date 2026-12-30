@@ -126,6 +126,27 @@ go tool nsgo build -target windows_x64,android_arm64 ./app
 
 打包配置见 `app/` 下的 nsgo 配置文件。Android 构建需准备相应 SDK 和 NDK。桌面和移动端共用 `app/ui/` 页面，`app/ui/locales/` 按功能维护两种语言。`internal/selection/` 负责 Windows 系统选区和程序名，`internal/workspace/` 负责界面绑定和持久化，`internal/planner/` 负责业务规则。
 
+### 小体积构建
+
+常规构建保留 Go 内联优化。预编译版本只嵌入一次界面脚本，保留中英文语言文件。`app/nsgo.yaml` 的 `build.tags` 裁掉当前未用的着色器编译、WOFF 字体、扫码、系统授权会话、语音朗读和内嵌 WebView。引入对应功能时需移除相关标签。
+
+小体积构建用 esbuild 分析 `app/ui/` 的导入，按需保留 nsgo-tsx 的控件和平台服务。裁剪只发生在临时 Go 工作区，项目的开发模式和 Go 模块缓存保持原样。遇到命名空间或动态模块访问时保留完整运行时。升级 nsgo-tsx 后需核对注册代码并更新 `scripts/compact/main.go` 中的版本，或使用 `-FullRuntime` 跳过裁剪。小体积构建关闭 Go 内联，可能影响运行速度。
+
+在 PowerShell 7 中执行，产物位于 `dist/compact/releases/`。
+
+```powershell
+# 生成 nsgo 标准安装包，适合已通过标准安装包安装的用户升级
+./scripts/build-compact.ps1
+# 增加 Inno Setup 安装包和免安装包，同时构建 Android 和 Web
+./scripts/build-compact.ps1 -Target windows_x64,android_arm64,web -InnoSetup ISCC.exe -SevenZip 7z.exe
+```
+
+`-InnoSetup` 和 `-SevenZip` 均可传入工具的完整路径。Inno Setup 需支持 `x64compatible` 并包含 `Languages/ChineseSimplified.isl`。本次使用 6.3.1 和[对应版本的中文翻译](https://github.com/jrsoftware/issrc/blob/is-6_3_1/Files/Languages/Unofficial/ChineseSimplified.isl)。
+
+Windows 首次安装可选 `compact-setup.exe`，之后用同类安装包升级。它会检查当前用户的 nsgo 卸载记录，避免两个卸载器管理同一份程序。已有标准版请继续使用 `windows-x64-setup.exe`。免安装包解压后运行 `Hopper.exe`。三种方式共用系统应用数据目录。
+
+### 数据存储与迁移
+
 需求、设计版本、项目、模块、人员和外观偏好保存在本地 SQLite 中。列表密度、动效偏好、视图收藏、AI 报告摘要和报告编辑草稿使用 nsgo 的本机键值存储。桌面和移动端使用应用数据目录中的 `hopper.sqlite3`。Web 端在浏览器内运行 SQLite，使用当前站点的 IndexedDB 保存数据库镜像。各设备和浏览器独立保存数据。
 
 升级后首次启动会自动导入原有的 `hopper.tasks` 和 `hopper.preferences`，包含 Web 端同一站点的 localStorage 数据。旧键保留为迁移前的备份。成功后只读写 SQLite。迁移失败时保留原数据，排除存储空间或数据格式问题后重新启动即可重试。

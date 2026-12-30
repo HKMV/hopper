@@ -3,6 +3,7 @@ module github.com/HKMV/hopper
 go 1.27.5
 
 require (
+	github.com/evanw/esbuild v0.28.2
 	github.com/ncruces/go-sqlite3 v0.39.1
 	github.com/nsgo-dev/nsgo v0.8.0
 	github.com/nsgo-dev/nsgo-tsx v0.2.1-0.20261228182024-cefc32f8b32a
@@ -20,7 +21,6 @@ require (
 	github.com/davecgh/go-spew v1.1.1 // indirect
 	github.com/dlclark/regexp2/v2 v2.14.0 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
-	github.com/evanw/esbuild v0.28.2 // indirect
 	github.com/gdamore/encoding v1.0.1 // indirect
 	github.com/gdamore/tcell/v3 v3.6.0 // indirect
 	github.com/go-sourcemap/sourcemap v2.1.4+incompatible // indirect
