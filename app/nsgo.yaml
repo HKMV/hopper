@@ -1,6 +1,6 @@
 name: Hopper
 id: top.codeslife.hopper
-version: 0.4.2
+version: 0.5.0
 
 # Hopper checks once per launch and owns both preferences.
 updates:
