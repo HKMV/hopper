@@ -5,9 +5,10 @@ import { CapturePanel } from "hopper/panel";
 import type { draft } from "hopper/native";
 import type { State } from "../../state/workspace";
 import { IconButton } from "../../shared/Tooltip";
+import { NameOptions, requestCatalog, updateField, type RequestField } from "./RequestFields";
 import { keepLocalDraft } from "./localDrafts";
 
-type Field = "text" | "headline" | "source" | "sourcePerson" | "project" | "module" | "owner" | "plan" | "days";
+type Catalog = "project" | "module";
 
 // This form has its own draft even when the main window is editing a task.
 export function CaptureForm({ s }: { s: State }) {
@@ -18,6 +19,9 @@ export function CaptureForm({ s }: { s: State }) {
   const task = signal<draft>(original);
   const busy = signal(false), confirming = signal(false), more = signal(false), error = signal("");
   const touched = signal(false);
+  const picker = signal<Catalog | null>(null);
+  const { projects, modules } = requestCatalog(s, task);
+  const names = (key: Catalog) => key === "project" ? projects() : modules();
   const disabled = computed(() => busy() || s.dataBusy() || !!s.data().failed);
   effect(() => {
     const r = s.go.captureRequest();
@@ -26,19 +30,19 @@ export function CaptureForm({ s }: { s: State }) {
       error.set("");
     }
   });
-  function change(key: Field, value: string) {
+  function change(key: RequestField, value: string) {
     if (busy()) return;
     if (!touched()) {
       s.go.protectCapture();
       touched.set(true);
     }
-    task.set({ ...task(), [key]: value });
+    task.set(updateField(task(), key, value));
     error.set("");
   }
   async function paste() {
     try {
       const value = (await Clipboard.readText()).trim();
-      if (!mounted || busy() || task().text || confirming()) return;
+      if (!mounted || busy() || task().text || confirming() || picker()) return;
       if (value) change("text", value);
       else error.set("capture.empty");
     } catch {
@@ -47,12 +51,13 @@ export function CaptureForm({ s }: { s: State }) {
   }
   function cancel() {
     if (busy()) return;
-    if (confirming()) confirming.set(false);
+    if (picker()) picker.set(null);
+    else if (confirming()) confirming.set(false);
     else if (touched()) confirming.set(true);
     else s.go.finishCapture();
   }
   async function save(local = false) {
-    if (busy() || (!local && (disabled() || confirming()))) return;
+    if (busy() || picker() || (!local && (disabled() || confirming()))) return;
     if (!local && !task().text?.trim()) {
       error.set("editor.emptyText");
       return;
@@ -76,41 +81,43 @@ export function CaptureForm({ s }: { s: State }) {
       busy.set(false);
     }
   }
-  function field(key: Field, label: string, hint: string) {
+  function field(key: RequestField, label: string, hint: string) {
+    const catalog = key === "project" || key === "module" ? key : null;
+    const canChoose = () => !!catalog && names(catalog).length > 0;
     return (
       <View class="flex-1 min-w-0 gap-1">
         <Text style={{ fontWeight: 600, color: c().muted, fontSize: 13 }}>{t("editor." + label)}</Text>
-        <Input
-          testID={key}
-          accessibilityLabel={t("editor." + label)}
-          value={task()[key] || ""}
-          readonly={busy()}
-          placeholder={t(hint)}
-          style={{ height: 36 }}
-          onChange={({ value }) => change(key, value)}
-        />
+        <View>
+          <Input
+            testID={key}
+            accessibilityLabel={t("editor." + label)}
+            value={task()[key] || ""}
+            readonly={busy()}
+            placeholder={t(hint)}
+            style={{ height: 36, paddingHorizontal: 10, paddingRight: canChoose() ? 36 : 10 }}
+            onChange={({ value }) => change(key, value)}
+          />
+          <If when={canChoose()}>
+            <View style={{ position: "absolute", right: 2, top: 2 }}>
+              <IconButton
+                s={s}
+                testID={"choose-" + key}
+                accessibilityLabel={t("nav.choose", { field: t("editor." + label) })}
+                icon="chevron-down"
+                iconSize={16}
+                size={32}
+                disabled={busy()}
+                onPress={() => picker.set(catalog)}
+              />
+            </View>
+          </If>
+        </View>
       </View>
     );
   }
-  return (
-    <CapturePanel onCancel={cancel} onSave={() => save()}>
-      <View
-        class="flex-1"
-        style={{
-          backgroundColor: c().surface,
-          borderColor: c().dark ? "#52636D" : "#AABDC1",
-          borderWidth: 1,
-          borderRadius: 16,
-          overflow: "hidden",
-        }}
-      >
-        <View class="flex-row items-center px-4" style={{ height: 48, borderBottomWidth: 1, borderColor: c().line }}>
-          <View class="flex-1 flex-row items-center gap-2" desktop={{ windowDrag: true }} style={{ height: 46 }}>
-            <Icon name={s.logo()} size={22} />
-            <Text role="header" style={{ fontSize: 16, fontWeight: 700, color: c().text }}>{t("capture.title")}</Text>
-          </View>
-          <IconButton s={s} testID="cancel" icon="x" size={32} accessibilityLabel={t("common.cancel")} onPress={cancel} />
-        </View>
+  function form() {
+    return (
+      <>
         <If when={confirming()} else={
           <Scroll class="flex-1" contentStyle={{ paddingHorizontal: 20, paddingVertical: 12, gap: 12 }}>
             <View class="gap-1">
@@ -139,16 +146,16 @@ export function CaptureForm({ s }: { s: State }) {
               </If>
             </View>
             <View class="flex-row gap-3">
-              {field("headline", "headline", "compose.firstLine")}
               {field("project", "project", "editor.projectHint")}
+              {field("module", "module", "editor.moduleHint")}
+              {field("sourcePerson", "sourcePerson", "editor.personHint")}
             </View>
             <View class="flex-row gap-3">
+              {field("headline", "headline", "compose.firstLine")}
               {field("source", "sourceApp", "editor.appHint")}
-              {field("sourcePerson", "sourcePerson", "editor.personHint")}
             </View>
             <If when={more()}>
               <View class="flex-row gap-3">
-                {field("module", "module", "editor.moduleHint")}
                 {field("owner", "owner", "editor.ownerHint")}
                 {field("plan", "planDate", "capture.date")}
                 {field("days", "effort", "editor.estimate")}
@@ -180,6 +187,45 @@ export function CaptureForm({ s }: { s: State }) {
             <Button testID="draft-keep" variant="primary" text={t("uxedit.leave")} disabled={busy()} onPress={() => save(true)} />
           </If>
         </View>
+      </>
+    );
+  }
+  return (
+    <CapturePanel onCancel={cancel} onSave={() => save()}>
+      <View
+        class="flex-1"
+        style={{
+          backgroundColor: c().surface,
+          borderColor: c().dark ? "#52636D" : "#AABDC1",
+          borderWidth: 1,
+          borderRadius: 16,
+          overflow: "hidden",
+        }}
+      >
+        <View class="flex-row items-center px-4" style={{ height: 48, borderBottomWidth: 1, borderColor: c().line }}>
+          <View class="flex-1 flex-row items-center gap-2" desktop={{ windowDrag: true }} style={{ height: 46 }}>
+            <Icon name={s.logo()} size={22} />
+            <Text role="header" style={{ fontSize: 16, fontWeight: 700, color: c().text }}>
+              {picker() ? t("nav.choose", { field: t("editor." + picker()) }) : t("capture.title")}
+            </Text>
+          </View>
+          <IconButton s={s} testID="cancel" icon={picker() ? "chevron-left" : "x"} size={32}
+            accessibilityLabel={t(picker() ? "common.close" : "common.cancel")} onPress={cancel} />
+        </View>
+        <If when={!!picker()} else={form()}>
+          <NameOptions
+            s={s}
+            field={picker() || "project"}
+            names={names(picker() || "project")}
+            selected={task()[picker() || "project"] || ""}
+            taskID={task().id}
+            choose={(value) => {
+              const key = picker();
+              if (key) change(key, value);
+              picker.set(null);
+            }}
+          />
+        </If>
       </View>
     </CapturePanel>
   );

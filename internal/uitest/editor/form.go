@@ -35,6 +35,13 @@ func CompactCreate(t *testing.T, root uitest.View) {
 	}
 	a.Advance(500 * time.Millisecond)
 	a.Screenshot("compact-create")
+	module := a.Find("id:choose-module").WindowFrame()
+	person := a.Find("id:sourcePerson").WindowFrame()
+	owner := a.Find("id:choose-owner").WindowFrame()
+	if person.Origin.Y < module.Origin.Y+module.Size.Height || person.Origin.Y+person.Size.Height > owner.Origin.Y ||
+		person.Origin.Y+person.Size.Height > a.Find("id:save").WindowFrame().Origin.Y {
+		t.Fatalf("requester should be visible between module and assignee: %+v, %+v, %+v", module, person, owner)
+	}
 	const text = "Track order delivery"
 	a.Type("id:text", text)
 	a.WaitFor("text:"+text, time.Second)

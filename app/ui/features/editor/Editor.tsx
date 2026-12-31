@@ -2,7 +2,14 @@ import { HelpNote } from "../../shared/Typography";
 import { ActionFooter, touchAction, sharedRowAction } from "../../shared/ActionFooter";
 import { ActionPanel } from "../../shared/dialogs/ActionPanel";
 import { PageDialog } from "../../shared/dialogs/PageDialog";
-import { RequestFields, NameOptions, type NameField } from "./RequestFields";
+import {
+  RequestFields,
+  NameOptions,
+  requestCatalog,
+  updateField,
+  type NameField,
+  type RequestField,
+} from "./RequestFields";
 import { confirmed, readBook, type Section } from "../studio/design";
 import { BackHandler } from "nsgo/mobile";
 import { Advice } from "./Advice";
@@ -90,18 +97,12 @@ export function Editor({ s }: { s: State }) {
   const splitBack = { request: undefined as (() => void) | undefined };
   let pendingFinish = false,
     addNext = false;
-  const projects = computed(() => {
-    s.revision();
-    return s.go.suggestions("") || [];
-  });
+  const { projects, modules } = requestCatalog(s, draft);
   function matches(names: string[], query = "") {
     const term = query.trim().toLowerCase();
     return names.filter((name) => name.toLowerCase().includes(term)).slice(0, 6);
   }
   const owners = computed(() => matches(s.data().people || [], draft().owner));
-  const modules = computed(() =>
-    draft().project?.trim() ? s.go.suggestions(draft().project || "") || [] : [],
-  );
   const matchingModules = computed(() => {
     const term = draft().module?.trim().toLowerCase();
     if (!term || modules().includes(draft().module || "")) return modules().slice(0, 6);
@@ -301,7 +302,7 @@ export function Editor({ s }: { s: State }) {
     );
   }
   const load = computed(() => s.go.preview(draft().owner || "", draft().plan || "", draft().id));
-  type FieldID = "headline" | "source" | "sourcePerson" | "text" | "project" | "module" | "owner" | "days";
+  type FieldID = Exclude<RequestField, "plan">;
   const fieldsByError: Record<string, string> = {
     "editor.emptyText": "text",
     "editor.needOwner": "owner",
@@ -325,10 +326,8 @@ export function Editor({ s }: { s: State }) {
     if (busy()) return;
     justSaved.set(false);
     if (id === "owner" || id === "days") previous.set(null);
-    const current = draft();
-    const changedProject = id === "project" && current.project?.trim() !== value.trim();
     if (invalid() === id) fieldError.set("");
-    draft.set({ ...current, [id]: value, ...(changedProject ? { module: "" } : {}) });
+    draft.set(updateField(draft(), id, value));
     s.notice.set("");
   }
   function field(id: FieldID, name: string, hint: string) {
@@ -748,12 +747,21 @@ export function Editor({ s }: { s: State }) {
                   <Text style={{ color: c().warn, fontSize: 13 }}>{t(s.notice())}</Text>
                 </If>
                 {field("text", "requirement", "sourceHint")}
-                <RequestFields s={s} task={draft()} choose={choose} />
+                <RequestFields
+                  s={s}
+                  task={draft()}
+                  choose={choose}
+                  sourceFields={
+                    <View class="flex-row gap-3 py-2" style={{ borderBottomWidth: 1, borderColor: c().line }}>
+                      <View class="flex-1 min-w-0">{field("sourcePerson", "sourcePerson", "personHint")}</View>
+                      <View class="flex-1 min-w-0">{field("source", "sourceApp", "appHint")}</View>
+                    </View>
+                  }
+                />
                 <Text class="pt-1" style={{ fontSize: 13, color: c().muted }}>
                   {t("editor.planDate") + (draft().plan ? " · " + draft().plan : "")}
                 </Text>
                 {weeks()}
-                {sourceFields()}
               </View>
             </Scroll>
           }

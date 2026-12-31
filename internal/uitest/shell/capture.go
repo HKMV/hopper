@@ -21,7 +21,7 @@ func CaptureHotKey(t *testing.T, root uitest.View) {
 	if !selection.Available || nsgotest.Target() != "" {
 		t.Skip("requires Windows headless hotkey events")
 	}
-	for _, scenario := range []string{"tray", "minimized", "settings", "finder", "retry", "cancel", "discard", "details", "empty", "slowName", "slowRead", "draft", "manualRetry", "typing"} {
+	for _, scenario := range []string{"tray", "minimized", "settings", "finder", "retry", "cancel", "discard", "classification", "details", "empty", "slowName", "slowRead", "draft", "manualRetry", "typing"} {
 		t.Run(scenario, func(t *testing.T) {
 			const text = "测试选区 123"
 			var calls atomic.Int32
@@ -170,9 +170,36 @@ func CaptureHotKey(t *testing.T, root uitest.View) {
 				closed()
 				a.WaitFor("text:本机草稿 · 1", time.Second)
 				return
-			case "details":
+			case "classification":
+				if panel.Exists("id:owner") || !panel.Exists("id:module") {
+					t.Fatal("module must be available before opening scheduling")
+				}
+				project := panel.Find("id:project").WindowFrame()
+				module := panel.Find("id:module").WindowFrame()
+				person := panel.Find("id:sourcePerson").WindowFrame()
+				if project.Origin.Y != module.Origin.Y || module.Origin.Y != person.Origin.Y ||
+					project.Origin.X+project.Size.Width > module.Origin.X || module.Origin.X+module.Size.Width > person.Origin.X ||
+					person.Origin.X+person.Size.Width > config.Width || person.Origin.Y+person.Size.Height > panel.Find("id:headline").WindowFrame().Origin.Y {
+					t.Fatalf("capture classification layout: %+v %+v %+v", project, module, person)
+				}
+				panel.Type("id:project", "销售")
+				panel.Type("id:module", "报价")
+				panel.Type("id:sourcePerson", "宋琳")
+				panel.Clear("id:project")
+				panel.Type("id:project", "交付")
+				if panel.Find("id:module").Text != "" {
+					t.Fatal("stale module after changing project")
+				}
+				panel.Type("id:module", "排期")
 				panel.Press("id:capture-more")
+				panel.Press("id:capture-more")
+				fire()
+				if calls.Load() != 1 || panel.Find("id:sourcePerson").Text != "宋琳" {
+					t.Fatal("repeated capture lost the requester")
+				}
+			case "details":
 				panel.Type("id:module", "排期模块")
+				panel.Press("id:capture-more")
 				panel.Type("id:owner", "张工")
 				panel.Type("id:plan", "2027-01-04")
 				panel.Type("id:days", "400")
@@ -195,6 +222,29 @@ func CaptureHotKey(t *testing.T, root uitest.View) {
 			}
 			closed()
 			switch scenario {
+			case "classification":
+				c.PressAndSettle("item-1")
+				c.PressAndSettle("assign")
+				c.Wait("sourcePerson")
+				for id, want := range map[string]string{"project": "交付", "module": "排期", "sourcePerson": "宋琳", "source": "测试软件", "owner": ""} {
+					if got := a.Find("id:" + id).Text; got != want {
+						t.Fatalf("saved %s = %q, want %q", id, got, want)
+					}
+				}
+				fire()
+				a.WaitUntil(2*time.Second, func() bool { return len(a.Surfaces()) == 2 })
+				second := a.Surface("id:capture-panel")
+				second.Press("id:choose-project")
+				second.Key("ctrl+enter")
+				second.WaitFor("id:option-交付", time.Second)
+				second.Key("escape")
+				second.Press("id:choose-project")
+				second.Press("id:option-交付")
+				second.Press("id:choose-module")
+				second.Press("id:option-排期")
+				if second.Find("id:module").Text != "排期" || second.Find("id:project").Text != "交付" || second.Find("id:sourcePerson").Text != "" {
+					t.Fatal("catalog selection or fresh requester incorrect")
+				}
 			case "settings":
 				c.Wait("settings-dialog")
 				c.Press("close-settings")
@@ -254,6 +304,10 @@ func nativeCapture(t *testing.T, root uitest.View) {
 	a.WaitUntil(4*time.Second, func() bool { return len(a.Surfaces()) == 2 })
 	w := a.Surface("id:capture-panel")
 	w.WaitFor("id:save", 3*time.Second)
+	w.WaitFor("id:module", time.Second)
+	w.Type("id:project", "订单系统")
+	w.Type("id:module", "订单导出")
+	w.Type("id:sourcePerson", "宋琳")
 	w.Screenshot("capture-window")
 	w.Press("id:capture-more")
 	w.WaitFor("id:owner", time.Second)

@@ -1,5 +1,6 @@
 import { touchAction } from "../../shared/ActionFooter";
 import { computed, signal, Scroll, Text, View } from "nsgo";
+import type { JSX } from "nsgo/jsx-runtime";
 import { Button as Row } from "nsgo/base";
 import { Button, Icon, Input } from "nsgo/ui";
 import { t } from "nsgo/i18n";
@@ -9,7 +10,33 @@ import { actionStyle } from "../../shared/controls";
 
 export type NameField = "project" | "module" | "owner";
 
-export function RequestFields(p: { s: State; task: draft; choose: (field: NameField) => void }) {
+export type RequestField = NameField | "text" | "headline" | "source" | "sourcePerson" | "days" | "plan";
+
+export function requestCatalog(s: State, task: () => draft) {
+  const projects = computed(() => {
+    s.revision();
+    return s.go.suggestions("") || [];
+  });
+  const project = computed(() => task().project?.trim() || "");
+  const modules = computed(() => {
+    s.revision();
+    return project() ? s.go.suggestions(project()) || [] : [];
+  });
+  return { projects, modules };
+}
+
+// A module belongs to one project, whether entered manually or picked from the directory.
+export function updateField(task: draft, key: RequestField, value: string): draft {
+  const changedProject = key === "project" && task.project?.trim() !== value.trim();
+  return { ...task, [key]: value, ...(changedProject ? { module: "" } : {}) };
+}
+
+export function RequestFields(p: {
+  s: State;
+  task: draft;
+  choose: (field: NameField) => void;
+  sourceFields: JSX.Element;
+}) {
   const c = p.s.colors;
   function row(field: NameField, hint: string) {
     return (
@@ -40,13 +67,14 @@ export function RequestFields(p: { s: State; task: draft; choose: (field: NameFi
     <View>
       {row("project", "editor.projectHint")}
       {row("module", "editor.moduleHint")}
+      {p.sourceFields}
       {row("owner", "task.pending")}
     </View>
   );
 }
 
 // Searching never mutates the draft. Commit only the chosen or explicitly
-// entered name, using the editor's project-change rule to clear stale modules.
+// entered name, using the shared project-change rule to clear stale modules.
 export function NameOptions(p: {
   s: State;
   field: NameField;
