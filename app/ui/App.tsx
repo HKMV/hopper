@@ -1,4 +1,5 @@
 import { watchUpdates } from "./features/settings/About";
+import { CloseDialog } from "./shell/CloseDialog";
 import { Finder } from "./shell/Finder";
 import { watchBackups } from "./features/settings/backupSchedule";
 import { Directory } from "./features/directory/Directory";
@@ -32,6 +33,11 @@ function Content(props: { go: Workspace }) {
   const s = createState(props.go),
     c = s.colors,
     inset = safeAreaInsets();
+  if (desktop) {
+    effect(() =>
+      s.go.updateTray(s.prefs().logo || "", t("app.name"), t("windowClose.show"), t("windowClose.exit")),
+    );
+  }
   watchBackups(s);
   watchUpdates(s);
   const popup = () => s.page() !== "home" && !s.data().failed;
@@ -128,6 +134,9 @@ function Content(props: { go: Workspace }) {
         >
           <Editor s={s} />
         </If>
+      </If>
+      <If when={s.go.closeRequested()}>
+        <CloseDialog s={s} />
       </If>
     </View>
   );

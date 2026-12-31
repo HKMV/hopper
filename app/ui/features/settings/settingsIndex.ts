@@ -1,3 +1,4 @@
+import { platform } from "nsgo";
 import { t } from "nsgo/i18n";
 
 export const settingSections = [
@@ -19,6 +20,9 @@ const fields: Record<string, Record<string, string[]>> = {
   interaction: {
     density: ["inbox.density", "inbox.comfortable", "inbox.compact"],
     reduced: ["settings.reduced", "settings.motionHint"],
+    closeAction: ["windows", "linux", "macos"].includes(platform.os)
+      ? ["windowClose.setting", "windowClose.ask", "windowClose.tray", "windowClose.quit"]
+      : [],
     shortcuts: ["settings.shortcuts", "finder.title"],
   },
   captureTab: { capture: ["capture.title", "settings.global", "settings.manual", "finder.hotkey"] },

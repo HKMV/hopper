@@ -14,6 +14,7 @@ import (
 	"github.com/HKMV/hopper/internal/workspace/store"
 	"github.com/HKMV/hopper/internal/workspace/studio"
 	"github.com/HKMV/hopper/internal/workspace/tasks"
+	"github.com/HKMV/hopper/internal/workspace/tray"
 	"github.com/HKMV/hopper/internal/workspace/updates"
 	"github.com/HKMV/hopper/internal/workspace/views"
 	"github.com/nsgo-dev/nsgo-tsx/pkg/tsx"
@@ -32,6 +33,7 @@ type Workspace struct {
 	*studio.Studio
 	history.History
 	*capture.Hotkey
+	*tray.Tray
 	*updates.Updates
 	db         *store.Session
 	scope      *core.Scope
@@ -56,6 +58,7 @@ func openWorkspace(cx *core.Scope) *Workspace {
 		Reports:     reports.New(db, requests),
 		Studio:      studio.New(db, requests, cx.DataDir(), cx.Secrets()),
 		Hotkey:      capture.New(cx, db),
+		Tray:        tray.New(cx),
 		Updates:     updates.New(cx),
 	}
 	cx.Cleanup(func() { _ = w.Close() })

@@ -239,9 +239,9 @@ export function Settings({ s }: { s: State }) {
   }
 
   function row(
-    field: "theme" | "mode" | "language",
+    field: "theme" | "mode" | "language" | "closeAction",
     label: string,
-    options: { value: string; label: string; testID: string }[],
+    options: { value: string; label: string; testID: string; disabled?: () => boolean }[],
   ) {
     return (
       <View
@@ -259,8 +259,14 @@ export function Settings({ s }: { s: State }) {
             equal
             accessibilityLabel={label}
             options={options}
-            value={s.prefs()[field] || "default"}
-            onChange={({ value }) => s.configure({ [field]: value === "default" ? "" : value })}
+            value={field === "closeAction" ? s.go.closeAction() : s.prefs()[field] || "default"}
+            onChange={async ({ value }) => {
+              if (field === "closeAction") {
+                s.notice.set((await s.go.saveCloseAction(value)) ? "" : "settings.error");
+              } else {
+                await s.configure({ [field]: value === "default" ? "" : value });
+              }
+            }}
           />
         </View>
       </View>
@@ -345,6 +351,18 @@ export function Settings({ s }: { s: State }) {
             onChange={({ checked }) => s.setMotion(checked ? "reduced" : "system")}
           />
         </View>
+        <If when={!!s.go.closeAction()}>
+          {row("closeAction", t("windowClose.setting"), [
+            { value: "ask", label: t("windowClose.ask"), testID: "on-close-ask" },
+            {
+              value: "tray",
+              label: t("windowClose.tray"),
+              testID: "on-close-tray",
+              disabled: () => !s.go.trayVisible(),
+            },
+            { value: "quit", label: t("windowClose.quit"), testID: "on-close-quit" },
+          ])}
+        </If>
         <If when={!s.phone()}>
           <View
             class="gap-3 pt-4"

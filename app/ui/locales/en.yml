@@ -1,6 +1,18 @@
 app:
   name: "Hopper"
 
+windowClose:
+  title: "Close Hopper"
+  hint: "Hopper keeps running in the background when hidden. Click the tray icon to restore the window."
+  unavailable: "The system tray is unavailable. You can cancel or quit Hopper."
+  setting: "On window close"
+  ask: "Always ask"
+  tray: "Hide to tray"
+  quit: "Quit"
+  remember: "Remember my choice"
+  show: "Show Hopper"
+  exit: "Quit Hopper"
+
 nav:
   create: "New"
   adjustSheet: "Resize panel"

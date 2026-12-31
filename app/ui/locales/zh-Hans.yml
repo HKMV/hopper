@@ -1,6 +1,18 @@
 app:
   name: "Hopper"
 
+windowClose:
+  title: "关闭 Hopper"
+  hint: "收起到托盘后，Hopper 会继续在后台运行。点击托盘图标即可恢复窗口。"
+  unavailable: "系统托盘暂不可用。你可以取消关闭，或退出 Hopper。"
+  setting: "关闭窗口时"
+  ask: "每次询问"
+  tray: "收起到托盘"
+  quit: "退出"
+  remember: "记住我的选择"
+  show: "显示 Hopper"
+  exit: "退出 Hopper"
+
 nav:
   create: "新建"
   adjustSheet: "调整面板高度"
