@@ -28,6 +28,8 @@ func Advice(t *testing.T, root uitest.View, width int) {
 	} else {
 		a.Type("id:quick-text", "核对订单\n更新审批记录")
 	}
+	a.Settle()
+	a.Screenshot(fmt.Sprintf("quick-split-%d", width))
 	a.Press("id:quick-split")
 	wait("split-edit-T2")
 	press("split-clear")

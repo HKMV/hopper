@@ -21,6 +21,9 @@ import (
 func TestMain(m *testing.M) { nsgotest.Main(m) }
 
 // workflow
+func TestToolbars(t *testing.T)                     { workflow.Toolbars(t, App, 1180) }
+func TestToolbarsTablet(t *testing.T)               { workflow.Toolbars(t, App, 768) }
+func TestToolbarsPhone(t *testing.T)                { workflow.Toolbars(t, App, 320) }
 func TestWorkflow(t *testing.T)                     { workflow.Lifecycle(t, App) }
 func TestPhone(t *testing.T)                        { workflow.Phone(t, App) }
 func TestRequestSearchAndPickerReturn(t *testing.T) { workflow.RequestSearchAndPickerReturn(t, App) }

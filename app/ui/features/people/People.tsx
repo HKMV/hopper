@@ -1,6 +1,6 @@
 import { computed, signal, Text, View, untracked } from "nsgo";
 import { Button as Row, ResizablePanel } from "nsgo/base";
-import { Button, IconButton, Meter, ResizablePanelGroup, Select, Tabs } from "nsgo/ui";
+import { Button, Icon, IconButton, Meter, ResizablePanelGroup, Select } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { group } from "hopper/native";
 import type { State } from "../../state/workspace";
@@ -8,7 +8,8 @@ import { Heading, HelpIcon, Note } from "../../shared/Typography";
 import { ScheduleMatrix } from "./ScheduleMatrix";
 import { Cards } from "../../shared/tasks/TaskCards";
 import { PeriodOverview } from "../../shared/schedule/Timeline";
-import { touchTab, viewPreference } from "../../shared/viewPreference";
+import { ScheduleTabs } from "../../shared/schedule/ScheduleTabs";
+import { viewPreference } from "../../shared/viewPreference";
 import { peopleColumn } from "./peopleColumn";
 import { rowAction } from "../../shared/controls";
 
@@ -224,26 +225,22 @@ export function People({ s }: { s: State }) {
   return (
     <View style={{ gap: compact() ? 8 : 12 }}>
       <If when={!report()}>
-        <View class="flex-row items-center gap-1">
-          <View class="flex-1 min-w-0" style={{ maxWidth: 480 }}>
-            <Tabs
-              variant="underline"
-              equal
-              tabStyle={touchTab}
-              accessibilityLabel={t("team.workload")}
-              value={mode.current()}
-              options={modes.map((value) => ({
-                value,
-                label: t("views." + value),
-                testID: "people-view-" + value,
-              }))}
-              onChange={({ value }) => {
-                s.returnCell.set(null);
-                owner.set("");
-                mode.select(value);
-              }}
-            />
-          </View>
+        <View class="flex-row items-center justify-between gap-2">
+          <ScheduleTabs
+            accessibilityLabel={t("team.workload")}
+            value={mode.current()}
+            options={modes.map((value, index) => ({
+              value,
+              icon: ["chart-no-axes-column", "calendar-days", "clipboard-list"][index],
+              label: t("views." + value),
+              testID: "people-view-" + value,
+            }))}
+            onChange={({ value }) => {
+              s.returnCell.set(null);
+              owner.set("");
+              mode.select(value);
+            }}
+          />
           <If
             when={!compact()}
             else={
@@ -261,16 +258,17 @@ export function People({ s }: { s: State }) {
               </If>
             }
           >
-            <View style={{ flexGrow: 1 }} />
-            {sorting()}
-            <Button
-              testID="manage-people"
-              icon="users"
-              text={t("directory.people")}
-              variant="tinted"
-              style={rowAction}
-              onPress={() => s.page.set("person")}
-            />
+            <View class="flex-row items-center gap-2">
+              {sorting()}
+              <Button
+                testID="manage-people"
+                icon="users"
+                text={t("directory.people")}
+                variant="outline"
+                style={rowAction}
+                onPress={() => s.page.set("person")}
+              />
+            </View>
           </If>
         </View>
         <If
@@ -292,7 +290,15 @@ export function People({ s }: { s: State }) {
           <ScheduleMatrix s={s} />
         </If>
         <If when={!s.data().count}>
-          <Note s={s} text={t("team.noPlans")} />
+          <If when={!groups().length} else={<Note s={s} text={t("team.noPlans")} />}>
+            <View
+              class="items-center justify-center gap-3 rounded-xl py-6"
+              style={{ backgroundColor: c().track }}
+            >
+              <Icon name="calendar-days" size={24} color={c().muted} />
+              <Note s={s} text={t("team.noPlans")} />
+            </View>
+          </If>
         </If>
       </If>
       <If when={report() || mode.current() !== "matrix"}>

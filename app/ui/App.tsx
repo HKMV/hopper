@@ -34,6 +34,9 @@ function Content(props: { go: Workspace }) {
   watchBackups(s);
   const popup = () => s.page() !== "home" && !s.data().failed;
   const settings = () => s.page() === "settings";
+  // Leave the bottom of the compact pool clear for quick capture. Keep the
+  // same toast host across editor saves, since changing placement remounts it.
+  const bottomFeedback = () => s.phone() && s.tab() !== 0;
   // Changing navigation shells remounts Home. Keep the owner of an open
   // action alive until it closes. Its form still adapts to the live width.
   const compactShell = signal(s.phone());
@@ -85,8 +88,8 @@ function Content(props: { go: Workspace }) {
         <Toasts
           testID="work-feedback"
           ref={s.toasts.set}
-          placement={s.phone() ? "bottom" : "top"}
-          inset={s.phone() ? 128 : 40}
+          placement={bottomFeedback() ? "bottom" : "top"}
+          inset={bottomFeedback() ? 128 : s.phone() ? 52 : 40}
           closeAccessibilityLabel={t("common.close")}
         />
       </If>

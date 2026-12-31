@@ -24,6 +24,7 @@ import { BoardActions, boardDraft } from "../../shared/tasks/BoardActions";
 import { BoardBatch } from "./BoardBatch";
 import { BoardDetail } from "./BoardDetail";
 import { BoardFilters, matchesBoard, type BoardFilter } from "./BoardFilters";
+import { ScheduleTabs } from "../../shared/schedule/ScheduleTabs";
 import { actionStyle, rowAction } from "../../shared/controls";
 
 const gutter = 12;
@@ -34,8 +35,6 @@ export function Board({ s }: { s: State }) {
   const split = viewPreference(s, "boardSplit", ["off", "on", "detail"]);
   const canSplit = () => !s.phone() && s.availableWidth() >= 1200;
   const sideBySide = () => canSplit() && split.current() === "on";
-  const canInspect = () => !s.phone() && s.availableWidth() >= 860;
-  const inspecting = () => canInspect() && split.current() === "detail";
   const detailsWidth = signal(0);
   // Persist a settled divider width, not every intermediate drag position.
   const widthKey = "hopper.views.boardDetailWidth";
@@ -127,6 +126,8 @@ export function Board({ s }: { s: State }) {
     return visible().filter((row) => ids.has(row.id));
   });
   const current = computed(() => visible().find((row) => row.id === focused()) || visible()[0]);
+  const canInspect = () => !s.phone() && s.availableWidth() >= 860 && !!current();
+  const inspecting = () => canInspect() && split.current() === "detail";
   const chosen = (id: number) =>
     selecting() ? selection().includes(id) : inspecting() && current()?.id === id;
   function toggle(id: number) {
@@ -506,33 +507,32 @@ export function Board({ s }: { s: State }) {
   function lanes() {
     return (
       <View class="flex-1 min-w-0" style={{ gap: s.phone() ? 8 : 12 }}>
-        <View
-          class="flex-row flex-wrap items-center justify-between gap-2"
-          testID={s.phone() && narrow() ? "board-stage-" + s.lane() : undefined}
-        >
-          <If when={!s.phone()}>
-            <Heading s={s} title={t("board.title")} />
-            <View class="flex-1" />
-            <If when={!narrow() && !selecting()}>
+        <If when={!!visible().length}>
+          <View
+            class="flex-row flex-wrap items-center gap-2"
+            testID={s.phone() && narrow() ? "board-stage-" + s.lane() : undefined}
+          >
+            <If when={visible().length > count() && !!count()}>
+              <Text testID="board-unscheduled" style={{ fontSize: 13, color: c().muted }}>
+                {t("uxboard.backlog", { count: visible().length - count() })}
+              </Text>
+            </If>
+            <Text testID="board-rate" style={{ fontSize: 13, color: c().accent, fontWeight: 600 }}>
+              {count()
+                ? t("boardNext.progress", { count: count(), done: done(), percent: percent() })
+                : t("uxboard.none")}
+            </Text>
+            <If when={plannedDays() > 0}>
+              <Text testID="board-planned-days" style={{ fontSize: 13, color: c().muted }}>
+                {t("advice.estimate", { days: plannedDays() })}
+              </Text>
+            </If>
+            <If when={!s.phone() && !narrow() && !selecting()}>
+              <View class="flex-1" />
               <Note s={s} text={t("uxboard.drag")} />
             </If>
-          </If>
-          <If when={visible().length > count() && !!count()}>
-            <Text testID="board-unscheduled" style={{ fontSize: 13, color: c().muted }}>
-              {t("uxboard.backlog", { count: visible().length - count() })}
-            </Text>
-          </If>
-          <Text testID="board-rate" style={{ fontSize: 13, color: c().accent, fontWeight: 600 }}>
-            {count()
-              ? t("boardNext.progress", { count: count(), done: done(), percent: percent() })
-              : t("uxboard.none")}
-          </Text>
-          <If when={plannedDays() > 0}>
-            <Text testID="board-planned-days" style={{ fontSize: 13, color: c().muted }}>
-              {t("advice.estimate", { days: plannedDays() })}
-            </Text>
-          </If>
-        </View>
+          </View>
+        </If>
         <If when={!!count()}>
           <View
             testID="board-track"
@@ -643,64 +643,81 @@ export function Board({ s }: { s: State }) {
   });
   return (
     <View class="gap-3">
-      <View class="flex-row flex-wrap items-center gap-2">
-        <View class="flex-1 min-w-0" style={{ maxWidth: 480 }}>
-          <Tabs
-            variant="underline"
-            tabStyle={touchTab}
-            equal
-            value={mode.current()}
-            accessibilityLabel={t("nav.board")}
-            options={["board", "calendar", "stats"].map((value) => ({
-              value,
-              label: t(value === "board" ? "nav.board" : "views." + value),
-              testID: "board-view-" + value,
-            }))}
-            onChange={({ value }) => {
-              resetSelection();
-              mode.select(value);
-            }}
-          />
+      <View class="flex-row items-center justify-between gap-2">
+        <ScheduleTabs
+          value={mode.current()}
+          accessibilityLabel={t("nav.board")}
+          options={["board", "calendar", "stats"].map((value, index) => ({
+            value,
+            icon: ["columns-3", "calendar-days", "chart-no-axes-column"][index],
+            label: t(value === "board" ? "nav.board" : "views." + value),
+            testID: "board-view-" + value,
+          }))}
+          onChange={({ value }) => {
+            resetSelection();
+            mode.select(value);
+          }}
+        />
+        <View class="flex-row items-center gap-2" style={{ minWidth: s.phone() ? rowAction.height : 0 }}>
+          <If when={mode.current() !== "calendar" && !selecting()}>
+            <If
+              when={s.phone()}
+              else={
+                <Button
+                  testID="board-filters"
+                  icon="sliders-horizontal"
+                  text={t("inbox.filters")}
+                  variant={summary() ? "tinted" : "outline"}
+                  style={rowAction}
+                  onPress={() => filtering.set(true)}
+                />
+              }
+            >
+              <IconButton
+                testID="board-filters"
+                icon="sliders-horizontal"
+                size={rowAction.height}
+                iconSize={18}
+                accessibilityLabel={t("inbox.filters")}
+                tooltip={t("inbox.filters")}
+                tint={summary() ? c().accent : c().muted}
+                onPress={() => filtering.set(true)}
+              />
+            </If>
+          </If>
+          <If
+            when={
+              mode.current() === "board" &&
+              (selecting() || (!!visible().length && (!s.phone() || s.medium())))
+            }
+          >
+            <Button
+              testID="board-multi"
+              variant={selecting() ? "tinted" : "outline"}
+              style={rowAction}
+              text={t(selecting() ? "common.cancel" : "inbox.multi")}
+              onPress={() => (selecting() ? resetSelection() : selecting.set(true))}
+            />
+          </If>
+          <If when={mode.current() === "board" && canInspect() && !selecting()}>
+            <Button
+              testID="board-detail-toggle"
+              variant={inspecting() ? "tinted" : "outline"}
+              style={rowAction}
+              text={t(inspecting() ? "boardNext.single" : "boardNext.detail")}
+              onPress={() => split.select(inspecting() ? "off" : "detail")}
+            />
+          </If>
+          <If when={mode.current() === "board" && canSplit() && !selecting()}>
+            <Button
+              testID="board-side-calendar"
+              text={t(sideBySide() ? "views.single" : "views.split")}
+              variant={sideBySide() ? "tinted" : "outline"}
+              style={rowAction}
+              onPress={() => split.select(sideBySide() ? "off" : "on")}
+            />
+          </If>
         </View>
-        <If when={mode.current() !== "calendar" && !selecting()}>
-          <IconButton
-            testID="board-filters"
-            icon="sliders-horizontal"
-            size={rowAction.height}
-            iconSize={18}
-            accessibilityLabel={t("inbox.filters")}
-            tooltip={t("inbox.filters")}
-            tint={summary() ? c().accent : c().muted}
-            onPress={() => filtering.set(true)}
-          />
-        </If>
-        <If when={mode.current() === "board" && (!s.phone() || s.medium() || selecting())}>
-          <Button
-            testID="board-multi"
-            variant={selecting() ? "tinted" : "secondary"}
-            style={rowAction}
-            text={t(selecting() ? "common.cancel" : "inbox.multi")}
-            onPress={() => (selecting() ? resetSelection() : selecting.set(true))}
-          />
-        </If>
-        <If when={mode.current() === "board" && canInspect() && !selecting()}>
-          <Button
-            testID="board-detail-toggle"
-            variant={inspecting() ? "tinted" : "secondary"}
-            style={rowAction}
-            text={t(inspecting() ? "boardNext.single" : "boardNext.detail")}
-            onPress={() => split.select(inspecting() ? "off" : "detail")}
-          />
-        </If>
-        <If when={mode.current() === "board" && canSplit() && !selecting()}>
-          <Button
-            testID="board-side-calendar"
-            text={t(sideBySide() ? "views.single" : "views.split")}
-            variant="secondary"
-            style={actionStyle(s)}
-            onPress={() => split.select(sideBySide() ? "off" : "on")}
-          />
-        </If>
       </View>
       <If when={mode.current() !== "calendar" && !selecting() && (!!summary() || !!issueCount())}>
         <View class="flex-row items-center gap-2">
@@ -780,7 +797,7 @@ export function Board({ s }: { s: State }) {
               maxSize={inspecting() ? s.availableWidth() - 475 : null}
               onResize={({ size }) => resize(size)}
             >
-              <If when={inspecting() && !!current()}>
+              <If when={inspecting()}>
                 <View class="pl-2">
                   <BoardDetail s={s} row={current()!} open={open} />
                 </View>

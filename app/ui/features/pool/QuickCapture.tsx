@@ -1,10 +1,9 @@
-import { sharedRowAction } from "../../shared/ActionFooter";
 import { animateDisclosure } from "../../shared/motion";
 import { Clipboard, Keyboard, signal, windowSize, keyboardFrame, Text, View, type YNode } from "nsgo";
 import { Button, IconButton, Input } from "nsgo/ui";
 import { t } from "nsgo/i18n";
 import type { State } from "../../state/workspace";
-import { actionStyle } from "../../shared/controls";
+import { actionStyle, rowAction } from "../../shared/controls";
 
 // Keep the native field mounted when the first request turns an empty pool
 // into a list. SubmitBehaviorSubmit (1) keeps focus and allows Shift+Enter.
@@ -61,6 +60,40 @@ export function QuickCapture(p: { s: State; onSaved: (id: number) => void; onFoc
       s.notice.set("capture.denied");
     }
   }
+  // Let each label keep its natural width before sharing the remaining space.
+  const buttonStyle = () => (s.phone() ? { ...rowAction, flexGrow: 1 } : actionStyle(s));
+  const buttonSize = () =>
+    windowSize().width < 360 && expanded() && !empty() && !s.quickText() ? "small" : "default";
+  function pasteButton() {
+    return (
+      <Button
+        testID="quick-paste"
+        size={buttonSize()}
+        style={full() ? buttonStyle() : actionStyle(s)}
+        text={t("capture.paste")}
+        variant="outline"
+        onPress={paste}
+      />
+    );
+  }
+  function toggleButton() {
+    return (
+      <If when={!empty() && !s.quickText()}>
+        <IconButton
+          testID="expand-quick"
+          size={actionStyle(s).height}
+          icon={expanded() ? (s.phone() ? "chevron-down" : "x") : "plus"}
+          accessibilityLabel={t(expanded() ? "inbox.minimize" : "inbox.expand")}
+          onPress={() => {
+            animateDisclosure(s);
+            expanded.set(!expanded());
+            if (expanded()) input?.focus();
+            else if (s.phone()) input?.blur();
+          }}
+        />
+      </If>
+    );
+  }
   return (
     <View
       class="rounded-xl gap-2"
@@ -93,41 +126,25 @@ export function QuickCapture(p: { s: State; onSaved: (id: number) => void; onFoc
             }}
           />
         </View>
-        <If when={!s.quickText()}>
-          <Button
-            testID="quick-paste"
-            style={actionStyle(s)}
-            text={t("capture.paste")}
-            variant="tinted"
-            onPress={paste}
-          />
-          <If when={!empty()}>
-            <IconButton
-              testID="expand-quick"
-              size={actionStyle(s).height}
-              icon={expanded() ? (s.phone() ? "chevron-down" : "x") : "plus"}
-              accessibilityLabel={t(expanded() ? "inbox.minimize" : "inbox.expand")}
-              onPress={() => {
-                animateDisclosure(s);
-                expanded.set(!expanded());
-                if (expanded()) input?.focus();
-                else if (s.phone()) input?.blur();
-              }}
-            />
-          </If>
+        <If when={!full()}>
+          {pasteButton()}
+          {toggleButton()}
         </If>
       </View>
       <If when={full()}>
         <View class="flex-row items-center gap-2">
+          {toggleButton()}
           <If when={!s.phone()}>
-            <Text class="flex-1" style={{ fontSize: 12, color: c().muted }}>
+            <Text class="flex-1 min-w-0" style={{ fontSize: 12, color: c().muted }}>
               {t("inbox.shortcut")}
             </Text>
           </If>
+          <If when={!s.quickText()}>{pasteButton()}</If>
           <If when={s.quickText().trim().includes("\n")}>
             <Button
               testID="quick-split"
-              style={s.phone() ? sharedRowAction : actionStyle(s)}
+              size={buttonSize()}
+              style={buttonStyle()}
               textStyle={{ flexShrink: 1, minWidth: 0 }}
               variant="outline"
               disabled={saving()}
@@ -137,7 +154,8 @@ export function QuickCapture(p: { s: State; onSaved: (id: number) => void; onFoc
           </If>
           <Button
             testID="capture"
-            style={s.phone() ? sharedRowAction : actionStyle(s)}
+            size={buttonSize()}
+            style={buttonStyle()}
             textStyle={{ flexShrink: 1, minWidth: 0 }}
             variant="secondary"
             disabled={saving()}
@@ -146,7 +164,8 @@ export function QuickCapture(p: { s: State; onSaved: (id: number) => void; onFoc
           />
           <Button
             testID="quick-save"
-            style={s.phone() ? sharedRowAction : actionStyle(s)}
+            size={buttonSize()}
+            style={buttonStyle()}
             textStyle={{ flexShrink: 1, minWidth: 0 }}
             variant="primary"
             text={t("inbox.collect")}
