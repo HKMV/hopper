@@ -4,6 +4,8 @@ param(
     [string[]]$Target = @('windows_x64'),
     [string]$SevenZip,
     [string]$InnoSetup,
+    [string]$AndroidKeystore,
+    [string]$AndroidKeyAlias,
     [switch]$FullRuntime
 )
 
@@ -35,7 +37,14 @@ try {
     # Keep inlining enabled in ordinary builds and in the caller's shell.
     $env:GOFLAGS = "$(go env GOFLAGS) -gcflags=all=-l".Trim()
     if ($LASTEXITCODE) { throw 'go env GOFLAGS failed' }
-    go tool nsgo build -target ($Target -join ',') -output $out ./app
+    # nsgo reads both passwords from the environment. Keep them off the command line.
+    $sign = @()
+    if ($AndroidKeyAlias -and !$AndroidKeystore) { throw 'AndroidKeyAlias requires AndroidKeystore' }
+    if ($AndroidKeystore) {
+        $sign += @('-keystore', (Resolve-Path -LiteralPath $AndroidKeystore).Path)
+        if ($AndroidKeyAlias) { $sign += @('-key-alias', $AndroidKeyAlias) }
+    }
+    go tool nsgo build -target ($Target -join ',') -output $out @sign ./app
     if ($LASTEXITCODE) { throw 'nsgo build failed' }
 } finally {
     $env:GOFLAGS = $oldFlags
@@ -54,7 +63,7 @@ if ($InnoSetup) {
     if ($LASTEXITCODE) { throw 'Inno Setup compilation failed' }
     $setup = Join-Path $out "releases/$name.exe"
     $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
-    "$hash  $name.exe" | Set-Content "$setup.sha256" -Encoding ascii
+    "$hash  $name.exe`n" | Set-Content "$setup.sha256" -Encoding ascii -NoNewline
 }
 
 if ($SevenZip) {
@@ -69,7 +78,7 @@ if ($SevenZip) {
         if ($LASTEXITCODE) { throw '7-Zip verification failed' }
         Move-Item $temp $archive -Force
         $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-        "$hash  $(Split-Path $archive -Leaf)" | Set-Content "$archive.sha256" -Encoding ascii
+        "$hash  $(Split-Path $archive -Leaf)`n" | Set-Content "$archive.sha256" -Encoding ascii -NoNewline
     } finally {
         Pop-Location
     }

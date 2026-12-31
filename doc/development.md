@@ -75,3 +75,40 @@ go tool nsgo build -target windows_x64,android_arm64 ./app
 | `windows-x64-portable.7z` | 解压后运行 `Hopper.exe`。 |
 
 三种方式共用当前用户的应用数据目录。免安装包仍使用该目录保存数据。
+
+## GitHub 发布
+
+[Release 工作流](../.github/workflows/release.yml)在推送 `vX.Y.Z` 标签时发布正式版。`vX.Y.Z-rc.1` 等带后缀的标签会标为预发布版。两者都要求 [nsgo.yaml](../app/nsgo.yaml) 的 `version` 为对应的三段数字 `X.Y.Z`。安装包沿用这个数字版本。
+
+先提交版本修改，再给该提交打标签。以下以 `0.2.0` 为例，`notes.md` 是本地准备的发布说明，`--cleanup=verbatim` 会保留 Markdown 标题。
+
+```sh
+git tag -a v0.2.0 -F notes.md --cleanup=verbatim
+git push origin v0.2.0
+```
+
+在 GitHub 的 **Actions → Release → Run workflow** 输入已有标签可重跑。工作流按标签检出代码，依次使用附注标签全文、提交正文或提交标题作为说明。重跑会覆盖同名附件并更新说明。仓库早期的 `v0.1.0` 使用旧目录结构，无法用这套流程重建。
+
+`nsgo check`、Go 测试和所有平台构建通过后，工作流校验产物并发布 `SHA256SUMS.txt`。只有发布任务使用 `GITHUB_TOKEN` 的 `contents: write` 权限，无需个人访问令牌。
+
+| 平台 | 发布文件 |
+| --- | --- |
+| Windows x64 | 标准安装包、精简安装包和免安装 7z |
+| Linux x64 | Debian、Arch Linux、AppImage 及其 zsync 索引 |
+| macOS ARM64 | DMG，应用使用临时签名，未经 Apple 公证 |
+| Android ARM64 | APK，未配置签名时文件名以 `-debug.apk` 结尾 |
+| iOS | `-ios-unsigned.ipa`，自行签名后才能安装 |
+| Web | 静态站点 ZIP |
+
+### Android 签名
+
+正式分发前，在仓库 **Settings → Secrets and variables → Actions** 配置以下仓库密钥。保管好原始签名库，后续版本必须沿用同一签名才能覆盖安装。未配置时，每次构建使用临时测试签名。卸载测试版前先备份数据。
+
+| Secret | 内容 |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | PKCS#12 或 JKS 文件的 Base64 内容 |
+| `ANDROID_KEYSTORE_PASSWORD` | 签名库密码 |
+| `ANDROID_KEY_ALIAS` | 多个密钥时指定别名，只有一个时可省略 |
+| `ANDROID_KEY_PASSWORD` | 私钥密码，与签名库密码相同时可省略 |
+
+本地构建可通过 `-AndroidKeystore` 和 `-AndroidKeyAlias` 指定签名库路径和别名。nsgo 从环境变量 `NSGO_KEYSTORE_PASSWORD` 和 `NSGO_KEY_PASSWORD` 读取密码。不要把签名库、Base64 内容或密码提交到仓库。
