@@ -7,7 +7,7 @@
 桌面、平板、手机和 Web 共用一套 nsgo TSX 界面。Go 负责校验、任务状态、排期、统计和持久化。
 
 1. [main.go](../app/main.go) 创建窗口，`compiler.App` 加载 [App.tsx](../app/ui/App.tsx)。根视图创建 `hopper/native` 的 `Workspace`，加载本机数据后挂载页面。
-2. 用户在[编辑器](../app/ui/features/editor/Editor.tsx)中填写草稿。Windows 快捷采集还会带入选区和来源软件。来源人独立于负责人，不加入人员目录。
+2. 用户在[编辑器](../app/ui/features/editor/Editor.tsx)中填写草稿。Windows 快捷键通过[独立浮窗](../internal/workspace/capture/panel.go)展示[采集表单](../app/ui/features/editor/CaptureForm.tsx)，带入选区和来源软件。浮窗与主窗口各自管理草稿，共用工作区的保存和刷新逻辑。来源人独立于负责人，不加入人员目录。
 3. [Workspace](../internal/workspace/workspace.go) 通过 Go 结构体嵌入向 TSX 暴露功能方法。保存经过 [tasks](../internal/workspace/tasks/editor.go) 和 [planner](../internal/planner/task.go) 校验，拆分时再校验依赖和重复项。
 4. 各功能共享一个 [store.Session](../internal/workspace/store/session.go)。写入方持有 `Writer`，覆盖读取、校验和提交全过程。提交成功后发布新快照并递增工作区版本。读取方将快照视为只读。
 5. [views](../internal/workspace/views/) 从快照生成任务卡、日历和排期矩阵。TSX 刷新受影响的视图。

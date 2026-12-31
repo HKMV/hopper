@@ -200,6 +200,11 @@ settings:
   error: "偏好设置保存失败"
 
 capture:
+  draftHint: "暂存后可从需求池的本机草稿继续编辑。"
+  more: "更多选项"
+  less: "收起选项"
+  save: "保存  Ctrl+Enter"
+  date: "YYYY-MM-DD"
   readySummary: "选中文字后按 Ctrl+Alt+H 采集。"
   manualSummary: "粘贴原文后填写来源软件。"
   title: "快速采集"
@@ -210,6 +215,7 @@ capture:
   pending: "正在注册 Ctrl+Alt+H…"
   off: "全局快捷键 Ctrl+Alt+H 已关闭。"
   selected: "已带入选中文字，请核对来源后保存。"
+  retry: "未读到选中文字。可回到原窗口重新选择，按 Ctrl+Alt+H 重试，或直接粘贴。"
   missing: "没有读到选中文字，请复制后点粘贴，或直接输入。"
   empty: "剪贴板中没有文字。"
   denied: "无法读取剪贴板，请在输入框中手动粘贴。"

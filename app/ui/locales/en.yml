@@ -200,6 +200,11 @@ settings:
   error: "Could not save preferences"
 
 capture:
+  draftHint: "Keep this draft on this device to finish it later from the inbox."
+  more: "More options"
+  less: "Fewer options"
+  save: "Save  Ctrl+Enter"
+  date: "YYYY-MM-DD"
   readySummary: "Select text and press Ctrl+Alt+H."
   manualSummary: "Paste the text and enter the source app."
   title: "Quick capture"
@@ -210,6 +215,7 @@ capture:
   pending: "Registering Ctrl+Alt+H…"
   off: "Global shortcut Ctrl+Alt+H is off."
   selected: "Selected text imported. Check the source before saving."
+  retry: "No text captured. Reselect it in the source window and press Ctrl+Alt+H to retry, or paste it here."
   missing: "No selection available. Copy and tap Paste, or type the request."
   empty: "No text on the clipboard."
   denied: "Clipboard unavailable. Paste directly into the text field."

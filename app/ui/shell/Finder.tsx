@@ -60,7 +60,7 @@ export function Finder({ s }: { s: State }) {
         label: hit.title || "#" + hit.id,
         context: "#" + hit.id + " · " + (hit.excerpt || t("nav.pool")),
         icon: "file-text",
-        open: () => s.edit(hit.id, null, true),
+        open: () => s.edit(hit.id, true),
       });
     return rows;
   });

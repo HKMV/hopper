@@ -66,9 +66,21 @@ func Read(source uintptr) string {
 	if source == 0 || source != Foreground() {
 		return ""
 	}
+	var pid uint32
+	windows.GetWindowThreadProcessId(windows.HWND(source), &pid)
+	if pid == 0 {
+		return ""
+	}
+	hwnd := focusedWindow(source, pid)
+	var edit windows.HWND
+	if standardEdit(hwnd) {
+		edit = hwnd
+	}
+	sameFocus := func() bool { return source == Foreground() && (hwnd == 0 || hwnd == focusedWindow(source, pid)) }
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	if err := windows.CoInitializeEx(0, windows.COINIT_MULTITHREADED); err != nil {
+	// S_FALSE also succeeds and requires a matching CoUninitialize.
+	if err := windows.CoInitializeEx(0, windows.COINIT_MULTITHREADED); err != nil && err != syscall.Errno(1) {
 		return ""
 	}
 	defer windows.CoUninitialize()
@@ -78,12 +90,23 @@ func Read(source uintptr) string {
 		return ""
 	}
 	defer client.release()
-	var pid uint32
-	windows.GetWindowThreadProcessId(windows.HWND(source), &pid)
-	if pid == 0 {
-		return ""
+	// Accessibility trees can appear a few frames after the first request.
+	// Retry transient missing focus, patterns and empty ranges, not unsafe controls.
+	for attempt := 0; attempt < 5 && sameFocus(); attempt++ {
+		text, retry := client.focusedText(source, pid, edit)
+		if !sameFocus() {
+			return ""
+		}
+		if text != "" || !retry || attempt == 4 {
+			return text
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
-	pattern := client.focusedText(source, pid)
+	return ""
+}
+
+// Consume the pattern returned by GetCurrentPattern, including a nil result.
+func (pattern *object) selection() string {
 	if pattern == nil {
 		return ""
 	}
@@ -93,31 +116,45 @@ func Read(source uintptr) string {
 		return ""
 	}
 	defer ranges.release()
-	if n, ok := ranges.number(3); !ok || n != 1 {
+	n, ok := ranges.number(3)
+	if !ok || n < 1 || n > 64 {
 		return ""
 	}
-	selected := ranges.result(4, 0) // GetElement(0)
-	if selected == nil {
-		return ""
+	var parts []string
+	for i := int32(0); i < n; i++ {
+		selected := ranges.result(4, uintptr(i)) // GetElement
+		if selected == nil {
+			return ""
+		}
+		text := selected.rangeText()
+		selected.release()
+		if text != "" {
+			parts = append(parts, text)
+		}
 	}
-	defer selected.release()
+	return strings.Join(parts, "\n")
+}
+
+func (selected *object) rangeText() string {
 	var text *uint16
-	hr, _, _ = syscall.SyscallN(selected.method(12), uintptr(unsafe.Pointer(selected)), ^uintptr(0), uintptr(unsafe.Pointer(&text))) // GetText(-1)
+	hr, _, _ := syscall.SyscallN(selected.method(12), uintptr(unsafe.Pointer(selected)), ^uintptr(0), uintptr(unsafe.Pointer(&text))) // GetText(-1)
 	if int32(hr) < 0 || text == nil {
 		return ""
 	}
 	defer freeString.Call(uintptr(unsafe.Pointer(text)))
-	if source != Foreground() {
-		return ""
-	}
 	size, _, _ := stringLength.Call(uintptr(unsafe.Pointer(text)))
-	return strings.TrimSpace(strings.ReplaceAll(windows.UTF16ToString(unsafe.Slice(text, uint32(size))), "\r\n", "\n"))
+	return normalize(windows.UTF16ToString(unsafe.Slice(text, uint32(size))))
+}
+
+func normalize(text string) string {
+	return strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))
 }
 
 const (
+	editControl     = 50004
 	menuItemControl = 50011
 	documentControl = 50030
-	paneControl     = 50033
+	windowControl   = 50032
 	textPatternID   = 10014
 )
 
@@ -130,44 +167,79 @@ func (o *object) readable(pid uint32) bool {
 	return ok && password == 0
 }
 
-func (client *object) focusedText(source uintptr, pid uint32) *object {
-	// Chromium can initially expose only the host pane while enabling accessibility.
-	// Re-query the focused element, never other tabs or background windows.
-	const retries = 4
-	for attempt := 0; ; attempt++ {
-		if source != Foreground() {
-			return nil
+// The second result allows a short retry for a provider that is still starting.
+func (client *object) focusedText(source uintptr, pid uint32, edit windows.HWND) (string, bool) {
+	var focus *object
+	if edit != 0 {
+		focus = client.result(6, uintptr(edit)) // ElementFromHandle
+	} else {
+		focus = client.result(8) // GetFocusedElement
+	}
+	if focus == nil {
+		return "", true
+	}
+	defer focus.release()
+	if !focus.readable(pid) {
+		return "", false
+	}
+	role, ok := focus.number(21)
+	if !ok {
+		return "", false
+	}
+	if text := focus.result(16, textPatternID).selection(); text != "" {
+		return text, false
+	}
+	if source != Foreground() {
+		return "", false
+	}
+	switch role {
+	case menuItemControl:
+		return client.notepadText(source, pid).selection(), true
+	case editControl:
+		if edit != 0 && focusedWindow(source, pid) == edit {
+			return editSelection(edit), false
 		}
-		focus := client.result(8) // GetFocusedElement
-		if focus == nil {
-			return nil
-		}
-		if !focus.readable(pid) {
-			focus.release()
-			return nil
-		}
-		pattern := focus.result(16, textPatternID) // GetCurrentPattern
-		if pattern != nil {
-			focus.release()
-			return pattern
-		}
-		role, ok := focus.number(21) // CurrentControlType
-		focus.release()
-		if !ok {
-			return nil
-		}
-		switch role {
-		case menuItemControl:
-			return client.notepadText(source, pid)
-		case paneControl:
-			if attempt == retries {
-				return nil
-			}
-			time.Sleep(50 * time.Millisecond)
-		default:
-			return nil
+	case documentControl:
+		// A caret in this document is not a selection in an enclosing document.
+	default:
+		// A link, text run or group can have focus while only its containing
+		// document implements TextPattern. Do not search sibling documents.
+		if text := client.parentText(focus, pid); text != "" {
+			return text, false
 		}
 	}
+	return "", true
+}
+
+func (client *object) parentText(focus *object, pid uint32) string {
+	walker := client.result(16) // RawViewWalker
+	if walker == nil {
+		return ""
+	}
+	defer walker.release()
+	for depth := 0; depth < 10; depth++ {
+		parent := walker.result(3, uintptr(unsafe.Pointer(focus))) // GetParentElement
+		if parent == nil {
+			return ""
+		}
+		defer parent.release()
+		if !parent.readable(pid) {
+			return ""
+		}
+		role, ok := parent.number(21)
+		if !ok || role == windowControl {
+			return ""
+		}
+		if role == documentControl || role == editControl {
+			hidden, ok := parent.number(38)
+			if !ok || hidden != 0 {
+				return ""
+			}
+			return parent.result(16, textPatternID).selection()
+		}
+		focus = parent
+	}
+	return ""
 }
 
 // Releasing Alt can move Notepad's UIA focus to a menu item while its

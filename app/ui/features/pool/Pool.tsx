@@ -248,7 +248,7 @@ export function Pool({ s }: { s: State }) {
     if (phone() || s.page() !== "home" || editing().length || filters() || multi() || s.panelOpen())
       return false;
     if (key === "up" || key === "down") move(id, key === "up" ? -1 : 1);
-    else if (key === "enter" || key === "space") s.edit(id, null, true);
+    else if (key === "enter" || key === "space") s.edit(id, true);
     else return false;
     return true;
   }

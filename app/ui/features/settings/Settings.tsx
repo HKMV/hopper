@@ -30,8 +30,6 @@ import { actionStyle } from "../../shared/controls";
 
 export function Settings({ s }: { s: State }) {
   const c = s.colors;
-  s.go.editing(true);
-  cleanup(() => s.go.editing(false));
   const version = appInfo().version;
   const group = s.settingsGroup;
   const opacity = fadeOnChange(s, group);

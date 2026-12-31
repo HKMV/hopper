@@ -25,7 +25,9 @@ go test -count=1 -run 'TestBackupRoundTrip|TestBackupWithoutSourcePerson|TestBac
 
 ## Windows 选区采集
 
-**为什么快捷键有时只能带出软件名？** 来源软件和选区文字走两条路径。[应用识别](../internal/selection/application_windows.go) 优先读取前台进程的产品名称，缺失时使用进程文件名。[选区读取](../internal/selection/selection_windows.go) 依赖目标控件通过 Windows UI Automation 提供可访问的文本选区。浏览器通常只能可靠地标识浏览器自身。
+**为什么快捷键有时只能带出软件名？** 来源软件和选区文字走两条路径。[应用识别](../internal/selection/application_windows.go) 优先读取前台进程的产品名称，缺失时使用进程文件名。[选区读取](../internal/selection/selection_windows.go) 优先通过 Windows UI Automation 获取焦点控件的文本选区。控件暂未就绪时会短暂重试，焦点落在文档子节点时会查找最近的可见文档或编辑框。浏览器通常只能可靠地标识浏览器自身。
+
+标准 Unicode EDIT 控件可能有选区却不提供 TextPattern。此时[原生读取](../internal/selection/edit_windows.go)会核对进程、焦点、密码样式和掩码，用 EM_GETSEL 获取范围，借助 WM_GETTEXT 临时读取到选区末尾的文本。复查范围后只返回选中部分，随即清空缓冲区。此路径不适用于 RichEdit 或 ANSI 控件，不会模拟复制或改写剪贴板。
 
 采集只在用户触发时读取。遇到密码框、无可用选区、前台来源发生变化或请求超时，保留手动录入入口。粘贴的文字缺少可靠来源，来源软件允许修改，来源人由用户填写。
 

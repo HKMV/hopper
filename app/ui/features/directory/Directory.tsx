@@ -90,10 +90,8 @@ export function Directory({ s, kind }: { s: State; kind: "project" | "person" })
     ),
   );
   s.closeDirectory.request = close;
-  s.go.editing(true);
   cleanup(() => {
     s.closeDirectory.request = undefined;
-    s.go.editing(false);
   });
   return (
     <View class="flex-1">

@@ -35,6 +35,7 @@ func TestPickerNewAndFilterUndo(t *testing.T) { workflow.PickerNewAndFilterUndo(
 func TestWorkflowFooter(t *testing.T)         { workflow.Footer(t, App) }
 
 // shell
+func TestCaptureHotKey(t *testing.T)        { shell.CaptureHotKey(t, App) }
 func TestTrayClose(t *testing.T)            { shell.TrayClose(t, App) }
 func TestSavedCloseAction(t *testing.T)     { shell.SavedCloseAction(t, App) }
 func TestWindowShell(t *testing.T)          { shell.Window(t, App) }

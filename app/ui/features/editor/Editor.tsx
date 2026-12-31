@@ -53,10 +53,9 @@ export function Editor({ s }: { s: State }) {
   const draft = signal<RequestDraft>({
     ...original,
     ...s.planDraft(),
-    ...s.capture(),
     ...(s.composing() ? { text: s.quickText().trim() } : {}),
   });
-  let initial = JSON.stringify(s.capture() ? original : draft());
+  let initial = JSON.stringify(draft());
   const dialog = signal<"" | "exit" | "save" | "loading" | "failed">(localID >= 0 ? "loading" : "");
   const busy = signal(false),
     detached = signal(false),
@@ -171,10 +170,8 @@ export function Editor({ s }: { s: State }) {
     s.splitPage.set("");
     s.studio.set(false);
     s.aiSetup.set(false);
-    s.go.editing(false);
     s.planning.set(false);
     s.composing.set(false);
-    s.capture.set(null);
   });
   function cancel() {
     if (busy()) return;
@@ -472,7 +469,6 @@ export function Editor({ s }: { s: State }) {
         localID = -1;
         s.resumeID.set(-1);
         s.composing.set(false);
-        s.capture.set(null);
         s.selected.set(0);
         original = s.go.edit(0);
         const preset = { ...original, ...s.planDraft() };
@@ -678,7 +674,7 @@ export function Editor({ s }: { s: State }) {
       </View>
     );
   }
-  const title = () => t(s.selected() ? "editor.edit" : s.capture() ? "capture.title" : "editor.new");
+  const title = () => t(s.selected() ? "editor.edit" : "editor.new");
   const pickTitle = () => t("nav.choose", { field: t("editor." + (picker() || "project")) });
   function names() {
     return (
@@ -771,7 +767,7 @@ export function Editor({ s }: { s: State }) {
     return (
       <PageDialog
         s={s}
-        id={s.capture() ? "capture-dialog" : "editor-dialog"}
+        id="editor-dialog"
         title={title()}
         instant={s.instantEditor()}
         close={cancel}
@@ -792,7 +788,7 @@ export function Editor({ s }: { s: State }) {
                       <View class="flex-1">
                         <PanelHeader
                           s={s}
-                          title={t(draft().id ? "editor.edit" : s.capture() ? "capture.title" : "editor.new")}
+                          title={t(draft().id ? "editor.edit" : "editor.new")}
                           onClose={cancel}
                           saveText={t(draft().id || s.phone() ? "common.save" : "editor.saveNew")}
                           busy={busy()}
@@ -893,20 +889,6 @@ export function Editor({ s }: { s: State }) {
                                 </If>
                               </View>
                               {field("text", "requirement", "sourceHint")}
-                              <If when={s.capture() !== null}>
-                                <Text
-                                  testID="capture-status"
-                                  style={{ color: c().accent, fontSize: 13, fontWeight: 600 }}
-                                >
-                                  {t(
-                                    s.capture()?.text && s.capture()?.text === draft().text
-                                      ? "capture.selected"
-                                      : draft().text?.trim()
-                                        ? "capture.verify"
-                                        : "capture.missing",
-                                  )}
-                                </Text>
-                              </If>
                               {field("headline", "headline", "headline")}
                               <View class="flex-row flex-wrap gap-2">
                                 <Button

@@ -44,7 +44,7 @@ export function Studio(p: {
 }) {
   const s = p.s,
     c = s.colors;
-  const book = signal(readBook({ ...p.draft(), text: s.capture()?.text || p.draft().text }));
+  const book = signal(readBook(p.draft()));
   const kind = p.section;
   const showHistory = signal(false);
   const reading = signal<"" | "body" | "proposal">("");

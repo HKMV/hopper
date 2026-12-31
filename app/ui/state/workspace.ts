@@ -48,17 +48,6 @@ export function createState(go: Workspace) {
   const page = signal("home"),
     selected = signal(0),
     notice = signal("");
-  // Block the native selection shortcut while an action owns the foreground.
-  // Clearing this also releases a capture that raced with the panel opening.
-  let previousPanel = false;
-  effect(() => {
-    const open = panelOpen() || assigning();
-    if (previousPanel === open) return;
-    previousPanel = open;
-    untracked(() => {
-      if (page() === "home") go.editing(open);
-    });
-  });
   const planning = signal(false);
   const composing = signal(false);
   const quickText = signal("");
@@ -198,7 +187,7 @@ export function createState(go: Workspace) {
     if (!origin || !plan || assigning()) return;
     batch(() => {
       planDraft.set({ owner: plan.owner, plan: plan.plan });
-      edit(0, null, true);
+      edit(0, true);
     });
   }
   const leaveAssignment: { request?: (next: () => void) => void } = {};
@@ -259,25 +248,22 @@ export function createState(go: Workspace) {
     instantSettings.set(false);
     page.set("home");
   }
-  const capture = signal<{ text?: string; source?: string } | null>(null);
   const shortcut = computed(() => {
     prefs();
     return go.shortcut();
   });
-  function edit(id: number, incoming: ReturnType<typeof capture> = null, keyboard = false) {
+  function edit(id: number, keyboard = false) {
     if (dataBusy()) return;
-    if (!id && !incoming && origin && !planDraft() && !assigning() && !composing()) {
+    if (!id && origin && !planDraft() && !assigning() && !composing()) {
       newForPlan();
       return;
     }
     if (leaveAssignment.request) {
-      guarded(() => edit(id, incoming, keyboard));
+      guarded(() => edit(id, keyboard));
       return;
     }
-    instantEditor.set(keyboard || !!incoming);
+    instantEditor.set(keyboard);
     resumeID.set(-1);
-    go.editing(true);
-    capture.set(incoming);
     selected.set(id);
     notice.set("");
     page.set("edit");
@@ -288,17 +274,6 @@ export function createState(go: Workspace) {
       resumeID.set(id);
     });
   }
-  effect(() => {
-    const request = go.captureRequest();
-    if (!request.active) return;
-    untracked(() =>
-      batch(() => {
-        const editing = dataBusy() || panelOpen() || assigning() || page() !== "home";
-        if (editing || data().failed) go.editing(editing);
-        else edit(0, { text: request.text || "", source: request.source || "" });
-      }),
-    );
-  });
   function period(unit: number, start: string) {
     notice.set("");
     span.set(unit);
@@ -314,7 +289,7 @@ export function createState(go: Workspace) {
     if (!panelOpen() && !phone() && page() === "home") sidebarOpen.update((value) => !value);
   });
   keymap.bind("mod+n", () => {
-    if (!panelOpen() && page() === "home" && !data().failed) edit(0, null, true);
+    if (!panelOpen() && page() === "home" && !data().failed) edit(0, true);
   });
   return {
     go,
@@ -346,7 +321,6 @@ export function createState(go: Workspace) {
     logo,
     configure,
     shortcut,
-    capture,
     tab,
     span,
     anchor,

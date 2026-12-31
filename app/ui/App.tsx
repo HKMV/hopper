@@ -12,6 +12,7 @@ import { Workspace } from "hopper/native";
 import { createState } from "./state/workspace";
 import { Note, Heading } from "./shared/Typography";
 import { Desktop, Compact } from "./shell/Workspace";
+import { CaptureForm } from "./features/editor/CaptureForm";
 import { Editor } from "./features/editor/Editor";
 import { Settings } from "./features/settings/Settings";
 
@@ -134,6 +135,9 @@ function Content(props: { go: Workspace }) {
         >
           <Editor s={s} />
         </If>
+      </If>
+      <If when={s.go.captureRequest().active}>
+        <CaptureForm s={s} />
       </If>
       <If when={s.go.closeRequested()}>
         <CloseDialog s={s} />
