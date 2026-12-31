@@ -41,9 +41,11 @@ func About(t *testing.T, root uitest.View, width int) {
 	a.Screenshot(fmt.Sprintf("about-%d", width))
 	if nsgotest.Target() == "" {
 		c.PressAndSettle("update-auto")
-		if !a.Find("id:update-auto").Props.Checked {
-			t.Fatal("auto preference not enabled")
-		}
+		// ConfigureUpdates posts the preference change back to the UI thread.
+		a.WaitUntil(time.Second, func() bool {
+			p := a.Find("id:update-auto").Props
+			return p.Checked && !p.Disabled
+		})
 	}
 	c.PressAndSettle("update-startup")
 	a.WaitUntil(time.Second, func() bool { return !a.Find("id:update-startup").Props.Checked })
