@@ -52,7 +52,7 @@ go tool nsgo build -target windows_x64,android_arm64 ./app
 - `internal/uitest/` 存放界面测试实现。页面场景按 `app/ui/features/` 同名目录归类，窗口与通用交互放 `shell/`，跨页流程放 `workflow/`。供入口调用的场景用普通 `.go` 文件，仅由测试入口引入。复用 `controls.go` 和 `navigation.go` 的操作，保留各场景的等待时限与动画时序。
 - Go 测试与被测功能同包，跨功能场景放在发起操作的包中。`internal/workspace/testdb/` 提供隔离的 SQLite 测试会话，仅供测试引用。`backup/webdav_integration_test.go` 验证远程备份与恢复，`backup/webdav_test.go` 验证地址与协议诊断。用 `go test -count=1 ./internal/workspace/...` 覆盖所有功能包，按需指定单个子包。平台限定的测试保留相应构建约束。
 - `scripts/` 存放安装包与小体积构建脚本，`scripts/compact/` 递归扫描 `app/ui/` 的 nsgo 导入并在临时工作区裁剪运行时。
-- `doc/` 存放设计规范、打磨记录和 `design-demos/` 下的早期 HTML 原型及截图。
+- `README.md` 保留项目简介、快速上手和文档入口。`doc/usage.md` 写用户操作，`doc/development.md` 写开发、验证与构建命令，`doc/architecture.md` 说明现有架构和数据流，`doc/technical-notes.md` 记录方案取舍和验证方法。`doc/ai-planning.md` 保留早期 AI 规划与验收示例，`doc/branding/hopper-logos.png` 展示标志配色。
 
 ## 本机环境
 
