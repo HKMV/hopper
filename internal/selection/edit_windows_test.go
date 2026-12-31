@@ -52,7 +52,7 @@ func TestNativeEditSelection(t *testing.T) {
 	focus := user32.NewProc("SetFocus")
 	send := user32.NewProc("SendMessageW")
 	focus.Call(edit)
-	if !standardEdit(windows.HWND(edit)) || standardEdit(windows.HWND(owner)) || focusedWindow(owner, pid) != windows.HWND(edit) || focusedWindow(owner, pid+1) != 0 {
+	if editClass(windows.HWND(edit)) != plainEdit || editClass(windows.HWND(owner)) != otherControl || focusedWindow(owner, pid) != windows.HWND(edit) || focusedWindow(owner, pid+1) != 0 {
 		t.Fatal("unexpected focused edit")
 	}
 	for _, tc := range []struct {
@@ -62,8 +62,27 @@ func TestNativeEditSelection(t *testing.T) {
 		{3, 5, "选区"}, {3, 11, "选区\n𠮷文字"}, {7, 9, "𠮷"}, {3, 3, ""},
 	} {
 		send.Call(edit, 0xb1, tc.first, tc.last) // EM_SETSEL
-		if got := editSelection(windows.HWND(edit)); got != tc.want {
+		if got := editSelection(windows.HWND(edit), plainEdit); got != tc.want {
 			t.Errorf("range %d:%d = %q, want %q", tc.first, tc.last, got, tc.want)
+		}
+	}
+	if err := windows.NewLazySystemDLL("riched20.dll").Load(); err != nil {
+		t.Fatal(err)
+	}
+	rich := create("RichEdit20W", "ABC\r\n选区\r\n𠮷文字XYZ", 0x50000004, owner)
+	focus.Call(rich)
+	if editClass(windows.HWND(rich)) != richEdit {
+		t.Fatal("missing Unicode RichEdit")
+	}
+	for _, tc := range []struct {
+		first, last uintptr
+		want        string
+	}{
+		{4, 6, "选区"}, {4, 11, "选区\n𠮷文字"}, {7, 9, "𠮷"}, {7, 7, ""},
+	} {
+		send.Call(rich, 0xb1, tc.first, tc.last)
+		if got := editSelection(windows.HWND(rich), richEdit); got != tc.want {
+			t.Errorf("RichEdit %d:%d = %q, want %q", tc.first, tc.last, got, tc.want)
 		}
 	}
 	focus.Call(password)
@@ -71,14 +90,14 @@ func TestNativeEditSelection(t *testing.T) {
 		t.Fatal("stale focus")
 	}
 	send.Call(password, 0xb1, 0, 6)
-	if editSelection(windows.HWND(password)) != "" {
+	if editSelection(windows.HWND(password), plainEdit) != "" {
 		t.Fatal("password exposed")
 	}
 	masked := create("EDIT", "masked", 0x50000000, owner)
 	focus.Call(masked)
 	send.Call(masked, 0xcc, '*', 0) // EM_SETPASSWORDCHAR
 	send.Call(masked, 0xb1, 0, 6)
-	if editSelection(windows.HWND(masked)) != "" {
+	if editSelection(windows.HWND(masked), plainEdit) != "" {
 		t.Fatal("runtime mask ignored")
 	}
 }

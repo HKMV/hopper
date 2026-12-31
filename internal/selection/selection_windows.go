@@ -72,10 +72,6 @@ func Read(source uintptr) string {
 		return ""
 	}
 	hwnd := focusedWindow(source, pid)
-	var edit windows.HWND
-	if standardEdit(hwnd) {
-		edit = hwnd
-	}
 	sameFocus := func() bool { return source == Foreground() && (hwnd == 0 || hwnd == focusedWindow(source, pid)) }
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -93,7 +89,7 @@ func Read(source uintptr) string {
 	// Accessibility trees can appear a few frames after the first request.
 	// Retry transient missing focus, patterns and empty ranges, not unsafe controls.
 	for attempt := 0; attempt < 5 && sameFocus(); attempt++ {
-		text, retry := client.focusedText(source, pid, edit)
+		text, retry := client.focusedText(source, pid, hwnd)
 		if !sameFocus() {
 			return ""
 		}
@@ -155,6 +151,7 @@ const (
 	menuItemControl = 50011
 	documentControl = 50030
 	windowControl   = 50032
+	paneControl     = 50033
 	textPatternID   = 10014
 )
 
@@ -167,18 +164,95 @@ func (o *object) readable(pid uint32) bool {
 	return ok && password == 0
 }
 
-// The second result allows a short retry for a provider that is still starting.
-func (client *object) focusedText(source uintptr, pid uint32, edit windows.HWND) (string, bool) {
-	var focus *object
-	if edit != 0 {
-		focus = client.result(6, uintptr(edit)) // ElementFromHandle
-	} else {
-		focus = client.result(8) // GetFocusedElement
+// The global UIA focus can still point at the desktop or a host pane while
+// Chromium enables accessibility. Query only the foreground window's subtree
+// and let the provider locate its keyboard focus, never a random text range.
+func (client *object) windowFocus(source uintptr, pid uint32) *object {
+	if source != Foreground() {
+		return nil
 	}
+	root := client.result(6, source) // ElementFromHandle
+	if root == nil {
+		return nil
+	}
+	defer root.release()
+	if !root.readable(pid) {
+		return nil
+	}
+	// CreatePropertyCondition(UIA_HasKeyboardFocusPropertyId, VT_BOOL true).
+	// Win64 passes a VARIANT by address, Win32 pushes its four words by value.
+	const focusID = 30008
+	var condition *object
+	var hr uintptr
+	if unsafe.Sizeof(uintptr(0)) == 8 {
+		value := [3]uint64{11, 0xffff, 0}
+		hr, _, _ = syscall.SyscallN(client.method(23), uintptr(unsafe.Pointer(client)), focusID, uintptr(unsafe.Pointer(&value)), uintptr(unsafe.Pointer(&condition)))
+	} else {
+		hr, _, _ = syscall.SyscallN(client.method(23), uintptr(unsafe.Pointer(client)), focusID, 11, 0, 0xffff, 0, uintptr(unsafe.Pointer(&condition)))
+	}
+	if int32(hr) < 0 || condition == nil {
+		return nil
+	}
+	defer condition.release()
+	focus := root.result(5, 4, uintptr(unsafe.Pointer(condition))) // FindFirst(TreeScope_Descendants)
 	if focus == nil {
+		return nil
+	}
+	active, ok := focus.number(26)
+	if !ok || active == 0 {
+		focus.release()
+		return nil
+	}
+	return focus
+}
+
+// The second result allows a short retry for a provider that is still starting.
+func (client *object) focusedText(source uintptr, pid uint32, hwnd windows.HWND) (string, bool) {
+	kind := editClass(hwnd)
+	if kind != otherControl {
+		// Resolve the exact focused HWND even if global UIA focus is stale.
+		if !unmaskedEdit(hwnd) {
+			return "", false
+		}
+		focus := client.result(6, uintptr(hwnd))
+		if focus == nil {
+			return "", true
+		}
+		defer focus.release()
+		if !focus.readable(pid) {
+			return "", false
+		}
+		if text := focus.result(16, textPatternID).selection(); text != "" {
+			return text, false
+		}
+		if source == Foreground() && focusedWindow(source, pid) == hwnd {
+			return editSelection(hwnd, kind), false
+		}
 		return "", true
 	}
-	defer focus.release()
+	focus := client.result(8) // GetFocusedElement
+	if focus != nil {
+		defer focus.release()
+		if id, ok := focus.number(20); ok && uint32(id) == pid {
+			text, retry := client.elementText(focus, source, pid)
+			if text != "" || !retry {
+				return text, retry
+			}
+			role, _ := focus.number(21)
+			if role != windowControl && role != paneControl {
+				return "", true
+			}
+		}
+	}
+	local := client.windowFocus(source, pid)
+	if local == nil {
+		return "", true
+	}
+	defer local.release()
+	return client.elementText(local, source, pid)
+}
+
+func (client *object) elementText(focus *object, source uintptr, pid uint32) (string, bool) {
 	if !focus.readable(pid) {
 		return "", false
 	}
@@ -195,15 +269,10 @@ func (client *object) focusedText(source uintptr, pid uint32, edit windows.HWND)
 	switch role {
 	case menuItemControl:
 		return client.notepadText(source, pid).selection(), true
-	case editControl:
-		if edit != 0 && focusedWindow(source, pid) == edit {
-			return editSelection(edit), false
-		}
-	case documentControl:
-		// A caret in this document is not a selection in an enclosing document.
+	case documentControl, editControl, windowControl:
+		// A caret is not a selection in an enclosing document.
 	default:
-		// A link, text run or group can have focus while only its containing
-		// document implements TextPattern. Do not search sibling documents.
+		// A link or text run may delegate TextPattern to its document.
 		if text := client.parentText(focus, pid); text != "" {
 			return text, false
 		}

@@ -21,7 +21,7 @@ func CaptureHotKey(t *testing.T, root uitest.View) {
 	if !selection.Available || nsgotest.Target() != "" {
 		t.Skip("requires Windows headless hotkey events")
 	}
-	for _, scenario := range []string{"tray", "minimized", "settings", "finder", "retry", "cancel", "discard", "classification", "details", "empty", "slowName", "slowRead", "draft", "manualRetry", "typing"} {
+	for _, scenario := range []string{"tray", "minimized", "settings", "finder", "retry", "cancel", "discard", "classification", "remembered", "details", "empty", "slowName", "slowRead", "draft", "manualRetry", "typing"} {
 		t.Run(scenario, func(t *testing.T) {
 			const text = "测试选区 123"
 			var calls atomic.Int32
@@ -30,6 +30,11 @@ func CaptureHotKey(t *testing.T, root uitest.View) {
 			defer unblock()
 			waiting := make(chan struct{})
 			returned := make(chan struct{})
+			storage := map[string]string{closeKey: "tray", "hopper.updates.mode": "off"}
+			if scenario == "remembered" {
+				storage["hopper.capture.classification"] = `{"project":"交付","module":"已删除"}`
+				storage["hopper.tasks"] = `{"Version":3,"Value":{"Projects":["交付"],"Modules":{"交付":["排期"]}}}`
+			}
 			var win *core.Window
 			a := nsgotest.StartApp(t, func(cx *core.Scope) {
 				capture.Source.Provide(cx, capture.Provider{
@@ -55,7 +60,7 @@ func CaptureHotKey(t *testing.T, root uitest.View) {
 					},
 				})
 				cx.SetMainView(func(cx *core.Scope) core.Node { win = cx.CurrentWindow(); return root(cx) })
-			}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "zh-CN"}), nsgotest.Size(1180, 780), nsgotest.Storage(map[string]string{closeKey: "tray", "hopper.updates.mode": "off"}))
+			}, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "zh-CN"}), nsgotest.Size(1180, 780), nsgotest.Storage(storage))
 			c := uitest.ByID(t, a, 3*time.Second)
 			c.Wait("settings")
 			fire := func() { a.HotKey("Ctrl+Alt+H") }
@@ -197,6 +202,14 @@ func CaptureHotKey(t *testing.T, root uitest.View) {
 				if calls.Load() != 1 || panel.Find("id:sourcePerson").Text != "宋琳" {
 					t.Fatal("repeated capture lost the requester")
 				}
+			case "remembered":
+				panel.WaitUntil(time.Second, func() bool { return panel.Find("id:project").Text == "交付" })
+				if panel.Find("id:module").Text != "" {
+					t.Fatal("restored a deleted module")
+				}
+				panel.Key("escape")
+				closed()
+				return
 			case "details":
 				panel.Type("id:module", "排期模块")
 				panel.Press("id:capture-more")
@@ -234,6 +247,12 @@ func CaptureHotKey(t *testing.T, root uitest.View) {
 				fire()
 				a.WaitUntil(2*time.Second, func() bool { return len(a.Surfaces()) == 2 })
 				second := a.Surface("id:capture-panel")
+				second.WaitUntil(time.Second, func() bool {
+					return second.Find("id:project").Text == "交付" && second.Find("id:module").Text == "排期"
+				})
+				if v, _ := a.Storage().GetItem("hopper.capture.classification"); v != `{"project":"交付","module":"排期"}` {
+					t.Fatal("unexpected capture preferences", v)
+				}
 				second.Press("id:choose-project")
 				second.Key("ctrl+enter")
 				second.WaitFor("id:option-交付", time.Second)
@@ -244,6 +263,22 @@ func CaptureHotKey(t *testing.T, root uitest.View) {
 				second.Press("id:option-排期")
 				if second.Find("id:module").Text != "排期" || second.Find("id:project").Text != "交付" || second.Find("id:sourcePerson").Text != "" {
 					t.Fatal("catalog selection or fresh requester incorrect")
+				}
+				second.Clear("id:project")
+				second.Key("escape")
+				second.Press("id:draft-discard")
+				a.WaitUntil(time.Second, func() bool { return len(a.Surfaces()) == 1 })
+				fire()
+				a.WaitUntil(time.Second, func() bool { return len(a.Surfaces()) == 2 })
+				third := a.Surface("id:capture-panel")
+				third.WaitUntil(time.Second, func() bool {
+					return third.Find("id:project").Text == "交付" && third.Find("id:module").Text == "排期"
+				})
+				third.Clear("id:project")
+				third.Key("ctrl+enter")
+				a.WaitUntil(time.Second, func() bool { return len(a.Surfaces()) == 1 })
+				if _, ok := a.Storage().GetItem("hopper.capture.classification"); ok {
+					t.Fatal("cleared classification retained")
 				}
 			case "settings":
 				c.Wait("settings-dialog")
@@ -332,6 +367,18 @@ func nativeCapture(t *testing.T, root uitest.View) {
 	w.Press("id:draft-continue")
 	w.WaitFor("id:owner", time.Second)
 	w.Key("ctrl+enter")
+	a.WaitUntil(3*time.Second, func() bool { return len(a.Surfaces()) == 1 })
+	fire()
+	a.WaitUntil(4*time.Second, func() bool { return len(a.Surfaces()) == 2 })
+	reopened := a.Surface("id:capture-panel")
+	reopened.WaitFor("id:module", time.Second)
+	reopened.WaitUntil(time.Second, func() bool {
+		return reopened.Find("id:project").Text == "订单系统" && reopened.Find("id:module").Text == "订单导出"
+	})
+	if reopened.Find("id:sourcePerson").Text != "" {
+		t.Fatal("restored requester")
+	}
+	reopened.Key("escape")
 	a.WaitUntil(3*time.Second, func() bool { return len(a.Surfaces()) == 1 })
 	if len(main.Window()) != before {
 		t.Fatal("main window received a command")

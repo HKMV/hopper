@@ -1,4 +1,4 @@
-import { cleanup, Clipboard, computed, effect, Scroll, signal, Text, View } from "nsgo";
+import { cleanup, Clipboard, computed, effect, Scroll, signal, Storage, Text, View } from "nsgo";
 import { t } from "nsgo/i18n";
 import { Button, Icon, Input } from "nsgo/ui";
 import { CapturePanel } from "hopper/panel";
@@ -9,6 +9,21 @@ import { NameOptions, requestCatalog, updateField, type RequestField } from "./R
 import { keepLocalDraft } from "./localDrafts";
 
 type Catalog = "project" | "module";
+const classificationKey = "hopper.capture.classification";
+
+// A workspace restore or directory edit can invalidate either remembered name.
+async function lastClassification(s: State) {
+  try {
+    const raw = await Storage.getItem(classificationKey);
+    if (!raw) return;
+    const { project, module } = JSON.parse(raw) as Record<Catalog, string>;
+    if (!project || !s.go.suggestions("")?.includes(project)) return;
+    return { project, module: module && s.go.suggestions(project)?.includes(module) ? module : "" };
+  } catch {
+    // A missing or invalid preference must not prevent capture.
+    return;
+  }
+}
 
 // This form has its own draft even when the main window is editing a task.
 export function CaptureForm({ s }: { s: State }) {
@@ -20,13 +35,19 @@ export function CaptureForm({ s }: { s: State }) {
   const busy = signal(false), confirming = signal(false), more = signal(false), error = signal("");
   const touched = signal(false);
   const picker = signal<Catalog | null>(null);
+  let defaults: Record<Catalog, string> | undefined;
+  lastClassification(s).then((value) => {
+    if (!mounted || !value || touched() || busy() || picker()) return;
+    defaults = value;
+    task.set({ ...task(), ...value });
+  });
   const { projects, modules } = requestCatalog(s, task);
   const names = (key: Catalog) => key === "project" ? projects() : modules();
   const disabled = computed(() => busy() || s.dataBusy() || !!s.data().failed);
   effect(() => {
     const r = s.go.captureRequest();
     if (r.active && !touched()) {
-      task.set({ ...original, text: r.text || "", source: r.source || "" });
+      task.set({ ...original, ...defaults, text: r.text || "", source: r.source || "" });
       error.set("");
     }
   });
@@ -66,11 +87,21 @@ export function CaptureForm({ s }: { s: State }) {
     try {
       if (local) await keepLocalDraft(-1, { original, task: task(), rows: [] });
       else {
-        const result = await s.go.save(task(), 0);
+        const saved = task();
+        const result = await s.go.save(saved, 0);
         if (result.error) {
           if (result.error === "editor.invalidDays" || result.error === "editor.invalidDate") more.set(true);
           error.set(result.error);
           return;
+        }
+        // The task is committed. A preference failure must not cause a duplicate save.
+        try {
+          const project = saved.project?.trim() || "";
+          const module = saved.module?.trim() || "";
+          if (project) await Storage.setItem(classificationKey, JSON.stringify({ project, module }));
+          else await Storage.removeItem(classificationKey);
+        } catch {
+          s.notice.set("settings.error");
         }
       }
       s.revision.update((n) => n + 1);
