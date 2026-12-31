@@ -1,5 +1,6 @@
 import { computed, Text, View } from "nsgo";
-import { Button, IconButton } from "nsgo/ui";
+import { Button } from "nsgo/ui";
+import { IconButton } from "../Tooltip";
 import { t } from "nsgo/i18n";
 import type { State } from "../../state/workspace";
 import { Cards } from "../tasks/TaskCards";
@@ -38,6 +39,7 @@ export function ScheduleDetails(p: {
           />
         </If>
         <IconButton
+          s={s}
           testID={p.prefix + "-close"}
           icon={s.phone() ? "chevron-up" : "x"}
           size={actionStyle(s).height}

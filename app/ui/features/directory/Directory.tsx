@@ -3,7 +3,8 @@ import { ActionFooter } from "../../shared/ActionFooter";
 import { ConfirmDialog } from "../../shared/dialogs/ConfirmDialog";
 import { cleanup, computed, keymap, Scroll, signal, Text, View } from "nsgo";
 import { BackHandler } from "nsgo/mobile";
-import { Button, IconButton, Input } from "nsgo/ui";
+import { Button, Input } from "nsgo/ui";
+import { IconButton } from "../../shared/Tooltip";
 import { t } from "nsgo/i18n";
 import { type State } from "../../state/workspace";
 import { PanelHeader } from "../../shared/PanelHeader";
@@ -164,6 +165,7 @@ export function Directory({ s, kind }: { s: State; kind: "project" | "person" })
           >
             <If when={!!original()}>
               <IconButton
+                s={s}
                 testID="directory-cancel"
                 icon="x"
                 size={44}

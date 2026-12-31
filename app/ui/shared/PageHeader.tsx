@@ -1,5 +1,6 @@
 import { Text, View } from "nsgo";
-import { Button, IconButton } from "nsgo/ui";
+import { Button } from "nsgo/ui";
+import { IconButton } from "./Tooltip";
 import { t } from "nsgo/i18n";
 import type { State } from "../state/workspace";
 import type { Action } from "./ActionFooter";
@@ -23,6 +24,7 @@ export function PageHeader(p: {
     >
       <View class="items-start" style={{ width: side() }}>
         <IconButton
+          s={p.s}
           testID={p.backID}
           icon="chevron-left"
           size={44}

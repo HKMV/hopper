@@ -18,7 +18,8 @@ import {
   type YNode,
 } from "nsgo";
 import { ResizablePanel } from "nsgo/base";
-import { Button, Icon, IconButton, Input, ResizablePanelGroup } from "nsgo/ui";
+import { Button, Icon, Input, ResizablePanelGroup } from "nsgo/ui";
+import { IconButton } from "../../shared/Tooltip";
 import { t } from "nsgo/i18n";
 import type { card } from "hopper/native";
 import { stages, type State } from "../../state/workspace";
@@ -391,6 +392,7 @@ export function Pool({ s }: { s: State }) {
         <If when={phone() && !!row() && !row()?.container && !row()?.done}>
           <View style={{ position: "absolute", right: 2, top: 2 }}>
             <IconButton
+              s={s}
               testID={"direct-" + id}
               icon="users"
               iconSize={18}
@@ -496,6 +498,7 @@ export function Pool({ s }: { s: State }) {
             </View>
             <If when={!!s.search()}>
               <IconButton
+                s={s}
                 testID="clear-search"
                 icon="x"
                 accessibilityLabel={t("work.reset")}

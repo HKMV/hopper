@@ -19,7 +19,8 @@ import {
   View,
   type YNode,
 } from "nsgo";
-import { Input, FormRow, FormSection, Icon, IconButton, Switch, Tabs } from "nsgo/ui";
+import { Input, FormRow, FormSection, Icon, Switch, Tabs } from "nsgo/ui";
+import { IconButton } from "../../shared/Tooltip";
 import { t } from "nsgo/i18n";
 import { type State } from "../../state/workspace";
 import { PanelHeader } from "../../shared/PanelHeader";
@@ -84,6 +85,7 @@ export function Settings({ s }: { s: State }) {
           </View>
           <If when={!!query()}>
             <IconButton
+              s={s}
               testID="settings-clear"
               accessibilityLabel={t("work.reset")}
               icon="x"

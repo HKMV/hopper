@@ -43,6 +43,16 @@ func ControlTargets(t *testing.T, root uitest.View, width int) {
 		}
 	}
 	check("new", "open-finder", "settings", "manage-projects", "quick-paste")
+	if width == 320 {
+		a.Screenshot("compact-nav")
+	} else if width == 1180 && (nsgotest.Target() == "" || nsgotest.Target() == "web" || nsgotest.Target() == "windows") {
+		a.Hover("id:open-finder")
+		a.Advance(750 * time.Millisecond)
+		a.WaitFor("text:Global search", 2*time.Second)
+		a.Screenshot("controls-search-tooltip")
+		a.HoverOut()
+		a.WaitUntil(2*time.Second, func() bool { return !a.Exists("text:Global search") })
+	}
 	a.Press("id:manage-projects")
 	a.WaitFor("id:directory-save", 3*time.Second)
 	check("close-directory", "directory-save", "directory-help", "directory-name")
@@ -69,6 +79,8 @@ func ControlTargets(t *testing.T, root uitest.View, width int) {
 		a.WaitFor(detail, 2*time.Second)
 		if width == 1180 {
 			a.Screenshot("controls-tooltip")
+		} else if width == 320 {
+			a.Screenshot("compact-tooltip")
 		}
 		a.MouseDown(help, core.MouseButtonLeft)
 		a.MouseUp(help, core.MouseButtonLeft)

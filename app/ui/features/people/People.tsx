@@ -1,6 +1,7 @@
 import { computed, signal, Text, View, untracked } from "nsgo";
 import { Button as Row, ResizablePanel } from "nsgo/base";
-import { Button, Icon, IconButton, Meter, ResizablePanelGroup, Select } from "nsgo/ui";
+import { Button, Icon, Meter, ResizablePanelGroup, Select } from "nsgo/ui";
+import { IconButton } from "../../shared/Tooltip";
 import { t } from "nsgo/i18n";
 import type { group } from "hopper/native";
 import type { State } from "../../state/workspace";
@@ -246,13 +247,13 @@ export function People({ s }: { s: State }) {
             else={
               <If when={!s.phone()}>
                 <IconButton
+                  s={s}
                   testID="manage-people"
                   icon="users"
                   size={rowAction.height}
                   iconSize={19}
                   tint={c().accent}
                   accessibilityLabel={t("directory.people")}
-                  tooltip={t("directory.people")}
                   onPress={() => s.page.set("person")}
                 />
               </If>

@@ -1,6 +1,7 @@
 import { clearCopiedLabel } from "../../shared/copyFeedback";
 import { Clipboard, computed, signal, Scroll, Text, View, type YNode } from "nsgo";
-import { IconButton, Select } from "nsgo/ui";
+import { Select } from "nsgo/ui";
+import { IconButton } from "../../shared/Tooltip";
 import { t } from "nsgo/i18n";
 import type { State } from "../../state/workspace";
 import { ActionFooter } from "../../shared/ActionFooter";
@@ -78,6 +79,7 @@ export function StudioReader(p: { s: State; title: string; body: string; back: (
         <If when={sections.length > 1}>
           <View class="flex-row gap-1 items-center p-2">
             <IconButton
+              s={s}
               testID="reader-prev"
               icon="chevron-left"
               iconSize={18}
@@ -98,6 +100,7 @@ export function StudioReader(p: { s: State; title: string; body: string; back: (
               />
             </View>
             <IconButton
+              s={s}
               testID="reader-next"
               icon="chevron-right"
               iconSize={18}

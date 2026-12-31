@@ -13,7 +13,8 @@ import {
   type ResponderGestureState,
 } from "nsgo";
 import { Button as CardButton, ResizablePanel } from "nsgo/base";
-import { Button, IconButton, Meter, Tabs, ResizablePanelGroup } from "nsgo/ui";
+import { Button, Meter, Tabs, ResizablePanelGroup } from "nsgo/ui";
+import { IconButton } from "../../shared/Tooltip";
 import { t } from "nsgo/i18n";
 import type { card } from "hopper/native";
 import { emptyBoardFilter, stages, type State } from "../../state/workspace";
@@ -674,12 +675,12 @@ export function Board({ s }: { s: State }) {
               }
             >
               <IconButton
+                s={s}
                 testID="board-filters"
                 icon="sliders-horizontal"
                 size={rowAction.height}
                 iconSize={18}
                 accessibilityLabel={t("inbox.filters")}
-                tooltip={t("inbox.filters")}
                 tint={summary() ? c().accent : c().muted}
                 onPress={() => filtering.set(true)}
               />

@@ -1,6 +1,7 @@
 import { fadeOnChange } from "../shared/motion";
 import { Scroll, Text, View, safeAreaInsets, keyboardFrame, signal, effect, type YNode } from "nsgo";
-import { Button, Icon, IconButton, SidebarShell } from "nsgo/ui";
+import { Button, Icon, SidebarShell } from "nsgo/ui";
+import { IconButton } from "../shared/Tooltip";
 import { Button as NavItem } from "nsgo/base";
 import { t } from "nsgo/i18n";
 import { tabs, type State } from "../state/workspace";
@@ -104,12 +105,12 @@ function SearchButton({ s }: { s: State }) {
   return (
     <If when={!s.pool.handoff()}>
       <IconButton
+        s={s}
         testID="open-finder"
         size={actionStyle(s).height}
         icon="search"
         iconSize={18}
         accessibilityLabel={t("finder.title")}
-        tooltip={t("finder.title")}
         onPress={s.findEverywhere}
       />
     </If>
@@ -118,10 +119,10 @@ function SearchButton({ s }: { s: State }) {
 function SettingsButton({ s }: { s: State }) {
   return (
     <IconButton
+      s={s}
       testID="settings"
       icon="settings"
       accessibilityLabel={t("nav.settings")}
-      tooltip={t("nav.settings")}
       size={actionStyle(s).height}
       iconSize={17}
       onPress={() => s.openSettings()}
@@ -243,13 +244,12 @@ export function Desktop({ s }: { s: State }) {
             <Each of={tabs}>
               {(key, index) => (
                 <IconButton
+                  s={s}
                   testID={"nav-" + index()}
                   size={actionStyle(s).height}
                   iconSize={17}
                   icon={icons[index()]}
                   accessibilityLabel={t(key())}
-                  tooltip={t(key())}
-                  variant="ghost"
                   selected={s.tab() === index()}
                   tint={s.tab() === index() ? s.colors().accent : s.colors().muted}
                   onPress={() => s.navigate(index())}
@@ -299,13 +299,13 @@ export function Compact({ s, showLogo }: { s: State; showLogo: boolean }) {
         </Text>
         <If when={s.tab() === 2 && s.availableWidth() < 660}>
           <IconButton
+            s={s}
             testID="manage-people"
             icon="users"
             size={actionStyle(s).height}
             iconSize={19}
             tint={s.colors().accent}
             accessibilityLabel={t("directory.people")}
-            tooltip={t("directory.people")}
             onPress={() => s.page.set("person")}
           />
         </If>
@@ -355,11 +355,10 @@ function CompactBar({ s }: { s: State }) {
       testID="tab-bar"
       style={{
         backgroundColor: c().surface,
-        borderTopWidth: 1,
-        borderColor: c().line,
         paddingBottom: safe().bottom,
       }}
     >
+      <View style={{ height: 1, backgroundColor: c().line }} />
       <View class="flex-row items-center self-center" style={{ width: "100%", maxWidth: 580, minHeight: 64 }}>
         {tab(0)}
         {tab(1)}

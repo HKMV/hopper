@@ -11,7 +11,8 @@ import {
 } from "nsgo";
 import type { JSX } from "nsgo/jsx-runtime";
 import { Button as Handle, Dialog, Sheet } from "nsgo/base";
-import { Button, IconButton } from "nsgo/ui";
+import { Button } from "nsgo/ui";
+import { IconButton } from "../Tooltip";
 import { t } from "nsgo/i18n";
 import type { State } from "../../state/workspace";
 import { actionStyle } from "../controls";
@@ -90,6 +91,7 @@ export function ActionPanel(p: {
           </Text>
           <If when={!s.phone()}>
             <IconButton
+              s={s}
               testID={p.id + "-close"}
               icon="x"
               accessibilityLabel={t("preferences.close")}

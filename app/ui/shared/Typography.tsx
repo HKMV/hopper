@@ -1,5 +1,7 @@
 import { cleanup, platform, signal, Text, View, windowSize } from "nsgo";
-import { Icon, IconButton, Tooltip } from "nsgo/ui";
+import { Icon } from "nsgo/ui";
+import { Tooltip } from "nsgo/base";
+import { IconButton, TooltipBubble } from "./Tooltip";
 import { t } from "nsgo/i18n";
 import { actionStyle } from "./controls";
 import { type State } from "../state/workspace";
@@ -44,7 +46,8 @@ export function HelpIcon(p: {
     }
     return (
       <Tooltip
-        text={p.detail}
+        margin={8}
+        offset={6}
         open={open()}
         onOpenChange={(e) => open.set(e.open)}
         trigger={
@@ -61,11 +64,14 @@ export function HelpIcon(p: {
             <Icon name="circle-alert" size={17} color={c().muted} />
           </View>
         }
-      />
+      >
+        <TooltipBubble s={p.s} text={p.detail} />
+      </Tooltip>
     );
   }
   return (
     <IconButton
+      s={p.s}
       testID={p.id}
       icon="circle-alert"
       size={p.size}

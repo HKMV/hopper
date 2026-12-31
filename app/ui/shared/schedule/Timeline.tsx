@@ -1,5 +1,6 @@
 import { Text, View } from "nsgo";
-import { Button, IconButton, Tabs } from "nsgo/ui";
+import { Button, Tabs } from "nsgo/ui";
+import { IconButton } from "../Tooltip";
 import { t } from "nsgo/i18n";
 import { type State } from "../../state/workspace";
 import { rowAction } from "../controls";
@@ -37,6 +38,7 @@ export function Timeline({ s }: { s: State }) {
       >
         <View class="flex-row items-center gap-1">
           <IconButton
+            s={s}
             testID="previous"
             icon="chevron-left"
             size={rowAction.height}
@@ -51,6 +53,7 @@ export function Timeline({ s }: { s: State }) {
             {s.data().label}
           </Text>
           <IconButton
+            s={s}
             testID="next"
             icon="chevron-right"
             size={rowAction.height}

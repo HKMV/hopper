@@ -1,7 +1,8 @@
 import { animateDisclosure } from "../../shared/motion";
 import { cleanup, computed, effect, signal, Text, View, untracked } from "nsgo";
 import { Button as Cell, ResizablePanel } from "nsgo/base";
-import { IconButton, ResizablePanelGroup } from "nsgo/ui";
+import { ResizablePanelGroup } from "nsgo/ui";
+import { IconButton } from "../../shared/Tooltip";
 import { t } from "nsgo/i18n";
 import type { scheduleLoad } from "hopper/native";
 import type { State } from "../../state/workspace";
@@ -171,6 +172,7 @@ export function ScheduleMatrix({ s }: { s: State }) {
             </Text>
             <If when={count() > size()}>
               <IconButton
+                s={s}
                 testID="matrix-prev"
                 size={44}
                 iconSize={16}
@@ -183,6 +185,7 @@ export function ScheduleMatrix({ s }: { s: State }) {
                 {offset() + 1 + "–" + end() + " / " + count()}
               </Text>
               <IconButton
+                s={s}
                 testID="matrix-next"
                 size={44}
                 iconSize={16}

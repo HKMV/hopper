@@ -31,7 +31,8 @@ import { PageDialog } from "../../shared/dialogs/PageDialog";
 import { language, t } from "nsgo/i18n";
 import { BackHandler } from "nsgo/mobile";
 import { ReportExport } from "./ReportExport";
-import { Button, IconButton, Input, Select, Tabs } from "nsgo/ui";
+import { Button, Input, Select, Tabs } from "nsgo/ui";
+import { IconButton } from "../../shared/Tooltip";
 import type { State } from "../../state/workspace";
 import { actionStyle } from "../../shared/controls";
 
@@ -416,6 +417,7 @@ export function ReportPreview(p: {
                     />
                   </If>
                   <IconButton
+                    s={s}
                     testID="report-preview-close"
                     icon="x"
                     size={actionStyle(s).height}

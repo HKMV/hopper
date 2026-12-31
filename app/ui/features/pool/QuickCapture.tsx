@@ -1,6 +1,7 @@
 import { animateDisclosure } from "../../shared/motion";
 import { Clipboard, Keyboard, signal, windowSize, keyboardFrame, Text, View, type YNode } from "nsgo";
-import { Button, IconButton, Input } from "nsgo/ui";
+import { Button, Input } from "nsgo/ui";
+import { IconButton } from "../../shared/Tooltip";
 import { t } from "nsgo/i18n";
 import type { State } from "../../state/workspace";
 import { actionStyle, rowAction } from "../../shared/controls";
@@ -80,6 +81,7 @@ export function QuickCapture(p: { s: State; onSaved: (id: number) => void; onFoc
     return (
       <If when={!empty() && !s.quickText()}>
         <IconButton
+          s={s}
           testID="expand-quick"
           size={actionStyle(s).height}
           icon={expanded() ? (s.phone() ? "chevron-down" : "x") : "plus"}

@@ -26,7 +26,8 @@ import {
   type YNode,
   platform,
 } from "nsgo";
-import { Button, DatePicker, Icon, IconButton, Input } from "nsgo/ui";
+import { Button, DatePicker, Icon, Input } from "nsgo/ui";
+import { IconButton } from "../../shared/Tooltip";
 import { t } from "nsgo/i18n";
 import { type State } from "../../state/workspace";
 import { PanelHeader } from "../../shared/PanelHeader";
@@ -341,6 +342,7 @@ export function Editor({ s }: { s: State }) {
           </Text>
           <If when={id === "project" || id === "module" || id === "owner"}>
             <IconButton
+              s={s}
               icon="chevron-right"
               size={actionStyle(s).height}
               iconSize={15}
@@ -353,6 +355,7 @@ export function Editor({ s }: { s: State }) {
             when={(id === "owner" || (!s.phone() && (id === "project" || id === "module"))) && !!draft()[id]}
           >
             <IconButton
+              s={s}
               testID={"clear-" + id}
               icon="x"
               size={actionStyle(s).height}

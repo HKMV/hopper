@@ -1,5 +1,6 @@
 import { computed, signal, Scroll, Text, View, windowSize, type YNode } from "nsgo";
-import { Button, IconButton } from "nsgo/ui";
+import { Button } from "nsgo/ui";
+import { IconButton } from "../../shared/Tooltip";
 import { t } from "nsgo/i18n";
 import type { State } from "../../state/workspace";
 import { Note } from "../../shared/Typography";
@@ -151,6 +152,7 @@ export function StudioHistory(p: {
             />
             <View class="flex-1" />
             <IconButton
+              s={s}
               testID="studio-previous-change"
               icon="chevron-up"
               size={actionStyle(s).height}
@@ -162,6 +164,7 @@ export function StudioHistory(p: {
               {cursor() + 1 + " / " + changed().length}
             </Text>
             <IconButton
+              s={s}
               testID="studio-next-change"
               icon="chevron-down"
               size={actionStyle(s).height}

@@ -1,5 +1,6 @@
 import { Text, View } from "nsgo";
-import { Button, Icon, IconButton } from "nsgo/ui";
+import { Button, Icon } from "nsgo/ui";
+import { IconButton } from "./Tooltip";
 import { t } from "nsgo/i18n";
 import type { State } from "../state/workspace";
 import { PageHeader } from "./PageHeader";
@@ -64,6 +65,7 @@ export function PanelHeader(p: {
               when={!!p.onSave}
               else={
                 <IconButton
+                  s={s}
                   testID={backID()}
                   icon="x"
                   accessibilityLabel={t("preferences.close")}

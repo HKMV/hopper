@@ -3,7 +3,8 @@ import { viewPreference } from "../../shared/viewPreference";
 import { ActionFooter } from "../../shared/ActionFooter";
 import { BackHandler } from "nsgo/mobile";
 import { Clipboard, Storage, keymap, cleanup, computed, effect, signal, Text, untracked, View } from "nsgo";
-import { Button, Icon, IconButton } from "nsgo/ui";
+import { Button, Icon } from "nsgo/ui";
+import { IconButton } from "../../shared/Tooltip";
 import { language as locale, t } from "nsgo/i18n";
 import type { Highlight, reportPreview } from "hopper/native";
 import type { State } from "../../state/workspace";
@@ -238,6 +239,7 @@ export function Report({ s }: { s: State }) {
             <If when={(preview()?.payloads?.length || 0) > 1}>
               <View class="flex-row flex-wrap items-center gap-2">
                 <IconButton
+                  s={s}
                   size={actionStyle(s).height}
                   icon="chevron-left"
                   accessibilityLabel={t("period.previous")}
@@ -249,6 +251,7 @@ export function Report({ s }: { s: State }) {
                   text={t("report.batch", { index: batch() + 1, count: preview()?.payloads?.length })}
                 />
                 <IconButton
+                  s={s}
                   size={actionStyle(s).height}
                   icon="chevron-right"
                   accessibilityLabel={t("period.next")}
