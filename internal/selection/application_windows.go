@@ -2,15 +2,27 @@ package selection
 
 import (
 	"fmt"
-	"golang.org/x/sys/windows"
 	"path/filepath"
 	"strings"
 	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
 
 // Application resolves the foreground executable's localized product name.
 // Only a display name leaves this function, never a window title or file path.
 func Application(source uintptr) string {
+	file := processImage(source)
+	if file == "" {
+		return ""
+	}
+	if product := productName(file); product != "" {
+		return product
+	}
+	return strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
+}
+
+func processImage(source uintptr) string {
 	if source == 0 {
 		return ""
 	}
@@ -26,11 +38,7 @@ func Application(source uintptr) string {
 	if windows.QueryFullProcessImageName(proc, 0, &path[0], &size) != nil {
 		return ""
 	}
-	file := windows.UTF16ToString(path[:size])
-	if product := productName(file); product != "" {
-		return product
-	}
-	return strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
+	return windows.UTF16ToString(path[:size])
 }
 
 func productName(file string) string {

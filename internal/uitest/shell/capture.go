@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"context"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -21,7 +22,7 @@ func CaptureHotKey(t *testing.T, root uitest.View) {
 	if !selection.Available || nsgotest.Target() != "" {
 		t.Skip("requires Windows headless hotkey events")
 	}
-	for _, scenario := range []string{"tray", "minimized", "settings", "finder", "retry", "cancel", "discard", "classification", "remembered", "details", "empty", "slowName", "slowRead", "draft", "manualRetry", "typing"} {
+	for _, scenario := range []string{"tray", "minimized", "settings", "finder", "retry", "cancel", "discard", "classification", "remembered", "enhanced", "details", "empty", "slowName", "slowRead", "draft", "manualRetry", "typing"} {
 		t.Run(scenario, func(t *testing.T) {
 			const text = "测试选区 123"
 			var calls atomic.Int32
@@ -35,11 +36,23 @@ func CaptureHotKey(t *testing.T, root uitest.View) {
 				storage["hopper.capture.classification"] = `{"project":"交付","module":"已删除"}`
 				storage["hopper.tasks"] = `{"Version":3,"Value":{"Projects":["交付"],"Modules":{"交付":["排期"]}}}`
 			}
+			if scenario == "enhanced" {
+				storage["hopper.capture.copy"] = "on"
+			}
 			var win *core.Window
 			a := nsgotest.StartApp(t, func(cx *core.Scope) {
 				capture.Source.Provide(cx, capture.Provider{
 					Foreground: func() uintptr { return 1 },
+					ReadWithCopy: func(ctx context.Context, source uintptr) string {
+						if scenario != "enhanced" || source != 1 || ctx.Err() != nil {
+							return "unexpected copy"
+						}
+						return text
+					},
 					Read: func(uintptr) string {
+						if scenario == "enhanced" {
+							return ""
+						}
 						attempt := calls.Add(1)
 						if attempt == 1 && (scenario == "empty" || scenario == "retry" || scenario == "manualRetry" || scenario == "typing") {
 							return ""

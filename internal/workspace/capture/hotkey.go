@@ -2,6 +2,7 @@
 package capture
 
 import (
+	"context"
 	"time"
 
 	"github.com/HKMV/hopper/internal/selection"
@@ -11,16 +12,18 @@ import (
 
 // Provider snapshots the active window synchronously, then reads its selection and name off the UI thread.
 type Provider struct {
-	Foreground  func() uintptr
-	Read        func(uintptr) string
-	Application func(uintptr) string
+	Foreground   func() uintptr
+	Read         func(uintptr) string
+	ReadWithCopy func(context.Context, uintptr) string
+	Application  func(uintptr) string
 }
 
 // Register binds the desktop shortcut on the owning UI thread.
 var Register = core.NewKey("hopper.capture.register", (*core.Scope).RegisterHotKey)
 
 var Source = core.NewKey("hopper.selection", Provider{
-	Foreground: selection.Foreground, Read: selection.Read, Application: selection.Application,
+	Foreground: selection.Foreground, Read: selection.Read,
+	ReadWithCopy: selection.ReadWithCopy, Application: selection.Application,
 })
 
 type request struct {
@@ -34,6 +37,7 @@ type Hotkey struct {
 	// A timed-out accessibility provider can still be executing in COM.
 	readers, names     chan struct{}
 	generation         uint64
+	cancel             context.CancelFunc
 	scope, binding     *core.Scope
 	key                *core.HotKey
 	event              *core.Signal[request]
@@ -51,6 +55,7 @@ func New(cx *core.Scope, db *store.Session) *Hotkey {
 		readers:  make(chan struct{}, 2),
 		names:    make(chan struct{}, 1),
 	}
+	cx.Cleanup(c.invalidate)
 	owner.Provide(cx, c)
 	return c
 }
@@ -64,7 +69,7 @@ func (c *Hotkey) ApplyShortcut() {
 		c.binding.Dispose()
 		c.binding = nil
 		c.reading = false
-		c.generation++
+		c.invalidate()
 		c.key = nil
 		return
 	}
@@ -91,8 +96,12 @@ func (c *Hotkey) start() {
 	c.reading = true
 	scope := c.binding
 	generation := c.generation
+	allowCopy := c.CopyCaptureEnabled()
+	ctx, cancel := context.WithTimeout(context.Background(), 1200*time.Millisecond)
+	c.cancel = cancel
 	go func() {
-		r := c.collect(source)
+		r := c.collect(ctx, source, allowCopy)
+		cancel()
 		scope.Post(func() {
 			c.reading = false
 			if generation != c.generation {
@@ -123,24 +132,40 @@ func lookup(slots chan struct{}, fn func(uintptr) string, source uintptr) <-chan
 	return result
 }
 
-func (c *Hotkey) collect(source uintptr) request {
+func (c *Hotkey) invalidate() {
+	c.generation++
+	if c.cancel != nil {
+		c.cancel()
+		c.cancel = nil
+	}
+}
+
+func (c *Hotkey) collect(ctx context.Context, source uintptr, allowCopy bool) request {
 	r := request{Active: true}
 	if source == 0 {
 		return r
 	}
-	text := lookup(c.readers, c.provider.Read, source)
+	read := c.provider.Read
+	if allowCopy && c.provider.ReadWithCopy != nil {
+		read = func(h uintptr) string { return c.provider.ReadWithCopy(ctx, h) }
+	}
+	text := lookup(c.readers, read, source)
 	name := lookup(c.names, c.provider.Application, source)
-	timeout := time.NewTimer(1200 * time.Millisecond)
-	defer timeout.Stop()
 	select {
 	case r.Text = <-text:
-	case <-timeout.C:
+	case <-ctx.Done():
 	}
 	select {
 	case r.Source = <-name:
 	case <-time.After(120 * time.Millisecond):
 	}
 	return r
+}
+
+// CopyCaptureEnabled is local to this installation and never included in backups.
+func (c *Hotkey) CopyCaptureEnabled() bool {
+	mode, _ := c.scope.Storage().GetItem("hopper.capture.copy")
+	return selection.Available && mode == "on"
 }
 
 func (c *Hotkey) Shortcut() string {
@@ -167,13 +192,13 @@ func (c *Hotkey) CaptureRequest() request { return c.event.Get() }
 
 // ProtectCapture prevents retries from overwriting changes made in the floating form.
 func (c *Hotkey) ProtectCapture() {
-	c.generation++
+	c.invalidate()
 	c.protected = true
 }
 
 // FinishCapture releases just this form. Never restore or navigate the main window.
 func (c *Hotkey) FinishCapture() {
-	c.generation++
+	c.invalidate()
 	c.protected = false
 	if h, ok := c.panel.NativeHandle(); ok {
 		restoreFocus(h.Handle, c.source)

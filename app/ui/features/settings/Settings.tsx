@@ -16,6 +16,7 @@ import {
   platform,
   reduceMotion,
   Scroll,
+  Storage,
   Text,
   View,
   type YNode,
@@ -430,6 +431,24 @@ export function Settings({ s }: { s: State }) {
             />
           </If>
         </View>
+        <If when={s.shortcut() !== "manual"}>
+          <View class="gap-2">
+            <View class="flex-row items-center gap-2">
+              <Text class="flex-1" style={{ color: c().text, fontSize: 15, fontWeight: 600 }}>
+                {t("capture.copyMode")}
+              </Text>
+              <Switch
+                testID="capture-copy"
+                accessibilityLabel={t("capture.copyMode")}
+                checked={s.go.copyCaptureEnabled()}
+                onChange={({ checked }) =>
+                  Storage.setItem("hopper.capture.copy", checked ? "on" : "off").catch(() => s.notice.set("settings.error"))
+                }
+              />
+            </View>
+            <Note s={s} text={t("capture.copyHint")} />
+          </View>
+        </If>
       </View>
     );
   }

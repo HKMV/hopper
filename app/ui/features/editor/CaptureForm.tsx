@@ -173,7 +173,9 @@ export function CaptureForm({ s }: { s: State }) {
                 onChange={({ value }) => change("text", value)}
               />
               <If when={!task().text && !touched()}>
-                <Text testID="capture-status" style={{ color: c().muted, fontSize: 12 }}>{t("capture.retry")}</Text>
+                <Text testID="capture-status" style={{ color: c().muted, fontSize: 12 }}>
+                  {t(s.go.copyCaptureEnabled() ? "capture.retry" : "capture.copyRetry")}
+                </Text>
               </If>
             </View>
             <View class="flex-row gap-3">

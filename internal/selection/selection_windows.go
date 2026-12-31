@@ -2,6 +2,7 @@
 package selection
 
 import (
+	"context"
 	"runtime"
 	"strings"
 	"syscall"
@@ -63,6 +64,15 @@ func Foreground() uintptr { return uintptr(windows.GetForegroundWindow()) }
 // Read queries the focused control's TextPattern. A caret, a secure control or a
 // focus change yields an empty draft. Never copy or simulate input in the source.
 func Read(source uintptr) string {
+	return read(nil, source)
+}
+
+// ReadWithCopy allows a single explicit copy after normal selection lookup fails.
+func ReadWithCopy(ctx context.Context, source uintptr) string {
+	return read(ctx, source)
+}
+
+func read(copyCtx context.Context, source uintptr) string {
 	if source == 0 || source != Foreground() {
 		return ""
 	}
@@ -93,8 +103,14 @@ func Read(source uintptr) string {
 		if !sameFocus() {
 			return ""
 		}
-		if text != "" || !retry || attempt == 4 {
+		if text != "" || !retry {
 			return text
+		}
+		if attempt == 4 {
+			if copyCtx != nil && hwnd != 0 && editClass(hwnd) == otherControl {
+				return client.copySelection(copyCtx, source, pid, hwnd)
+			}
+			return ""
 		}
 		time.Sleep(50 * time.Millisecond)
 	}

@@ -25,7 +25,12 @@ const fields: Record<string, Record<string, string[]>> = {
       : [],
     shortcuts: ["settings.shortcuts", "finder.title"],
   },
-  captureTab: { capture: ["capture.title", "settings.global", "settings.manual", "finder.hotkey"] },
+  captureTab: {
+    capture: [
+      "capture.title", "settings.global", "settings.manual", "finder.hotkey",
+      ...(platform.os === "windows" ? ["capture.copyMode", "capture.copyHint"] : []),
+    ],
+  },
   aiTab: {
     enable: ["aiSettings.title", "aiSettings.enable"],
     endpoint: ["aiSettings.endpoint"],

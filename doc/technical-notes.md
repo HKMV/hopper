@@ -29,6 +29,8 @@ go test -count=1 -run 'TestBackupRoundTrip|TestBackupWithoutSourcePerson|TestBac
 
 对于 Unicode EDIT 和 RichEdit 控件，优先通过焦点窗口句柄查询 TextPattern。若没有返回选区，[原生读取](../internal/selection/edit_windows.go)会核对进程、焦点、密码样式和掩码，用 EM_GETSEL 获取范围，借助 WM_GETTEXT 临时读取到选区末尾的文本。复查范围后只返回选中部分，随即清空缓冲区。RichEdit 2.0 及以上版本的段落分隔符按一个 UTF-16 单元计数，读取时会折叠 CRLF 并补足缺失长度。此路径不适用于 ANSI 控件，不会模拟复制或改写剪贴板。
 
+Windows 的[增强模式](../internal/selection/copy_windows.go)默认关闭，按设备保存在本机。常规读取无结果且仍允许重试时，等待热键松开，复核进程、焦点与密码属性，跳过原生编辑框、已识别的终端和敏感窗口。一般使用 Ctrl+C，Winc 使用 Ctrl+Insert。只接收复制后短时间内更新的 Unicode 文本，核对前台窗口、剪贴板序号和可用的所有者进程。部分应用写入时不指定所有者，只在前 120 毫秒接受这类更新，无法完全排除其他程序同时写入的影响。复制采用来源应用的正常行为，Hopper 不备份或还原原剪贴板。自绘控件可能不暴露密码或内嵌终端状态。
+
 采集只在用户触发时读取。遇到密码框、无可用选区、前台来源发生变化或请求超时，保留手动录入入口。粘贴的文字缺少可靠来源，来源软件允许修改，来源人由用户填写。
 
 复查时分别在记事本和浏览器选择一段非敏感文字，按 `Ctrl+Alt+H`，核对原文与软件名。再测试无选区和已有未保存草稿两种情况，确认不会覆盖原文。浏览器版 Hopper 的页面测试无法覆盖 Windows 全局快捷键。

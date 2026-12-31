@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/HKMV/hopper/internal/selection"
 	"github.com/HKMV/hopper/internal/uitest"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
@@ -15,7 +16,13 @@ func Groups(t *testing.T, root uitest.View, width int) {
 	if width < 820 {
 		env.OS, env.Idiom = core.OSAndroid, core.IdiomPhone
 	}
-	a := nsgotest.Start(t, root, nsgotest.Size(core.Points(width), 740), nsgotest.Environment(env))
+	storage := map[string]string{}
+	if nsgotest.Target() == "windows" {
+		// The native test host does not implement global shortcut registration.
+		// Verify the settings with the shortcut initially disabled instead.
+		storage["hopper.preferences"] = `{"Version":1,"Value":{"NoShortcut":true}}`
+	}
+	a := nsgotest.Start(t, root, nsgotest.Size(core.Points(width), 740), nsgotest.Environment(env), nsgotest.Storage(storage))
 	controls := uitest.ByID(t, a, 3*time.Second)
 	wait, press := controls.Wait, controls.Press
 	wait("settings")
@@ -98,6 +105,28 @@ func Groups(t *testing.T, root uitest.View, width int) {
 	back()
 	press("settings-captureTab")
 	wait("capture-options")
+	if !compact && selection.Available && (nsgotest.Target() == "" || nsgotest.Target() == "windows") {
+		checkBounds("capture-copy")
+		if a.Find("id:capture-copy").Props.Checked {
+			t.Fatal("copy must be opt-in")
+		}
+		for _, mode := range []string{"on", "off"} {
+			press("capture-copy")
+			a.WaitUntil(time.Second, func() bool {
+				if nsgotest.Target() == "" {
+					value, _ := a.Storage().GetItem("hopper.capture.copy")
+					if value != mode {
+						return false
+					}
+				}
+				return a.Find("id:capture-copy").Props.Checked == (mode == "on")
+			})
+			if mode == "on" {
+				a.Settle()
+				a.Screenshot("enhanced-capture")
+			}
+		}
+	}
 	back()
 	press("open-ai")
 	if compact {
