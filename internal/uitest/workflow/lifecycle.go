@@ -39,9 +39,9 @@ func Lifecycle(t *testing.T, root uitest.View) {
 			a.WaitFor("id:editor-dialog", time.Second)
 			a.Screenshot("create-" + fmt.Sprint(width))
 			a.Press("id:save")
-			if !a.Exists("id:text") {
-				t.Fatal("empty text saved")
-			}
+			// The editor stays mounted but disables input during async validation.
+			a.WaitFor("id:invalid-text", 3*time.Second)
+			a.WaitUntil(time.Second, func() bool { return a.Enabled("id:text") })
 			a.Type("id:text", "补齐扫码记录")
 			a.Type("id:source", "DingTalk")
 			a.Type("id:sourcePerson", "苏晴")

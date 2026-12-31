@@ -97,6 +97,23 @@ func (l *shellObject) location(method int) (string, error) {
 	return windows.UTF16ToString(buf[:]), result(hr)
 }
 
+// Shell links can expand the 8.3 path returned by os.Executable on Windows.
+// Compare file identities when spelling alone cannot establish ownership.
+func sameLinkTarget(target, exe string) bool {
+	if strings.EqualFold(filepath.Clean(target), filepath.Clean(exe)) {
+		return true
+	}
+	if !filepath.IsAbs(target) || !filepath.IsAbs(exe) || !strings.EqualFold(filepath.VolumeName(target), filepath.VolumeName(exe)) {
+		return false
+	}
+	a, err := os.Stat(target)
+	if err != nil {
+		return false
+	}
+	b, err := os.Stat(exe)
+	return err == nil && os.SameFile(a, b)
+}
+
 func syncLink(path, exe, icon string) error {
 	wide, err := windows.UTF16PtrFromString(path)
 	if err != nil {
@@ -108,20 +125,21 @@ func syncLink(path, exe, icon string) error {
 			return err
 		}
 		target, err := link.location(3)
-		if err != nil || !strings.EqualFold(filepath.Clean(target), filepath.Clean(exe)) {
+		if err != nil || !sameLinkTarget(target, exe) {
 			return err
 		}
 		current, err := link.location(16)
 		if err != nil || strings.EqualFold(current, icon) {
 			return err
 		}
-		if current != "" && !strings.EqualFold(current, exe) && !ownedIcon(current, filepath.Dir(icon)) {
+		usesDefault := current == "" || sameLinkTarget(current, exe)
+		if !usesDefault && !ownedIcon(current, filepath.Dir(icon)) {
 			return nil
 		}
 		// Reuse the packaged icon for the default color. On a fresh install
 		// this also avoids rewriting a perfectly good installer-created link.
 		if strings.EqualFold(filepath.Base(icon), iconName("")) {
-			if current == "" || strings.EqualFold(current, exe) {
+			if usesDefault {
 				return nil
 			}
 			icon = exe
