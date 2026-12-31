@@ -212,10 +212,11 @@ export function createState(go: Workspace) {
     revision();
     return go.view(tab(), span(), anchor());
   });
-  function openSettings(keyboard = false) {
+  function openSettings(keyboard = false, group = "") {
     if (page() !== "home" || panelOpen() || data().failed) return;
     guarded(() => {
       instantSettings.set(keyboard);
+      if (group) settingsGroup.set(group);
       page.set("settings");
     });
   }

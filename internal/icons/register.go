@@ -30,6 +30,8 @@ func init() {
 		"file-text":            lucide.FileText,
 		"calendar-days":        lucide.CalendarDays,
 		"database":             lucide.Database,
+		"code":                 lucide.Code,
+		"download":             lucide.Download,
 		"info":                 lucide.Info,
 		"circle-alert":         lucide.CircleAlert,
 		"settings":             lucide.Settings,

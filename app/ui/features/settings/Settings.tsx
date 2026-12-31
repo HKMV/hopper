@@ -1,3 +1,4 @@
+import { About } from "./About";
 import { settingSections, matchingSettings, settingsTarget } from "./settingsIndex";
 import { PageHeader } from "../../shared/PageHeader";
 import { fadeOnChange } from "../../shared/motion";
@@ -486,14 +487,7 @@ export function Settings({ s }: { s: State }) {
                     <Backup s={s} targetField={target()} locate={locate} />
                   </If>
                   <If when={current() === "aboutTab"}>
-                    <View class="items-center gap-3 py-6">
-                      <Icon name={s.logo()} size={64} />
-                      <Text style={{ fontSize: 22, fontWeight: 700, color: c().text }}>Hopper</Text>
-                      <If when={!!version}>
-                        <Note s={s} text={t("desk.version") + " " + version} />
-                      </If>
-                      <Note s={s} text={t("desk.about")} />
-                    </View>
+                    <About s={s} targetField={target()} locate={locate} />
                   </If>
                 </View>
               </Scroll>

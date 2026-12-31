@@ -1,3 +1,4 @@
+import { watchUpdates } from "./features/settings/About";
 import { Finder } from "./shell/Finder";
 import { watchBackups } from "./features/settings/backupSchedule";
 import { Directory } from "./features/directory/Directory";
@@ -32,6 +33,7 @@ function Content(props: { go: Workspace }) {
     c = s.colors,
     inset = safeAreaInsets();
   watchBackups(s);
+  watchUpdates(s);
   const popup = () => s.page() !== "home" && !s.data().failed;
   const settings = () => s.page() === "settings";
   // Leave the bottom of the compact pool clear for quick capture. Keep the

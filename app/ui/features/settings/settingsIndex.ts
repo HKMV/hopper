@@ -43,7 +43,11 @@ const fields: Record<string, Record<string, string[]>> = {
       "backupNext.safety",
     ],
   },
-  aboutTab: { version: ["desk.version", "desk.about"] },
+  aboutTab: {
+    version: ["desk.version", "desk.about"],
+    updates: ["updates.title", "updates.check", "updates.startup", "updates.auto", "updates.download"],
+    github: ["updates.github", "updates.releases", "updates.issues"],
+  },
 };
 export function settingsTarget(group: string, term: string) {
   const query = term.trim().toLowerCase();

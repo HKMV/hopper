@@ -110,6 +110,11 @@ func TestDirectory(t *testing.T)               { directory.Maintenance(t, App) }
 func TestDirectoryBackProtection(t *testing.T) { directory.BackProtection(t, App) }
 
 // settings
+func TestAutomaticUpdates(t *testing.T)        { settings.AutomaticUpdates(t, App) }
+func TestAbout(t *testing.T)                   { settings.About(t, App, 1180) }
+func TestAboutPhone(t *testing.T)              { settings.About(t, App, 320) }
+func TestAboutTablet(t *testing.T)             { settings.About(t, App, 768) }
+func TestUpdatePrompt(t *testing.T)            { settings.UpdatePrompt(t, App) }
 func TestSettingsGroups(t *testing.T)          { settings.Groups(t, App, 1180) }
 func TestSettingsGroupsPhone(t *testing.T)     { settings.Groups(t, App, 320) }
 func TestSystemMotionPreference(t *testing.T)  { settings.SystemMotionPreference(t, App) }

@@ -40,6 +40,10 @@ try {
     # nsgo reads both passwords from the environment. Keep them off the command line.
     $sign = @()
     if ($AndroidKeyAlias -and !$AndroidKeystore) { throw 'AndroidKeyAlias requires AndroidKeystore' }
+    # CI debug APKs use a different certificate on every run. Keep them download-only.
+    if (!$AndroidKeystore -and $Target.Count -eq 1 -and $Target[0] -eq 'android_arm64') {
+        $sign += @('-channel', 'none')
+    }
     if ($AndroidKeystore) {
         $sign += @('-keystore', (Resolve-Path -LiteralPath $AndroidKeystore).Path)
         if ($AndroidKeyAlias) { $sign += @('-key-alias', $AndroidKeyAlias) }

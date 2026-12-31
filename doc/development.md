@@ -93,12 +93,20 @@ git push origin v0.2.0
 
 | 平台 | 发布文件 |
 | --- | --- |
-| Windows x64 | 标准安装包、精简安装包和免安装 7z |
+| Windows x64 | 标准安装包、精简安装包、免安装 7z 和供更新使用的独立 EXE |
 | Linux x64 | Debian、Arch Linux、AppImage 及其 zsync 索引 |
 | macOS ARM64 | DMG，应用使用临时签名，未经 Apple 公证 |
 | Android ARM64 | APK，未配置签名时文件名以 `-debug.apk` 结尾 |
 | iOS | `-ios-unsigned.ipa`，自行签名后才能安装 |
 | Web | 静态站点 ZIP |
+
+### 更新签名
+
+正式版在所有平台产物汇总后，使用 `go tool nsgo sign updates` 生成 `nsgo-update.yaml`。安装包与清单一起发布，应用从 `releases/latest/download/` 读取清单。`updates.automatic: false` 关闭框架的每日轮询，由 Hopper 根据本机偏好在每次启动时检查一次。开发和测试构建不会在启动时请求 GitHub。
+
+[nsgo.yaml](../app/nsgo.yaml) 只保存 Ed25519 公钥。仓库的 Actions Secret `HOPPER_UPDATES_KEY` 仅注入正式版签名步骤，缺失或与公钥不符时停止发布。私钥无法从 GitHub 读回。请勿删除或直接覆盖，已安装的客户端只信任内置的公钥。独立分叉项目请用 `go tool nsgo keygen` 生成自己的密钥对，单独保管私钥，并同步修改仓库和更新地址。
+
+独立 EXE 供 Windows 免安装版替换自身。Inno Setup 精简版需手动升级。只有使用固定签名的 Android APK 会进入清单。构建阶段可能提示单个平台的清单未签名，这是预期行为，工作流仅发布最后汇总签名的清单。
 
 ### Android 签名
 

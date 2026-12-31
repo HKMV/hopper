@@ -1,6 +1,13 @@
 name: Hopper
 id: top.codeslife.hopper
-version: 0.2.1
+version: 0.3.0
+
+# Hopper checks once per launch and owns both preferences.
+updates:
+  key: "qk9/4tcwE84efOXOVbmPtfgl6YyHioxuhy6IEXauakY="
+  feed: https://github.com/HKMV/hopper/releases/latest/download/
+  automatic: false
+  legacy_appcasts: false
 
 icon:
   png: assets/Icon.png
