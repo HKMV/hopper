@@ -40,7 +40,7 @@ func excerpt(text, term string) string {
 }
 
 func matchTask(task planner.Task, term string) (string, bool) {
-	for _, label := range []string{task.Title(), task.Category(), task.Owner, task.Source, "#" + strconv.Itoa(task.ID)} {
+	for _, label := range []string{task.Title(), task.Category(), task.Owner, task.Source, task.SourcePerson, "#" + strconv.Itoa(task.ID)} {
 		if strings.Contains(strings.ToLower(label), term) {
 			return "", true
 		}

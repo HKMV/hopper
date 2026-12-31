@@ -19,14 +19,14 @@ func New(db *store.Session) *Views { return &Views{db: db} }
 type Card = card
 
 type card struct {
-	Project, Module, Plan                                string
-	Overdue, Today                                       bool
-	Blocked, ChildCount, Completed                       int
-	ParentID                                             int
-	Container                                            bool
-	DesignProgress                                       string
-	ID                                                   int
-	Title, Category, Owner, Schedule, Days, Done, Source string
+	Project, Module, Plan                                              string
+	Overdue, Today                                                     bool
+	Blocked, ChildCount, Completed                                     int
+	ParentID                                                           int
+	Container                                                          bool
+	DesignProgress                                                     string
+	ID                                                                 int
+	Title, Category, Owner, Schedule, Days, Done, Source, SourcePerson string
 }
 
 // Summarize approvals for the pool without passing the documents to every card.
@@ -49,7 +49,7 @@ func designProgress(raw string) string {
 }
 
 func taskCard(t planner.Task) card {
-	return card{Project: t.Project, Module: t.Module, Plan: planner.Date(t.Plan), ParentID: t.ParentID, Container: t.Container, DesignProgress: designProgress(t.Design), ID: t.ID, Title: t.Title(), Source: t.Source, Category: t.Category(), Owner: t.Owner, Schedule: t.Schedule(), Days: planner.Days(t.Days), Done: planner.Date(t.Done)}
+	return card{Project: t.Project, Module: t.Module, Plan: planner.Date(t.Plan), ParentID: t.ParentID, Container: t.Container, DesignProgress: designProgress(t.Design), ID: t.ID, Title: t.Title(), Source: t.Source, SourcePerson: t.SourcePerson, Category: t.Category(), Owner: t.Owner, Schedule: t.Schedule(), Days: planner.Days(t.Days), Done: planner.Date(t.Done)}
 }
 
 func cards(tasks []planner.Task) []card {

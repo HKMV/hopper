@@ -132,7 +132,10 @@ export function Editor({ s }: { s: State }) {
       const entry = await loadLocalDraft(localID);
       if (!mounted) return;
       original = s.go.edit(entry.task.id || 0);
-      const stale = !!entry.task.id && JSON.stringify(original) !== JSON.stringify(entry.original);
+      // Drafts saved before sourcePerson existed have no key for an empty requester.
+      const snapshot = (v: RequestDraft) =>
+        JSON.stringify({ ...v, sourcePerson: v.sourcePerson || undefined });
+      const stale = !!entry.task.id && snapshot(original) !== snapshot(entry.original);
       if (stale) {
         original = s.go.edit(0);
         detached.set(true);
@@ -143,6 +146,7 @@ export function Editor({ s }: { s: State }) {
               ...original,
               text: entry.task.text,
               source: entry.task.source,
+              sourcePerson: entry.task.sourcePerson,
               design: entry.task.design,
               headline: entry.task.headline,
               project: entry.task.project,
@@ -300,7 +304,7 @@ export function Editor({ s }: { s: State }) {
     );
   }
   const load = computed(() => s.go.preview(draft().owner || "", draft().plan || "", draft().id));
-  type FieldID = "headline" | "source" | "text" | "project" | "module" | "owner" | "days";
+  type FieldID = "headline" | "source" | "sourcePerson" | "text" | "project" | "module" | "owner" | "days";
   const fieldsByError: Record<string, string> = {
     "editor.emptyText": "text",
     "editor.needOwner": "owner",
@@ -335,7 +339,10 @@ export function Editor({ s }: { s: State }) {
       <View class="gap-2">
         <View
           class="flex-row items-center"
-          style={{ minHeight: id === "source" || id === "headline" ? 20 : actionStyle(s).height }}
+          style={{
+            minHeight:
+              id === "source" || id === "sourcePerson" || id === "headline" ? 20 : actionStyle(s).height,
+          }}
         >
           <Text class="flex-1" style={{ color: c().text, fontWeight: 600, fontSize: 13 }}>
             {t("editor." + name)}
@@ -388,7 +395,7 @@ export function Editor({ s }: { s: State }) {
           value={draft()[id] || ""}
           placeholder={id === "headline" ? t("compose.firstLine") : t("editor." + hint)}
           onChange={(e) => setField(id, e.value)}
-          style={{ height: id === "text" ? (s.phone() ? 104 : 150) : touch() ? 44 : 40 }}
+          style={{ height: id === "text" ? (s.phone() ? 104 : 124) : touch() ? 44 : 40 }}
         />
         <If when={invalid() === id && id !== "days" && id !== "owner"}>
           <Text testID={"invalid-" + id} role="alert" style={{ color: c().warn, fontSize: 13 }}>
@@ -691,12 +698,25 @@ export function Editor({ s }: { s: State }) {
       />
     );
   }
+  function sourceFields() {
+    return (
+      <View class="pt-3 gap-2" style={{ borderTopWidth: 1, borderColor: c().line }}>
+        <Text role="header" style={{ fontSize: 13, fontWeight: 500, color: c().muted }}>
+          {t("compose.source")}
+        </Text>
+        <View class="flex-row gap-3">
+          <View class="flex-1 min-w-0">{field("source", "sourceApp", "appHint")}</View>
+          <View class="flex-1 min-w-0">{field("sourcePerson", "sourcePerson", "personHint")}</View>
+        </View>
+      </View>
+    );
+  }
   function quick() {
     return (
       <ActionPanel
         s={s}
         id="editor-dialog"
-        height={578}
+        height={682}
         title={picker() ? pickTitle() : title()}
         close={cancel}
         footer={
@@ -737,6 +757,7 @@ export function Editor({ s }: { s: State }) {
                   {t("editor.planDate") + (draft().plan ? " · " + draft().plan : "")}
                 </Text>
                 {weeks()}
+                {sourceFields()}
               </View>
             </Scroll>
           }
@@ -755,7 +776,7 @@ export function Editor({ s }: { s: State }) {
         instant={s.instantEditor()}
         close={cancel}
         width={1016}
-        height={s.studio() || s.splitPage() ? 792 : 674}
+        height={s.studio() || s.splitPage() ? 792 : 740}
       >
         <View class="flex-1">
           <EditorBack cancel={cancel} />
@@ -846,9 +867,10 @@ export function Editor({ s }: { s: State }) {
                             }}
                           >
                             <View
-                              class="gap-4 min-w-0"
+                              class="gap-3 min-w-0"
                               style={{
-                                padding: s.phone() ? 16 : 24,
+                                paddingHorizontal: s.phone() ? 16 : 24,
+                                paddingVertical: 16,
                                 flexGrow: 1,
                                 flexBasis: s.phone() ? "auto" : 0,
                               }}
@@ -871,6 +893,20 @@ export function Editor({ s }: { s: State }) {
                                 </If>
                               </View>
                               {field("text", "requirement", "sourceHint")}
+                              <If when={s.capture() !== null}>
+                                <Text
+                                  testID="capture-status"
+                                  style={{ color: c().accent, fontSize: 13, fontWeight: 600 }}
+                                >
+                                  {t(
+                                    s.capture()?.text && s.capture()?.text === draft().text
+                                      ? "capture.selected"
+                                      : draft().text?.trim()
+                                        ? "capture.verify"
+                                        : "capture.missing",
+                                  )}
+                                </Text>
+                              </If>
                               {field("headline", "headline", "headline")}
                               <View class="flex-row flex-wrap gap-2">
                                 <Button
@@ -959,30 +995,10 @@ export function Editor({ s }: { s: State }) {
                                   {(v) => <Text style={{ fontSize: 13, color: c().muted }}>{v()}</Text>}
                                 </Each>
                               </If>
-                              <View class="pt-4" style={{ borderTopWidth: 1, borderColor: c().line }}>
-                                <Text
-                                  role="header"
-                                  style={{ fontSize: 16, fontWeight: 600, color: c().text }}
-                                >
-                                  {t("compose.classification")}
-                                </Text>
-                              </View>
-                              <If when={s.capture() !== null}>
-                                <Text
-                                  testID="capture-status"
-                                  style={{ color: c().accent, fontSize: 13, fontWeight: 600 }}
-                                >
-                                  {t(
-                                    s.capture()?.text && s.capture()?.text === draft().text
-                                      ? "capture.selected"
-                                      : draft().text?.trim()
-                                        ? "capture.verify"
-                                        : "capture.missing",
-                                  )}
-                                </Text>
-                              </If>
-                              {field("source", "sourceApp", "appHint")}
-                              <View class="flex-row gap-3">
+                              <View
+                                class="flex-row gap-3 pt-2"
+                                style={{ borderTopWidth: 1, borderColor: c().line }}
+                              >
                                 <View class="flex-1 min-w-0 gap-2">
                                   {field("project", "project", "projectHint")}
                                   {choices("project", () =>
@@ -997,6 +1013,7 @@ export function Editor({ s }: { s: State }) {
                                   {choices("module", matchingModules)}
                                 </View>
                               </View>
+                              <If when={!s.phone()}>{sourceFields()}</If>
                             </View>
                             <View
                               class="gap-4"
@@ -1007,7 +1024,8 @@ export function Editor({ s }: { s: State }) {
                                 borderColor: c().line,
                                 borderLeftWidth: s.phone() ? 0 : 1,
                                 borderTopWidth: s.phone() ? 1 : 0,
-                                padding: s.phone() ? 16 : 24,
+                                paddingHorizontal: s.phone() ? 16 : 24,
+                                paddingVertical: 16,
                               }}
                             >
                               <If
@@ -1138,6 +1156,7 @@ export function Editor({ s }: { s: State }) {
                                   />
                                 </If>
                               </If>
+                              <If when={s.phone()}>{sourceFields()}</If>
                             </View>
                           </View>
                         </Scroll>

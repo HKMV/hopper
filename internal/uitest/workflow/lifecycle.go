@@ -44,6 +44,7 @@ func Lifecycle(t *testing.T, root uitest.View) {
 			}
 			a.Type("id:text", "补齐扫码记录")
 			a.Type("id:source", "DingTalk")
+			a.Type("id:sourcePerson", "苏晴")
 			a.Type("id:project", "制造")
 			a.Type("id:module", "追溯")
 			a.Press("id:later-week")
@@ -55,7 +56,11 @@ func Lifecycle(t *testing.T, root uitest.View) {
 				a.Press("id:assign")
 			}
 			a.WaitFor("id:editor-dialog >> text:DingTalk", time.Second)
+			a.WaitFor("id:editor-dialog >> text:苏晴", time.Second)
+			a.ScrollIntoView("id:sourcePerson")
+			a.Settle()
 			a.Screenshot("assign-" + fmt.Sprint(width))
+			a.ScrollIntoView("id:owner")
 			a.Type("id:owner", "林川")
 			a.Type("id:days", "0.5")
 			a.Press("id:this-week")

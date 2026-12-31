@@ -652,6 +652,11 @@ export function Pool({ s }: { s: State }) {
         <Text style={{ color: c().text, fontWeight: 700, fontSize: 20, lineHeight: 28, numberOfLines: 3 }}>
           {current()?.title}
         </Text>
+        <If when={!!detail().sourcePerson}>
+          <Text style={{ fontSize: 13, color: c().muted }}>
+            {t("editor.sourcePerson") + " · " + detail().sourcePerson}
+          </Text>
+        </If>
         <If when={detail().text?.trim() !== current()?.title}>
           <Text
             style={{

@@ -61,6 +61,17 @@ func TestScheduleViewsMatrix(t *testing.T) {
 	}
 }
 
+func TestCardKeepsSourcePerson(t *testing.T) {
+	w := New(testdb.Seed(t, store.Records{Tasks: []planner.Task{{ID: 1, Text: "订单", Owner: "Lin", Source: "记事本", SourcePerson: "苏晓", Created: time.Now()}}}))
+	v := w.View(0, 0, "")
+	if len(v.Inbox) != 1 || v.Inbox[0].SourcePerson != "苏晓" || v.Inbox[0].Source != "记事本" || v.Inbox[0].Owner != "Lin" {
+		t.Fatalf("card lost source person: %+v", v.Inbox)
+	}
+	if cards := w.ScheduleCards([]int{1}); len(cards) != 1 || cards[0].SourcePerson != "苏晓" {
+		t.Fatalf("schedule card lost source person: %+v", cards)
+	}
+}
+
 func TestInboxDetails(t *testing.T) {
 	now := time.Now()
 	old := planner.Day(now.AddDate(0, 0, -10))

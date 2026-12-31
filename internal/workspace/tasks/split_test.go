@@ -22,7 +22,7 @@ func TestSplitCommitAndRestart(t *testing.T) {
 		{Code: "T2", Title: "导出单据", Days: "1.25", Owner: "A", Plan: "2027-02-01", Selected: true, Needs: []string{"T1"}},
 		{Code: "T3", Title: "later"},
 	}
-	d := draft{Text: "筛选批次；导出单据", Owner: "A", Days: "6", Plan: "2027-02-01", Project: "WMS", Module: "出库", Source: "Orders", Children: rows}
+	d := draft{Text: "筛选批次；导出单据", Owner: "A", Days: "6", Plan: "2027-02-01", Project: "WMS", Module: "出库", Source: "Orders", SourcePerson: "苏晓", Children: rows}
 	save := func(d draft, want string) {
 		t.Helper()
 		if got := w.Save(ctx, d, 0).Error; got != want {
@@ -54,6 +54,9 @@ func TestSplitCommitAndRestart(t *testing.T) {
 	if len(all) != 3 || !w.Edit(1).Container || all[0].ParentID != 1 || all[1].Depends != "2" || all[1].Project != "WMS" || !all[0].Done.IsZero() {
 		t.Fatal("unexpected persisted graph")
 	}
+	if all[0].SourcePerson != "苏晓" || all[1].SourcePerson != "苏晓" || all[2].SourcePerson != "苏晓" || all[0].Source != "Orders" {
+		t.Fatalf("children lost the source: %+v", all)
+	}
 	if got := planner.WeeklyLoad(all, "A", planner.ParseDate(d.Plan), 0); got != 1.75 || len(planner.BoardTasks(all, planner.Period{Anchor: planner.ParseDate(d.Plan)})) != 2 {
 		t.Fatal("parent counted", got)
 	}
@@ -80,7 +83,7 @@ func TestSplitCommitAndRestart(t *testing.T) {
 	db.Close()
 	restored := testdb.Open(t, path, nil)
 	w = New(restored, nil)
-	if len(w.db.Current().Tasks) != 4 || w.Edit(2).Acceptance != "仅返回 B01" || w.Edit(3).Depends != "2" || !w.Edit(1).Container {
+	if len(w.db.Current().Tasks) != 4 || w.Edit(2).Acceptance != "仅返回 B01" || w.Edit(3).Depends != "2" || !w.Edit(1).Container || w.Edit(2).SourcePerson != "苏晓" {
 		t.Fatal("restart lost graph")
 	}
 	if len(w.SimilarRequests(draft{Text: "筛选批次, 导出单据！"})) == 0 || len(w.SimilarRequests(w.Edit(1))) != 0 {

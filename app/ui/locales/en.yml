@@ -59,7 +59,9 @@ editor:
   headline: "Title"
   scheduling: "Assignment and scheduling"
   sourceApp: "Source app"
-  appHint: "e.g. DingTalk or Slack"
+  appHint: "e.g. Slack"
+  sourcePerson: "Requester"
+  personHint: "Name"
   new: "New task"
   edit: "Edit task"
   requirement: "Requirement"
@@ -639,7 +641,7 @@ desk:
 
 compose:
   firstLine: "Defaults to the first line"
-  classification: "Category and source"
+  source: "Source (optional)"
   restored: "Local draft loaded"
   changed: "Unsaved edits"
   capacity: "%{week} · %{balance}"

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -91,6 +92,46 @@ func TestSQLiteUpgradeAndRestart(t *testing.T) {
 				t.Fatalf("restart: %+v %+v", reopened.state.Data, reopened.state.Prefs)
 			}
 		})
+	}
+}
+
+func TestSourcePersonUpgrade(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v4.db")
+	stamp := "2026-12-10T00:00:00Z"
+	db, err := Connect(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(`
+CREATE TABLE settings(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,theme TEXT,language TEXT,mode TEXT,no_shortcut INTEGER,logo TEXT NOT NULL DEFAULT '',assistant TEXT NOT NULL DEFAULT '{}');
+CREATE TABLE tasks(id INTEGER PRIMARY KEY,position INTEGER NOT NULL,body TEXT,project TEXT,module TEXT,owner TEXT,source TEXT,days REAL,created TEXT,plan TEXT,done TEXT,headline TEXT NOT NULL DEFAULT '',design TEXT NOT NULL DEFAULT '',container INTEGER NOT NULL DEFAULT 0,parent_id INTEGER NOT NULL DEFAULT 0,origin TEXT NOT NULL DEFAULT '',dependencies TEXT NOT NULL DEFAULT '',acceptance TEXT NOT NULL DEFAULT '',reference TEXT NOT NULL DEFAULT '');
+CREATE TABLE directory(kind TEXT,project TEXT,name TEXT,position INTEGER NOT NULL,PRIMARY KEY(kind,project,name)) WITHOUT ROWID;
+PRAGMA user_version=4;INSERT INTO settings(id,revision,theme,language,mode,no_shortcut) VALUES(1,7,'indigo','en','dark',1);
+INSERT INTO tasks(id,position,body,project,module,owner,source,days,created,plan,done,headline,design) VALUES(12,0,'原始文字','P','M','林川','记事本',1.5,'` + stamp + `','` + stamp + `','` + stamp + `','库存','{"revision":2}');`); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	upgraded := testDB(t, path, nil)
+	var version int
+	if err = upgraded.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 5 {
+		t.Fatalf("upgrade version %d %v", version, err)
+	}
+	old := slices.Clone(upgraded.state.Data.Tasks)
+	if len(old) != 1 || old[0].SourcePerson != "" || old[0].Source != "记事本" || old[0].Headline != "库存" || old[0].Days != 1.5 || upgraded.state.Revision != 7 {
+		t.Fatalf("existing row: %+v", old)
+	}
+	old[0].SourcePerson = "苏晓"
+	if err = upgraded.SaveRecords(Records{Tasks: old}); err != nil {
+		t.Fatal(err)
+	}
+	if err = upgraded.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened := testDB(t, path, func(string) (string, bool, error) { t.Fatal("import ran twice"); return "", false, nil })
+	if got := reopened.state.Data.Tasks; len(got) != 1 || got[0].SourcePerson != "苏晓" || got[0].Source != "记事本" || got[0].Text != "原始文字" {
+		t.Fatalf("restart: %+v", got)
 	}
 }
 

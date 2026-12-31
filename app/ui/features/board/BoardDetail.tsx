@@ -53,6 +53,9 @@ export function BoardDetail(p: { s: State; row: card; open: (item: card) => void
       <If when={!!p.row.source}>
         <Note s={s} text={t("editor.sourceApp") + " · " + p.row.source} />
       </If>
+      <If when={!!p.row.sourcePerson}>
+        <Note s={s} text={t("editor.sourcePerson") + " · " + p.row.sourcePerson} />
+      </If>
       <If when={task().text !== p.row.title}>
         <Text style={{ fontSize: 14, lineHeight: 21, color: c().text, numberOfLines: 18 }}>
           {task().text}

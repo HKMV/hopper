@@ -79,10 +79,14 @@ func CompactCreate(t *testing.T, root uitest.View) {
 	}
 	press("next-week")
 	a.Screenshot("compact-filled")
+	a.ScrollIntoView("id:sourcePerson")
+	a.Type("id:sourcePerson", "Casey")
+	a.Settle()
+	a.Screenshot("compact-source")
 	press("editor-expand")
 	wait("open-studio")
 	a.Advance(350 * time.Millisecond)
-	for _, v := range []string{text, "Sales", "Alex"} {
+	for _, v := range []string{text, "Sales", "Alex", "Casey"} {
 		a.WaitFor("id:editor-dialog >> text:"+v, time.Second)
 	}
 	press("save")
@@ -180,6 +184,19 @@ func Choices(t *testing.T, root uitest.View, w core.Points) {
 	uitest.ExpandNew(a)
 	a.Type("id:text", "First line\nOrder")
 	a.Type("id:headline", "Custom title")
+	a.ScrollIntoView("id:sourcePerson")
+	a.Type("id:sourcePerson", "宋琳")
+	a.Settle()
+	app, person := a.Find("id:source").WindowFrame(), a.Find("id:sourcePerson").WindowFrame()
+	last := "module"
+	if w < 820 {
+		last = "clear-week"
+	}
+	if app.Origin.Y != person.Origin.Y || app.Origin.Y <= a.Find("id:"+last).WindowFrame().Origin.Y || app.Origin.X+app.Size.Width > person.Origin.X || person.Origin.X+person.Size.Width > w {
+		t.Fatalf("source fields misplaced: %+v, %+v", app, person)
+	}
+	a.Screenshot(fmt.Sprintf("source-%v", w))
+	a.ScrollIntoView("id:owner")
 	a.Type("id:owner", "Ana")
 	a.Type("id:days", "380")
 	scroll("this-week")

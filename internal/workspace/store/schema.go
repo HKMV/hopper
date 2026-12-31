@@ -1,5 +1,11 @@
 package store
 
+// The source person is optional free text, so existing rows stay valid with an
+// empty value and no task needs rewriting during the upgrade.
+const sourcePersonMigration = `
+ALTER TABLE tasks ADD COLUMN source_person TEXT NOT NULL DEFAULT '';
+PRAGMA user_version=5;`
+
 const splitMigration = `
 ALTER TABLE tasks ADD COLUMN container INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE tasks ADD COLUMN parent_id INTEGER NOT NULL DEFAULT 0;

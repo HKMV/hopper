@@ -33,6 +33,21 @@ func TestPeriodBoundaries(t *testing.T) {
 	}
 }
 
+func TestSourcePersonStaysIndependent(t *testing.T) {
+	all := []Task{{ID: 1, Text: "原文", Owner: "林川", Source: "记事本"}}
+	saved, err := SaveTask(all, Task{ID: 1, Text: "原文", Owner: "林川", Source: "记事本", SourcePerson: "  苏晓  "})
+	if err != nil || saved[0].SourcePerson != "苏晓" || saved[0].Source != "记事本" || saved[0].Owner != "林川" {
+		t.Fatalf("source person saved as %+v %v", saved, err)
+	}
+	if all[0].SourcePerson != "" {
+		t.Fatal("snapshot mutated")
+	}
+	blank, err := SaveTask(all, Task{ID: 1, Text: "原文", Owner: "林川", SourcePerson: "   "})
+	if err != nil || blank[0].SourcePerson != "" {
+		t.Fatalf("blank source person kept: %+v %v", blank, err)
+	}
+}
+
 func TestUnscheduledCompletion(t *testing.T) {
 	now := Day(time.Now())
 	p := Period{Anchor: now, Unit: Month}

@@ -32,8 +32,13 @@ type Task struct {
 	Headline, Design                       string
 	ID                                     int
 	Text, Project, Module, Owner, Source   string
-	Days                                   float64
-	Created, Plan, Done                    time.Time
+	// SourcePerson is an optional free-text name that is independent of the
+	// captured Source app and the assigned Owner. Older backup archives never
+	// contain the field, so an empty value stays out of the JSON and their
+	// canonical form remains unchanged.
+	SourcePerson        string `json:"SourcePerson,omitempty"`
+	Days                float64
+	Created, Plan, Done time.Time
 }
 
 func (t Task) Status() Stage {
@@ -82,6 +87,7 @@ func Effort(list []Task) float64 {
 func SaveTask(all []Task, t Task) ([]Task, error) {
 	t.Text = strings.TrimSpace(t.Text)
 	t.Source = strings.TrimSpace(t.Source)
+	t.SourcePerson = strings.TrimSpace(t.SourcePerson)
 	t.Project = strings.TrimSpace(t.Project)
 	t.Module = strings.TrimSpace(t.Module)
 	t.Owner = strings.TrimSpace(t.Owner)

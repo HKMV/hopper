@@ -30,8 +30,9 @@ type splitReview struct {
 	Total, Error string
 }
 
-// Keep the raw task as the parent. Child work inherits project and source,
-// but assignment, estimates and completion belong to each individual item.
+// Keep the raw task as the parent. Child work inherits project, source and
+// source person, but assignment, estimates and completion belong to each
+// individual item.
 func evaluateSplit(tasks []planner.Task, parent planner.Task, rows []splitRow) (splitReview, []planner.Task) {
 	var review splitReview
 	fail := func(code string) (splitReview, []planner.Task) { review.Error = "split." + code; return review, nil }
@@ -106,7 +107,7 @@ func evaluateSplit(tasks []planner.Task, parent planner.Task, rows []splitRow) (
 		if body == "" {
 			body = title
 		}
-		added = append(added, planner.Task{ID: maxID, ParentID: parent.ID, Origin: key, Headline: title, Text: body, Acceptance: strings.TrimSpace(row.Acceptance), Reference: strings.TrimSpace(row.Reference), Owner: strings.TrimSpace(row.Owner), Days: days, Plan: plan, Project: parent.Project, Module: parent.Module, Source: parent.Source, Created: time.Now()})
+		added = append(added, planner.Task{ID: maxID, ParentID: parent.ID, Origin: key, Headline: title, Text: body, Acceptance: strings.TrimSpace(row.Acceptance), Reference: strings.TrimSpace(row.Reference), Owner: strings.TrimSpace(row.Owner), Days: days, Plan: plan, Project: parent.Project, Module: parent.Module, Source: parent.Source, SourcePerson: parent.SourcePerson, Created: time.Now()})
 		total += days
 	}
 	review.Total = planner.Days(total)

@@ -13,10 +13,10 @@ import (
 
 func TestDesignPayloadScope(t *testing.T) {
 	w := New(testdb.Seed(t, store.Records{Projects: []string{"internal-project"}, People: []string{"private-person"}}), nil, "", core.Secrets{})
-	d := tasks.Draft{Text: "order text", Source: "private-source", Design: "other drafts"}
+	d := tasks.Draft{Text: "order text", Source: "private-source", SourcePerson: "private-collector", Design: "other drafts"}
 	r := requestData{Kind: "requirements"}
 	body := w.DesignPayload(d, r)
-	if !strings.Contains(body, d.Text) || strings.Contains(body, d.Source) || strings.Contains(body, d.Design) || strings.Contains(body, "internal-project") || strings.Contains(body, "private-person") {
+	if !strings.Contains(body, d.Text) || strings.Contains(body, d.Source) || strings.Contains(body, d.SourcePerson) || strings.Contains(body, d.Design) || strings.Contains(body, "internal-project") || strings.Contains(body, "private-person") {
 		t.Fatal("unexpected default disclosure")
 	}
 	r.Directory = true

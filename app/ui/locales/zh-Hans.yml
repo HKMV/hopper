@@ -59,7 +59,9 @@ editor:
   headline: "标题"
   scheduling: "分派与排期"
   sourceApp: "来源软件"
-  appHint: "例如钉钉、企业微信"
+  appHint: "如钉钉"
+  sourcePerson: "来源人"
+  personHint: "填写姓名"
   new: "新建需求"
   edit: "编辑需求"
   requirement: "需求原文"
@@ -639,7 +641,7 @@ desk:
 
 compose:
   firstLine: "默认使用原文首行"
-  classification: "分类与来源"
+  source: "来源信息（选填）"
   restored: "已载入本机草稿"
   changed: "尚未保存"
   capacity: "%{week} · %{balance}"
